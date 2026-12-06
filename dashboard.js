@@ -2281,6 +2281,10 @@
       var bg = a && a.privateOffer ? 'background:var(--warn-bg);box-shadow:inset 4px 0 0 var(--warn);' : a && a.partner ? 'background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent-strong);' : a && a.breedable && !a.mine ? 'box-shadow:inset 4px 0 0 var(--success);' : '';
       var badges = (r.forSale ? calcSaleTagHtml(r.life) + ' ' : '') + calcAccessBadges(a).map(function (b) { return '<span class="tag" style="font-size:11px;margin:0;' + CALC_BADGE_STYLE[b.cls] + '">' + L.esc(b.text) + '</span>'; }).join(' ');
       var st = r.breed && r.breed.status ? '<span class="tag" style="font-size:11px;margin:0;">' + (r.breed.status === 'pregnant' ? '\u2665 in foal' : '\u2714 covered') + '</span>' : '';
+      if (sex === 'stallion') {
+        var carried = L.limitHits(state, r.life);
+        if (carried.length) st += ' <span class="tag" title="This stallion has a horse from your limit list in his pedigree" style="font-size:11px;margin:0;color:var(--danger);border-color:var(--danger);font-weight:700;">carries ' + L.esc(carried.slice(0, 2).map(function (w) { return w.ref || ('#' + w.life); }).join(', ')) + (carried.length > 2 ? ' +' + (carried.length - 2) : '') + '</span>';
+      }
       var fit = '';
       if (r.idea) {
         var x = r.idea, f = x.foal || {};
@@ -2457,6 +2461,145 @@
       '\u25b2 marks the stronger parent.' + (missing.length ? ' Not captured yet for ' + L.esc(missing.join(' and ')) + ' \u2014 open that horse\'s page on Horse Reality.' : '') + '</p>';
   }
 
+  // ---------- Foal Calculator: where the stallion can help the mare ----------
+  function signedNum(n, dec) {
+    var f = Math.pow(10, dec || 0), v = Math.round(n * f) / f;
+    return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+  }
+  function calcHelpHtml(mareLife, studLife) {
+    var h = L.stallionHelp(state, mareLife, studLife);
+    var mn = (state.horseInfo[mareLife] || {}).name || 'the mare', sn = (state.horseInfo[studLife] || {}).name || 'the stallion';
+    var html = '<div class="section-head"><h2>Where ' + L.esc(sn) + ' can help ' + L.esc(mn) + '</h2></div>';
+    function traitRow(r, extra) {
+      return '<div style="display:grid;grid-template-columns:minmax(110px,170px) auto auto auto 1fr;gap:10px;align-items:center;padding:6px 14px;border-top:1px solid var(--border);font-size:13.5px;">' +
+        '<div style="font-weight:600;">' + L.esc(r.trait) + '</div>' + ratingChipHtml(r.mare) + '<span style="color:var(--text-muted);">→</span>' + ratingChipHtml(r.stud) +
+        (extra ? '<div style="grid-column:2 / -1;font-size:12px;color:var(--text-muted);margin-top:-2px;">' + extra + '</div>' : '') + '</div>';
+    }
+    function group(title, colour, rows, note, extraFn) {
+      if (!rows.length) return '';
+      return '<div style="padding:10px 14px 4px;border-top:1px solid var(--border);"><strong style="color:var(--' + colour + ');">' + title + '</strong> <span class="sub" style="font-size:12.5px;">' + note + '</span></div>' +
+        rows.map(function (r) { return traitRow(r, extraFn ? extraFn(r) : ''); }).join('');
+    }
+    var body = '';
+    if (h.traitsKnown) {
+      var fixes = h.helps.filter(function (r) { return r.fixes; });
+      body += '<div style="padding:12px 14px;font-size:14px;">' + (h.helps.length ? '<strong>' + L.esc(sn) + '</strong> is stronger than ' + L.esc(mn) + ' in <strong>' + h.helps.length + '</strong> of ' + (h.helps.length + h.hurts.length + h.bothWeak.length + h.same.length) + ' traits' +
+          (fixes.length ? ', and <strong>' + fixes.length + '</strong> of those cover a trait she has at Below average or Average (' + L.esc(fixes.map(function (r) { return r.trait; }).join(', ')) + ')' : '') + '.'
+        : 'He is not stronger than her in any conformation trait.') + '</div>';
+      body += group('He helps here', 'success', h.helps, 'his rating is higher than hers', function (r) { return r.fixes ? 'Covers a weak trait' : ''; });
+      body += group('Both weak', 'warn', h.bothWeak, 'neither parent is above Average, so the foal is likely to be weak here too', null);
+      body += group('He could pull these down', 'danger', h.hurts, 'she is stronger than he is', null);
+      if (h.same.length) body += '<div style="padding:8px 14px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-muted);">Same Good-or-better rating in both: ' + L.esc(h.same.map(function (r) { return r.trait; }).join(', ')) + '.</div>';
+    } else {
+      body += '<div style="padding:12px 14px;font-size:13.5px;">Trait ratings are read from each horse\'s own page on Horse Reality. Open ' + L.esc(h.missing.join(' and ') || 'both horses') + '\'s page once and the trait-by-trait comparison appears here.</div>';
+    }
+    if (h.overall.length) {
+      body += '<div style="padding:10px 14px 4px;border-top:1px solid var(--border);"><strong>Overall</strong></div>' + h.overall.map(function (o) {
+        var col = o.diff > 0 ? 'success' : o.diff < 0 ? 'danger' : 'text-muted';
+        return '<div style="display:grid;grid-template-columns:minmax(150px,1.4fr) 1fr 1fr 1fr;gap:10px;padding:6px 14px;border-top:1px solid var(--border);font-size:13.5px;"><div>' + L.esc(o.label) + '</div><div class="mono">' + L.esc(String(Math.round(o.mare * Math.pow(10, o.dec)) / Math.pow(10, o.dec))) + '</div><div class="mono">' + L.esc(String(Math.round(o.stud * Math.pow(10, o.dec)) / Math.pow(10, o.dec))) + '</div>' +
+          '<div class="mono" style="font-weight:700;color:var(--' + col + ');">' + signedNum(o.diff, o.dec) + (o.diff > 0 ? ' for her' : o.diff < 0 ? ' against her' : '') + '</div></div>';
+      }).join('');
+    }
+    if (h.disciplines.length) {
+      body += '<div style="padding:10px 14px 4px;border-top:1px solid var(--border);"><strong>Disciplines</strong> <span class="sub" style="font-size:12.5px;">from conformation alone (the traits each discipline counts)</span></div>' + h.disciplines.map(function (d) {
+        return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 14px;border-top:1px solid var(--border);font-size:13.5px;"><span>' + L.esc(d.name) + '</span><span class="mono" style="color:var(--' + (d.diff > 0 ? 'success' : 'danger') + ');">she ' + d.mare + ' → he ' + d.stud + ' (' + signedNum(d.diff, 1) + ')</span></div>';
+      }).join('');
+    }
+    return html + '<div class="card" style="overflow:hidden;margin-bottom:8px;">' + body + '</div>' +
+      '<p class="notes-line" style="margin-bottom:16px;">A foal can get either parent\'s rating for a trait, so a trait where he is stronger gives her foals a chance at the better rating. The overall figures are for the two parents, not the foal.</p>';
+  }
+
+  // ---------- Foal Calculator: horses to limit (watch list) ----------
+  function pedHitsText(hits, count, who) {
+    var bits = hits.map(function (x) { return x.gen === 0 ? 'is ' + who : L.pedGenLabel(x.gen) + ' (' + L.pedPathText(x.path) + ')'; });
+    return bits.join(', ') + (count > hits.length ? ' and ' + (count - hits.length) + ' more' : '');
+  }
+  function limitFormHtml() {
+    var list = L.limitList(state);
+    return '<form data-action="limit-add" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:6px 0 10px;">' +
+      '<div class="field" style="margin:0;"><label for="limit-life">Life number</label><input id="limit-life" name="life" type="text" inputmode="numeric" placeholder="e.g. 27918507" autocomplete="off" style="max-width:170px;"></div>' +
+      '<div class="field" style="margin:0;flex:1 1 200px;"><label for="limit-ref">Reference name</label><input id="limit-ref" name="ref" type="text" maxlength="60" placeholder="e.g. Overused line" autocomplete="off"></div>' +
+      '<button type="submit" class="btn btn-sm btn-primary"' + (list.length >= L.MAX_LIMIT_HORSES ? ' disabled' : '') + '>Add to the list</button></form>';
+  }
+  function calcLimitHtml(mareLife, studLife) {
+    var list = L.limitList(state), both = mareLife && studLife && state.horseInfo[mareLife] && state.horseInfo[studLife];
+    var rep = both ? L.limitReport(state, mareLife, studLife) : null;
+    var mn = both ? (state.horseInfo[mareLife].name || 'the mare') : '', sn = both ? (state.horseInfo[studLife].name || 'the stallion') : '';
+    var head = 'Horses to limit' + (list.length ? ' (' + list.length + ')' : '');
+    var inner = '<p class="notes-line" style="margin:8px 0 0;">Horses you want to keep down in the stallion you breed a mare to. Add a life number and a name of your own to call it by. The ledger then looks for each one in the mare\'s and the stallion\'s whole pedigree, all the way back to the Foundation horses.</p>' + limitFormHtml();
+    if (!list.length) inner += '<p class="notes-line" style="margin:0;">Nothing on the list yet.</p>';
+    list.forEach(function (w) {
+      var row = rep && rep.rows.find(function (r) { return r.life === String(w.life); });
+      var nm = row && row.name || L.ancestorName(state, w.life) || '';
+      var status = '';
+      if (row) {
+        var bg = row.studCount ? 'var(--danger-bg)' : row.mareCount ? 'var(--warn-bg)' : 'var(--success-bg)', edge = row.studCount ? 'var(--danger)' : row.mareCount ? 'var(--warn)' : 'var(--success)';
+        status = '<div style="margin-top:6px;padding:7px 10px;border-radius:8px;background:' + bg + ';box-shadow:inset 3px 0 0 ' + edge + ';font-size:13px;">' +
+          (row.studCount && row.mareCount ? '<strong>On both sides: this foal would be inbred to him.</strong>' : row.studCount ? '<strong>In ' + L.esc(sn) + '\'s pedigree.</strong> Using him adds this horse to the foal.' : row.mareCount ? '<strong>Already in ' + L.esc(mn) + '\'s pedigree</strong>, not in ' + L.esc(sn) + '\'s.' : '<strong>Not in either pedigree</strong> as far as the ledger can see.') +
+          (row.studCount ? '<div>Stallion: ' + L.esc(pedHitsText(row.stud, row.studCount, 'the stallion')) + '</div>' : '') +
+          (row.mareCount ? '<div>Mare: ' + L.esc(pedHitsText(row.mare, row.mareCount, 'the mare')) + '</div>' : '') + '</div>';
+      }
+      inner += '<div style="border-top:1px solid var(--border);padding:8px 0;"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;"><span><strong>' + L.esc(w.ref || nm || ('#' + w.life)) + '</strong> ' +
+        (nm && nm !== w.ref ? '<span class="sub">' + L.esc(nm) + '</span> ' : '') + '<a class="mono sub" href="https://www.horsereality.com/horses/' + L.esc(w.life) + '/" target="_blank" rel="noopener">#' + L.esc(w.life) + ' ↗</a></span>' +
+        '<button type="button" class="btn btn-sm" data-action="limit-remove" data-life="' + L.esc(w.life) + '">Remove</button></div>' + status + '</div>';
+    });
+    var summary = head;
+    if (rep && list.length) {
+      var inStud = rep.rows.filter(function (r) { return r.studCount; }).length;
+      summary += ' <span class="sub" style="font-size:12.5px;">— ' + (inStud ? '<span style="color:var(--danger);font-weight:700;">' + inStud + ' in ' + L.esc(sn) + '\'s pedigree</span>' : 'none in ' + L.esc(sn) + '\'s pedigree') + (rep.rows.filter(function (r) { return r.mareCount; }).length ? ', ' + rep.rows.filter(function (r) { return r.mareCount; }).length + ' in ' + L.esc(mn) + '\'s' : '') + '</span>';
+    }
+    if (rep && (rep.mare.gaps.length || rep.stud.gaps.length)) {
+      inner += '<p class="notes-line" style="margin:8px 0 0;">' + (rep.mare.gaps.length + rep.stud.gaps.length) + ' ancestor' + (rep.mare.gaps.length + rep.stud.gaps.length === 1 ? ' has' : 's have') + ' not been looked at yet, so one of these horses could still be hiding behind them. They are listed under <em>Pedigree back to the Foundation horses</em> below.</p>';
+    }
+    return '<details class="card" id="calc-limit" style="padding:10px 16px;margin-bottom:16px;"' + (list.length || both ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600;">' + summary + '</summary>' + inner + '</details>';
+  }
+
+  // ---------- Foal Calculator: the whole pedigree, back to the Foundation horses ----------
+  function calcFullPedigreeHtml(mareLife, studLife) {
+    var mp = L.fullPedigree(state, mareLife), sp = L.fullPedigree(state, studLife);
+    var watched = {};
+    L.limitList(state).forEach(function (w) { watched[String(w.life)] = w.ref || true; });
+    var names = Object.assign({}, sp.names, mp.names);
+    function nm(l) { return names[l] || ''; }
+    function horseLink(l) {
+      var n = nm(l);
+      return '<a href="https://www.horsereality.com/horses/' + L.esc(l) + '/" target="_blank" rel="noopener" style="text-decoration:none;">' + (n ? L.esc(n) + ' ' : '') + '<span class="mono sub">#' + L.esc(l) + '</span></a>' +
+        (watched[l] ? ' <span class="tag" style="font-size:11px;margin:0;color:var(--danger);">' + (watched[l] === true ? 'on your limit list' : L.esc(watched[l])) + '</span>' : ' <button type="button" class="link-btn" style="font-size:11.5px;" data-action="limit-quick" data-life="' + L.esc(l) + '" data-name="' + L.esc(nm(l)) + '" title="Add to your list of horses to limit">+ limit</button>');
+    }
+    function listBox(title, lives, empty) {
+      if (!lives.length) return empty ? '<p class="notes-line" style="margin:6px 0 0;">' + empty + '</p>' : '';
+      var shown = lives.slice(0, 40);
+      return '<div style="margin-top:8px;"><div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">' + title + ' (' + lives.length + ')</div>' +
+        '<div style="font-size:13px;line-height:1.7;">' + shown.map(horseLink).join(' · ') + (lives.length > shown.length ? ' · and ' + (lives.length - shown.length) + ' more' : '') + '</div></div>';
+    }
+    function side(label, life, p) {
+      var open = p.gaps.length;
+      return '<div class="card" style="padding:12px 14px;"><div style="font-size:11.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">' + label + '</div>' +
+        '<h3 style="margin:2px 0 6px;font-size:17px;">' + L.esc((state.horseInfo[life] || {}).name || ('#' + life)) + '</h3>' +
+        '<div style="font-size:13px;"><strong>' + p.depth + '</strong> generation' + (p.depth === 1 ? '' : 's') + ' known · <strong>' + p.uniq + '</strong> different ancestor' + (p.uniq === 1 ? '' : 's') + ' · <strong>' + p.foundation.length + '</strong> Foundation horse' + (p.foundation.length === 1 ? '' : 's') + ' reached</div>' +
+        '<div style="margin-top:6px;"><span class="tag" style="margin:0;color:var(--' + (open ? 'warn' : 'success') + ');">' + (open ? open + ' line' + (open === 1 ? '' : 's') + ' not traced back yet' : 'every line ends at a Foundation horse') + '</span>' + (p.capped ? ' <span class="tag" style="margin:0;">very large pedigree: not every path is shown</span>' : '') + '</div>' +
+        listBox('Foundation horses (no sire or dam)', p.foundation, 'No Foundation horse reached yet.') +
+        listBox('Not traced back yet: open these horses\' pages on Horse Reality', p.gaps, '') + '</div>';
+    }
+    // ancestors that appear in both pedigrees, at any depth
+    var shared = Object.keys(mp.occ).filter(function (l) { return l !== String(mareLife) && l !== String(studLife) && sp.occ[l]; }).map(function (l) {
+      var gm = mp.occ[l].hits.map(function (x) { return x.gen; }), gs = sp.occ[l].hits.map(function (x) { return x.gen; });
+      return { life: l, gm: gm, gs: gs, near: Math.min.apply(null, gm.concat(gs)), nM: mp.occ[l].n, nS: sp.occ[l].n };
+    }).sort(function (a, b) { return a.near - b.near; });
+    function gensText(gens, n) {
+      var u = gens.filter(function (v, i, a) { return a.indexOf(v) === i; });
+      return u.map(function (g) { return L.pedGenLabel(g); }).join(' & ') + (n > 1 ? ' (' + n + ' times)' : '');
+    }
+    var sharedHtml = shared.length ? '<div class="card" style="padding:12px 14px;margin-top:12px;"><strong>Ancestors on both sides, in every generation</strong> <span class="sub" style="font-size:12.5px;">(' + shared.length + ')</span>' +
+      shared.slice(0, 40).map(function (s) {
+        return '<div style="border-top:1px solid var(--border);padding:6px 0;font-size:13px;' + (watched[s.life] ? 'background:var(--danger-bg);' : '') + '"><div>' + horseLink(s.life) + '</div><div class="sub" style="font-size:12px;">mare\'s side: ' + L.esc(gensText(s.gm, s.nM)) + ' · stallion\'s side: ' + L.esc(gensText(s.gs, s.nS)) + '</div></div>';
+      }).join('') + (shared.length > 40 ? '<p class="notes-line" style="margin:6px 0 0;">Showing the nearest 40.</p>' : '') + '</div>'
+      : '<p class="notes-line" style="margin-top:12px;">No ancestor is on both sides, as far back as the ledger can see.</p>';
+    return '<div class="section-head"><h2>Pedigree back to the Foundation horses</h2></div>' +
+      '<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));">' + side('Mare', mareLife, mp) + side('Stallion', studLife, sp) + '</div>' + sharedHtml +
+      '<p class="notes-line" style="margin:10px 0 16px;">Horse Reality shows three generations on a horse\'s page, so the ledger goes further by looking each ancestor up among the horses it has saved. A <strong>Foundation horse</strong> has no sire and no dam. An ancestor that has not been looked at has no known parents yet: open its page on Horse Reality once and the next time you open the calculator its line is followed too. <strong>+ limit</strong> adds a horse to your list of horses to limit.</p>';
+  }
+
   // The foal's pedigree: sire on top, dam below, each side expanded as far
   // back as the cached pedigrees reach. Ancestors that appear on BOTH sides
   // (the inbreeding check's shared ancestors) are outlined in red.
@@ -2544,6 +2687,7 @@
     if (!calcMare || !calcStallion || !state.horseInfo[calcMare] || !state.horseInfo[calcStallion]) {
       html += '<div class="empty"><h3>Pick a mare and a stallion</h3>' +
         '<p>Choose from horses whose pages you\'ve visited on Horse Reality — the calculator checks their cached pedigrees for shared ancestors up to ' + CALC_GENERATIONS + ' generations behind each parent.</p></div>';
+      html += calcLimitHtml(null, null);
       return html;
     }
 
@@ -2567,6 +2711,8 @@
       parentCardHtml('Mare', calcMare) + parentCardHtml('Stallion', calcStallion) + '</div>';
     html += statsCompareHtml(calcMare, calcStallion);
     html += traitsCompareHtml(calcMare, calcStallion);
+    html += calcHelpHtml(calcMare, calcStallion);
+    html += calcLimitHtml(calcMare, calcStallion);
     html += foalPedigreeHtml(calcStallion, calcMare, common);
 
     if (common.length) {
@@ -2592,6 +2738,7 @@
         '<p class="notes-line">' + uniq.map(function (g) { return ancestorLabel(g.life); }).join(' · ') + '</p></div>';
     }
 
+    html += calcFullPedigreeHtml(calcMare, calcStallion);
     html += preferredChancesHtml(calcStallion, calcMare);
     html += colourSectionHtml(calcStallion, calcMare);
     return html;
@@ -2862,9 +3009,18 @@
     html += '<label style="display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-fit-banner"' + (state.settings.fitBanner === false ? '' : ' checked') + '> Show a "fits / doesn\'t fit my criteria" summary on Horse Reality horse pages</label>' +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-ranch-advice"' + (state.settings.ranchAdvice === false ? '' : ' checked') + '> Show Keep / Sell and the best stallion for each mare on the cards of my Horse Reality ranch page</label>' +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-save-studs"' + (state.settings.saveMarketStuds === false ? '' : ' checked') + '> Save the stallions listed on the Studs &amp; Semen market (a few at a time) so they show up in the Foal Calculator and suggestions</label>' +
+      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-refresh-pictures"' + (state.settings.refreshPictures === false ? '' : ' checked') + '> Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)</label>' + picturesStatusHtml() +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-learn"' + (state.settings.learn === false ? '' : ' checked') + '> Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions</label>' +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-highlight"' + (state.settings.marketHighlight === false ? '' : ' checked') + '> Colour market rows green or red for horses I have looked at (would lift my herd or not)</label>';
     return html + '</details>';
+  }
+  // How many pictures are still to be refreshed
+  function picturesStatusHtml() {
+    var n = L.stalePictures(state).length;
+    var failed = Object.keys(state.horseInfo || {}).filter(function (l) { return state.horseInfo[l] && state.horseInfo[l].imageTried; }).length;
+    if (!n && !failed) return '';
+    return '<div class="notes-line" style="margin:4px 0 0 22px;">' + (n ? n + ' horse picture' + (n === 1 ? '' : 's') + ' ' + (n === 1 ? 'is' : 'are') + ' waiting to be refreshed (4 at a time on each Horse Reality page you open).' : '') +
+      (failed ? ' ' + failed + ' could not be loaded and will be tried again in a few days. ' + '<button type="button" class="link-btn" data-action="pictures-retry">Try them now</button>' : '') + '</div>';
   }
   // Other players whose stallions you breed to
   function partnersHtml() {
@@ -3736,6 +3892,14 @@
         activeTab = 'calc'; selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null;
         saveUi(); render(); window.scrollTo(0, 0);
       }
+      else if (action === 'pictures-retry') { L.retryPictures(state); notesOpen = true; persist(); }
+      else if (action === 'limit-remove') {
+        L.removeLimitHorse(state, t.getAttribute('data-life'));
+        persist();
+      }
+      else if (action === 'limit-quick') {
+        if (L.addLimitHorse(state, t.getAttribute('data-life'), t.getAttribute('data-name')) !== 'invalid') persist();
+      }
       else if (action === 'plan-add') {
         var pl = (state.settings.plan || []).slice();
         pl.push({ mare: calcMare, stallion: calcStallion, done: false, addedAt: Date.now() });
@@ -3954,6 +4118,12 @@
         horseSearchQuery = (fd.get('query') || '').trim();
         render();
       }
+      else if (action === 'limit-add') {
+        var lr = L.addLimitHorse(state, fd.get('life'), fd.get('ref'));
+        if (lr === 'invalid') { alert('Type the life number of the horse (or paste its Horse Reality link).'); return; }
+        if (lr === 'full') { alert('The list holds up to ' + L.MAX_LIMIT_HORSES + ' horses.'); return; }
+        persist();
+      }
       else if (action === 'partner-add') {
         var pr = L.addPartner(state, fd.get('partner'));
         if (pr === 'invalid') { alert('Type a Horse Reality user name.'); return; }
@@ -4161,6 +4331,7 @@
       else if (action === 'update-focus') { var bf = Object.assign({}, state.settings.breederFocus); if (t.checked) bf[t.getAttribute('data-focus')] = true; else delete bf[t.getAttribute('data-focus')]; state.settings.breederFocus = bf; notesOpen = true; persist(); }
       else if (action === 'update-star') { var stars = Object.assign({}, state.settings.stars); var sk = t.getAttribute('data-star'); if (t.value) stars[sk] = sk === 'conf' ? t.value : Number(t.value); else delete stars[sk]; state.settings.stars = stars; persist(); }
       else if (action === 'update-focus-discipline') { state.settings.focusDiscipline = t.value; notesOpen = true; persist(); }
+      else if (action === 'update-refresh-pictures') { state.settings.refreshPictures = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-save-studs') { state.settings.saveMarketStuds = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-ranch-advice') { state.settings.ranchAdvice = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-learn') { state.settings.learn = !!t.checked; notesOpen = true; persist(); }

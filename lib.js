@@ -751,6 +751,193 @@
     return out;
   }
 
+  // ---------- the whole pedigree, back to the Foundation horses ----------
+  // Horse Reality gives a horse's page three generations of ancestors. Every horse saved in the ledger has its own tree,
+  // so an ancestor's parents are found by looking that ancestor up among the saved horses, and so on back. A Foundation
+  // horse is one the game gives no sire and no dam. The index records, for each life number: its parents; or that it is
+  // a Foundation horse (its own page was read and shows no parents, or it sits inside a tree above the last
+  // generation and has none); or nothing, when it has not been looked at yet (a gap: its parents are not known).
+  var PED_API_DEPTH = 3;
+  function pedIndex(state) { return memo(state, 'pedIndex', function () { return buildPedIndex(state); }); }
+  function buildPedIndex(state) {
+    var hi = (state && state.horseInfo) || {};
+    var parents = {}, foundation = {}, names = {};
+    function walk(node, level) {
+      if (!node || !node.l) return;
+      var l = String(node.l);
+      if (node.s || node.d) {
+        if (!parents[l]) parents[l] = { s: node.s ? String(node.s.l) : '', d: node.d ? String(node.d.l) : '' };
+        if (node.s) walk(node.s, level + 1);
+        if (node.d) walk(node.d, level + 1);
+      } else if (level < PED_API_DEPTH) foundation[l] = true;
+    }
+    Object.keys(hi).forEach(function (life) {
+      var info = hi[life];
+      if (!info) return;
+      if (info.name) names[life] = info.name;
+      Object.keys(info.pedigreeNames || {}).forEach(function (l) { if (!names[l] && info.pedigreeNames[l]) names[l] = info.pedigreeNames[l]; });
+      if (info.pedigreeTree) walk(info.pedigreeTree, 0);
+    });
+    Object.keys(hi).forEach(function (life) {
+      var info = hi[life];
+      if (!info) return;
+      var tree = info.pedigreeTree;
+      var sl = (tree && tree.s && tree.s.l) || (info.sire && info.sire.lifeNumber) || '';
+      var dl = (tree && tree.d && tree.d.l) || (info.dam && info.dam.lifeNumber) || '';
+      if (sl || dl) parents[life] = { s: sl ? String(sl) : '', d: dl ? String(dl) : '' };
+      // the page was read (the game answered with an inbreeding figure) and it names no parents: a Foundation horse
+      else if (!tree && typeof info.coi === 'number') foundation[life] = true;
+    });
+    return { parents: parents, foundation: foundation, names: names };
+  }
+  // Every ancestor of a horse, generation by generation, as far back as the saved horses allow.
+  // Returns { occ, uniq, depth, foundation, gaps, complete, capped } where occ[life] = { n, hits: [{ gen, path }] }
+  // and path is a string of S (sire) and D (dam) from the horse down to that ancestor, e.g. "SD" = sire's dam.
+  var PED_MAX_VISITS = 60000;
+  function fullPedigree(state, rootLife, maxGen) {
+    var ix = pedIndex(state), occ = {}, foundation = {}, gaps = {}, visits = 0, depth = 0, capped = false, limit = maxGen || 40;
+    function go(life, gen, path) {
+      if (++visits > PED_MAX_VISITS) { capped = true; return; }
+      var o = occ[life] || (occ[life] = { n: 0, hits: [] });
+      o.n++;
+      if (o.hits.length < 12) o.hits.push({ gen: gen, path: path });
+      if (gen > depth) depth = gen;
+      var p = ix.parents[life];
+      if (p) {
+        if (gen >= limit) return;
+        if (p.s) go(p.s, gen + 1, path + 'S');
+        if (p.d) go(p.d, gen + 1, path + 'D');
+      } else if (ix.foundation[life]) foundation[life] = true;
+      else if (gen > 0) gaps[life] = true;
+    }
+    go(String(rootLife), 0, '');
+    var gapList = Object.keys(gaps);
+    return { occ: occ, uniq: Object.keys(occ).length - 1, depth: depth, foundation: Object.keys(foundation), gaps: gapList, complete: !gapList.length && !capped, capped: capped, names: ix.names };
+  }
+  // "sire's dam's sire" for a path of S and D letters
+  function pedPathText(path) {
+    if (!path) return 'the horse itself';
+    var words = path.split('').map(function (c) { return c === 'S' ? 'sire' : 'dam'; });
+    return words.length === 1 ? words[0] : words.slice(0, -1).map(function (w) { return w + '’s'; }).join(' ') + ' ' + words[words.length - 1];
+  }
+  function pedGenLabel(gen) {
+    return ['the horse', 'parent', 'grandparent', 'great-grandparent'][gen] || ((gen - 2) + 'x great-grandparent');
+  }
+
+  // ---------- pictures that may be out of date ----------
+  // A horse's picture is saved when its page is first opened. Horses that were opened as foals (or before the ledger noted
+  // where a picture came from: no imageSrc) and are 3 or older now may still show the foal picture. Your own horses come
+  // first; other horses only when they already have a saved picture. A picture that failed to load is left for 3 days.
+  var PIC_RETRY_MS = 3 * 86400000;
+  function stalePictures(state, limit) {
+    var me = String((state && state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+    var ignored = (state && state.settings && state.settings.ignored) || {}, mine = [], others = [];
+    Object.keys((state && state.horseInfo) || {}).forEach(function (life) {
+      var info = state.horseInfo[life];
+      if (!info || ignored[life] || isYoungInfo(info)) return;
+      if (info.imageTried && Date.now() - info.imageTried < PIC_RETRY_MS) return;
+      var own = !!me && String(info.ownerName || '').trim().toLowerCase() === me;
+      if (own ? (!info.imageStored || !info.imageSrc || info.imageYoung) : (info.imageStored && (!info.imageSrc || info.imageYoung))) (own ? mine : others).push(life);
+    });
+    return mine.concat(others).slice(0, limit || 1000000);
+  }
+  // Forget that a picture failed, so the next pass tries it again
+  function retryPictures(state) {
+    Object.keys(state.horseInfo || {}).forEach(function (l) { if (state.horseInfo[l] && state.horseInfo[l].imageTried) delete state.horseInfo[l].imageTried; });
+  }
+
+  // ---------- horses to limit ("watch list") ----------
+  // Life numbers you want to keep out of the stallion you breed a mare to, each with a reference name of your own.
+  var MAX_LIMIT_HORSES = 60;
+  function limitList(state) {
+    var raw = state && state.settings && state.settings.limitHorses;
+    return Array.isArray(raw) ? raw.filter(function (x) { return x && /^\d{4,}$/.test(String(x.life)); }) : [];
+  }
+  // Accepts a life number or a Horse Reality horse link. Returns 'added' | 'updated' | 'invalid' | 'full'.
+  function addLimitHorse(state, lifeText, ref) {
+    var m = /(\d{4,})/.exec(String(lifeText || ''));
+    if (!m) return 'invalid';
+    var life = m[1], list = limitList(state).slice();
+    var name = String(ref || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    var at = list.findIndex(function (x) { return String(x.life) === life; });
+    if (at > -1) { list[at] = Object.assign({}, list[at], { ref: name || list[at].ref || '' }); state.settings.limitHorses = list; return 'updated'; }
+    if (list.length >= MAX_LIMIT_HORSES) return 'full';
+    list.push({ life: life, ref: name, addedAt: Date.now() });
+    state.settings.limitHorses = list;
+    return 'added';
+  }
+  function removeLimitHorse(state, life) {
+    state.settings.limitHorses = limitList(state).filter(function (x) { return String(x.life) !== String(life); });
+  }
+  // Where each horse on the watch list shows up in the mare's and the stallion's pedigree.
+  function limitReport(state, mareLife, studLife) {
+    var list = limitList(state), ix = pedIndex(state);
+    var mp = fullPedigree(state, mareLife), sp = fullPedigree(state, studLife);
+    var rows = list.map(function (w) {
+      var life = String(w.life);
+      var inM = mp.occ[life], inS = sp.occ[life];
+      return {
+        life: life, ref: w.ref || '', name: ix.names[life] || '',
+        mare: inM ? inM.hits : [], mareCount: inM ? inM.n : 0,
+        stud: inS ? sp.occ[life].hits : [], studCount: inS ? inS.n : 0
+      };
+    });
+    return { rows: rows, mare: mp, stud: sp, found: rows.filter(function (r) { return r.mareCount || r.studCount; }).length };
+  }
+  // The watch-list horses that appear in one horse's pedigree (for tagging stallions in a list)
+  function limitHits(state, life) {
+    var list = limitList(state);
+    if (!list.length) return [];
+    var p = fullPedigree(state, life);
+    return list.filter(function (w) { return p.occ[String(w.life)]; });
+  }
+
+  // ---------- where the stallion can help the mare ----------
+  // Trait by trait (conformation traits, graded Below average / Average / Good / Good+ / Very good): where he is
+  // stronger than she is, where he is weaker, and where both are weak. Then the overall numbers.
+  var TRAIT_RANK_NAMES = ['Below average', 'Average', 'Good', 'Good+', 'Very good'];
+  function stallionHelp(state, mareLife, studLife) {
+    var mare = (state.horseInfo && state.horseInfo[mareLife]) || {}, stud = (state.horseInfo && state.horseInfo[studLife]) || {};
+    var out = { helps: [], hurts: [], bothWeak: [], same: [], traitsKnown: false, overall: [], disciplines: [], missing: [] };
+    var mt = mare.confTraits, st = stud.confTraits;
+    if (!mt) out.missing.push(mare.name || 'the mare');
+    if (!st) out.missing.push(stud.name || 'the stallion');
+    if (mt && st) {
+      Object.keys(mt).forEach(function (t) {
+        var a = traitRankOf(mt[t]), b = traitRankOf(st[t]);
+        if (a == null || b == null) return;
+        out.traitsKnown = true;
+        var row = { trait: t, mare: mt[t], stud: st[t], mareRank: a, studRank: b, gap: b - a };
+        if (b > a) { row.fixes = a <= 1 && b >= 2; out.helps.push(row); }
+        else if (b < a) out.hurts.push(row);
+        else if (a <= 1) out.bothWeak.push(row);
+        else out.same.push(row);
+      });
+      // biggest help first, where she is weakest
+      out.helps.sort(function (x, y) { return (y.fixes ? 1 : 0) - (x.fixes ? 1 : 0) || y.gap - x.gap || x.mareRank - y.mareRank; });
+      out.hurts.sort(function (x, y) { return x.gap - y.gap; });
+    }
+    function num(v) { var n = Number(v); return isFinite(n) && v != null && v !== '' ? n : null; }
+    var gm = num(mare.geneticPotential), gs = num(stud.geneticPotential);
+    if (gm != null && gs != null) out.overall.push({ label: 'Genetic potential', mare: gm, stud: gs, diff: gs - gm, dec: 0 });
+    var cm = bestConformation((state.horseMeta && state.horseMeta[mareLife]) || {}).best, cs = bestConformation((state.horseMeta && state.horseMeta[studLife]) || {}).best;
+    if (cm > 0 && cs > 0) out.overall.push({ label: 'Best conformation show score', mare: cm, stud: cs, diff: cs - cm, dec: 1 });
+    var sm = confStatScore(mare), ss = confStatScore(stud);
+    if (sm != null && ss != null && isFinite(sm) && isFinite(ss) && (mare.conformation || stud.conformation)) out.overall.push({ label: 'Conformation stats (average grade, 0–4)', mare: sm, stud: ss, diff: ss - sm, dec: 2 });
+    var fm = disciplineFit(mare), fs = disciplineFit(stud);
+    if (fm && fs) {
+      var byName = {};
+      fm.forEach(function (d) { byName[d.name] = d.fit; });
+      fs.forEach(function (d) {
+        if (byName[d.name] == null) return;
+        var diff = Math.round((d.fit - byName[d.name]) * 10) / 10;
+        if (Math.abs(diff) >= 2) out.disciplines.push({ name: d.name, mare: byName[d.name], stud: d.fit, diff: diff });
+      });
+      out.disciplines.sort(function (x, y) { return y.diff - x.diff; });
+    }
+    return out;
+  }
+
   // Horse Reality's conformation summary, e.g. "2G 7A 3BA": how many of the
   // horse's traits are rated Good, Average and Below average.
   function parseConformation(text) {
@@ -4506,6 +4693,19 @@
     refreshBreedTotals: refreshBreedTotals,
     parseConformation: parseConformation,
     pedigreeTreeOf: pedigreeTreeOf,
+    fullPedigree: fullPedigree,
+    stalePictures: stalePictures,
+    retryPictures: retryPictures,
+    pedPathText: pedPathText,
+    pedGenLabel: pedGenLabel,
+    limitList: limitList,
+    addLimitHorse: addLimitHorse,
+    removeLimitHorse: removeLimitHorse,
+    limitReport: limitReport,
+    limitHits: limitHits,
+    stallionHelp: stallionHelp,
+    TRAIT_RANK_NAMES: TRAIT_RANK_NAMES,
+    MAX_LIMIT_HORSES: MAX_LIMIT_HORSES,
     parseColourGenes: parseColourGenes,
     unreadColourTokens: unreadColourTokens,
     colourOutcomes: colourOutcomes,

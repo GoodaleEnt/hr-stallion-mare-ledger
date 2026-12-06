@@ -1027,8 +1027,10 @@
     if (!horseInfo || !horseInfo.lifeNumber || !horseInfo.imageUrl) return;
     HRStorage.peekState(function (pst) {
       var cur = pst.horseInfo[horseInfo.lifeNumber];
-      // the picture is already saved (apart from the ledger): do not fetch it again on every visit
-      if (cur && cur.imageStored) return;
+      // the picture is already saved (apart from the ledger): do not fetch it again on every visit, unless the site's
+      // picture is a different one now (a horse that has grown up gets a new picture), the saved one was taken while
+      // the horse was young and it no longer is, or it was saved before the ledger noted where it came from
+      if (cur && cur.imageStored && cur.imageSrc === horseInfo.imageUrl && !(cur.imageYoung && !HRLib.isYoungInfo(cur))) return;
       fetchHorseImageNow(stallionId, horseInfo);
     });
   }
@@ -1042,7 +1044,7 @@
           if (s) { s.imageUrl = dataUrl; changed = true; }
         }
         var info = state.horseInfo[horseInfo.lifeNumber];
-        if (info) { info.imageUrl = dataUrl; changed = true; }
+        if (info) { info.imageUrl = dataUrl; info.imageSrc = horseInfo.imageUrl; info.imageYoung = HRLib.isYoungInfo(info); delete info.imageTried; changed = true; }
         if (changed) HRStorage.setState(state);
       });
     });
@@ -1781,6 +1783,48 @@
     studCacheTimers.forEach(clearTimeout);
     if (!/\/market\/studs-and-semen/.test(location.pathname)) return;
     studCacheTimers = [4000, 16000, 30000].map(function (ms) { return setTimeout(function () { whenIdle(cacheMarketStuds); }, ms); });
+  }
+  // ---- pictures of horses that have grown up ----
+  // A picture is saved the first time a horse's page is opened, so a horse opened as a foal kept its foal picture. A visit
+  // now saves the new one when the site's picture has changed. For horses you have not opened since they grew up, a few
+  // (4 per pass, a pause between each, only while the browser is idle) are looked up from any Horse Reality page: your own
+  // horses aged 3 or more first. A checkbox in My notes turns it off.
+  var picTimers = [], picBusy = false;
+  function schedulePictureRefresh() {
+    picTimers.forEach(clearTimeout);
+    picTimers = [12000, 40000].map(function (ms) { return setTimeout(function () { whenIdle(refreshStalePictures); }, ms); });
+  }
+  function refreshStalePictures() {
+    if (picBusy || !getAuthData().hr_csrf) return;
+    HRStorage.peekState(function (state) {
+      if (state.settings && state.settings.refreshPictures === false) return;
+      var todo = HRLib.stalePictures(state, 4);
+      if (!todo.length) return;
+      picBusy = true;
+      var got = [];
+      (function next(i) {
+        if (i >= todo.length) { finish(); return; }
+        var id = todo[i];
+        fetchHorseJson('/api/player/horse/' + id).then(function (resp) {
+          var horse = resp && resp.horse, url = horse && horse.imagePassport && horse.imagePassport[0] && horse.imagePassport[0].url;
+          if (!url) { got.push({ life: id, failed: true }); return null; }
+          return fetchImageAsDataUrl(url).then(function (dataUrl) { got.push({ life: id, url: url, dataUrl: dataUrl, failed: !dataUrl }); });
+        }).catch(function () { got.push({ life: id, failed: true }); }).then(function () { setTimeout(function () { next(i + 1); }, 900); });
+      })(0);
+      function finish() {
+        HRStorage.getState(function (st) {
+          got.forEach(function (g) {
+            var info = st.horseInfo[g.life];
+            if (!info) return;
+            // a picture that could not be fetched is tried again in a few days
+            if (g.failed) { info.imageTried = Date.now(); return; }
+            info.imageUrl = g.dataUrl; info.imageSrc = g.url; info.imageYoung = HRLib.isYoungInfo(info); delete info.imageTried;
+            (st.stallions || []).forEach(function (sr) { if (String(sr.lifeNumber) === String(g.life)) sr.imageUrl = g.dataUrl; });
+          });
+          HRStorage.setState(st, function () { picBusy = false; });
+        });
+      }
+    });
   }
   // ---- ranch page: the age Horse Reality shows on each card ----
   // Owners can age horses up with Delta Points, so the birth date alone is not the age. The ranch page lists every horse's
@@ -3201,6 +3245,7 @@
     scheduleMarket();
     scheduleRanch();
     scheduleStudCache();
+    schedulePictureRefresh();
     scheduleBidScan();
     scheduleSales();
     checkPendingRetire();

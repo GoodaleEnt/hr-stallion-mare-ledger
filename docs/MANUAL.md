@@ -611,7 +611,7 @@ The pill shows in three places: on **each stallion's page and card in the ledger
 
 On a horse's own page on Horse Reality, the ledger marks up the **Pedigree** box:
 
-- **A coloured edge down the front of a cell** when that horse appears more than once in the pedigree shown. Each repeated horse has its own colour, so you can match its cells by eye; hover a cell to see how many times the horse appears. The box only shows three generations, so this is about the horses you can see.
+- **A coloured edge on a cell** when that horse appears more than once in the pedigree shown. Horse Reality already draws a blue edge on those cells; the ledger keeps that blue for the first repeated horse and gives each further repeated horse a colour of its own (orange, purple, red and so on), so you can match its cells by eye. The box only shows three generations, so this is about the horses you can see.
 - **A small green tick in the corner of a cell** when the ledger has already traced that horse's whole line back to Foundation horses (or the horse is a Foundation horse itself, with no sire or dam). Hover the tick to see which. A horse without a tick still has ancestors the ledger has not looked at yet; opening its page on Horse Reality fills that in.
 
 ### Pedigree back to the Foundation horses

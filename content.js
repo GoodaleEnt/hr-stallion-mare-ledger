@@ -3333,10 +3333,11 @@
   }
 
   // ---- the Pedigree box on a horse's page: repeated horses and horses already traced back to Foundation ----
-  // A horse that shows up in more than one cell gets a coloured edge down the front of each of its cells (one colour per
-  // repeated horse, so the copies can be matched by eye). A horse whose whole line the ledger has traced back to Foundation
-  // horses (or that is a Foundation horse itself) gets a small green tick in the corner of its cell.
-  var PED_COLORS = ['#E6194B', '#3C78D8', '#F5A623', '#8E44AD', '#16A085', '#D35400', '#2E86C1', '#C0392B'];
+  // The site already draws a blue edge on the cells of a horse that appears more than once (a "repeated" cell, coloured by
+  // its --highlight-colour). The first repeated horse keeps that blue; each further repeated horse gets a colour of its own, so
+  // the copies of each can be matched by eye. A horse whose whole line the ledger has traced back to Foundation horses (or that
+  // is a Foundation horse itself) gets a small green tick in the corner of its cell.
+  var PED_COLORS = ['#F5A623', '#8E44AD', '#E6194B', '#8D6E63', '#D81B60', '#607D8B', '#FF7043'];
   var pedCache = { key: '', at: 0, state: null };
   function pedNodeLife(node) {
     var a = node.querySelector('a.pedigree-link[href]');
@@ -3346,18 +3347,27 @@
   function decoratePedigree() {
     var nodes = deepQueryAll('.pedigree-node');
     if (!nodes.length) return;
-    var lives = nodes.map(pedNodeLife), counts = {}, colorOf = {}, next = 0;
+    var lives = nodes.map(pedNodeLife), counts = {}, colorOf = {}, next = 0, first = true;
     lives.forEach(function (l) { if (l) counts[l] = (counts[l] || 0) + 1; });
-    lives.forEach(function (l) { if (l && counts[l] > 1 && colorOf[l] == null) colorOf[l] = PED_COLORS[next++ % PED_COLORS.length]; });
+    lives.forEach(function (l) {
+      if (!l || counts[l] < 2 || l in colorOf) return;
+      colorOf[l] = first ? '' : PED_COLORS[next++ % PED_COLORS.length]; // '' = leave the site's own blue
+      first = false;
+    });
     nodes.forEach(function (node, i) {
-      var life = lives[i], col = life && colorOf[life];
-      if (col) {
-        var sh = 'inset 7px 0 0 ' + col;
-        if (node.style.boxShadow !== sh) node.style.boxShadow = sh;
-        node.setAttribute('data-hr-rep', life);
-        node.title = 'HR Ledger \u2014 this horse is in this pedigree ' + counts[life] + ' times';
-      } else if (node.hasAttribute('data-hr-rep')) {
-        node.style.boxShadow = ''; node.removeAttribute('data-hr-rep'); node.removeAttribute('title');
+      var life = lives[i], col = life && counts[life] > 1 ? colorOf[life] : null;
+      var site = node.classList.contains('repeated');
+      // an edge of our own is only drawn when the site does not mark the cell itself
+      var shadow = col && !site ? 'inset -7px 0 0 ' + col : '';
+      if (node.style.boxShadow !== shadow) node.style.boxShadow = shadow;
+      if (site) {
+        var cur = node.style.getPropertyValue('--highlight-colour');
+        if (col) {
+          if (!node.hasAttribute('data-hr-col')) node.setAttribute('data-hr-col', cur || 'var(--colour-primary-500)'); // keep the site's own value to put back
+          if (cur !== col) node.style.setProperty('--highlight-colour', col);
+        } else if (node.hasAttribute('data-hr-col')) {
+          node.style.setProperty('--highlight-colour', node.getAttribute('data-hr-col')); node.removeAttribute('data-hr-col');
+        }
       }
     });
     var key = lives.join(',');

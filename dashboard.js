@@ -12,6 +12,7 @@
   var activeTab = 'stallions';
   var calcShowAll = false; // Foal Calculator suggestions: also list partners whose foal would not be better
   var calcSuggOpen = {}; // which suggestion panels are open
+  var calcRankOpen = {}; // which ranked partner lists are open (so they stay open when a planner control changes)
   var anOpen = {}; // Analytics: which sections are open (by title)
   var herdSub = ''; // My Herd has a submenu: '' = the herd, 'retired' = retired horses
   var listSort = {}; // the sort order chosen for each list tab
@@ -67,8 +68,10 @@
   var UI_KEY = 'hrLedgerUi';
   function defaultCalcFilter() { return { adult: true, young: true, mine: true, other: true, sugg: false }; }
   var calcFilter = { mare: defaultCalcFilter(), stallion: defaultCalcFilter() };
+  // The breeding planner controls above the ranked partner lists: what to rank by, hide relatives, only improvements, hide covered mares
+  var calcPlanOpt = { by: 'fit', depth: 0, improves: false, hideCovered: true, colours: [] };
   function saveUi() {
-    try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, settingsSub: settingsSub, tableScope: tableScope, tableSort: tableSort, tableCols: tableCols, sort: listSort, an: anOpen })); } catch (e) {}
+    try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, settingsSub: settingsSub, tableScope: tableScope, tableSort: tableSort, tableCols: tableCols, sort: listSort, an: anOpen, calcPlan: calcPlanOpt })); } catch (e) {}
   }
   try {
     var savedUi = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
@@ -76,6 +79,7 @@
     if (savedUi.calcStallion) calcStallion = String(savedUi.calcStallion);
     if (savedUi.calcBreed) calcBreed = String(savedUi.calcBreed);
     if (savedUi.activeBreed) { activeBreed = String(savedUi.activeBreed); }
+    if (savedUi.calcPlan) calcPlanOpt = Object.assign(calcPlanOpt, savedUi.calcPlan);
     if (savedUi.calcFilter) ['mare', 'stallion'].forEach(function (k) { if (savedUi.calcFilter[k]) calcFilter[k] = Object.assign(defaultCalcFilter(), savedUi.calcFilter[k]); });
     if (savedUi.tab === 'calc') activeTab = 'calc';
     if (savedUi.tab === 'young') activeTab = 'colts';
@@ -3039,11 +3043,67 @@
   };
   // The ranked list under a picker: best fit for the horse on the other side first, with the stallions you can book
   // highlighted (partner, private offer, fee) and the ones with no fee for you dimmed at the bottom.
+  // ---------- breeding planner controls (above the ranked partner lists) ----------
+  function calcPlanKeyLabel(key) {
+    var o = L.planRankOptions(true).filter(function (x) { return x.key === key; })[0];
+    return o ? o.label : key;
+  }
+  function calcPlanShort(key) {
+    if (key === 'conf') return 'conf';
+    if (key === 'gp') return 'GP';
+    if (key === 'bt') return 'BT';
+    if (key === 'health') return 'health';
+    if (key === 'colour') return 'colour';
+    if (key.indexOf('disc:') === 0) return key.slice(5);
+    return key;
+  }
+  function calcPlannerBarHtml(sex, plan, hiddenTotal) {
+    var po = calcPlanOpt, genes = L.geneFilterOptions(state);
+    function label(v) { var g = genes.find(function (x) { return x.value === v; }); return g ? g.label : v; }
+    var lab = 'font-size:12px;color:var(--text-muted);';
+    var improveWhat = po.by === 'fit' ? '' : ' in ' + calcPlanKeyLabel(po.by).replace(/^Foal /, '').replace(/^Chance of the colour genes you chose$/, 'colour chance').toLowerCase();
+    var h = '<div class="plan-bar" style="margin:8px 14px 4px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;">' +
+      '<label style="' + lab + '">Rank by</label><select data-action="calc-plan-by" aria-label="Rank the partners by">' + L.planRankOptions(po.colours.length > 0).map(function (o) {
+        return '<option value="' + L.esc(o.key) + '"' + (o.key === po.by ? ' selected' : '') + '>' + L.esc(o.label) + '</option>';
+      }).join('') + '</select>' +
+      '<label style="' + lab + '">Hide relatives</label><select data-action="calc-plan-depth" aria-label="Hide relatives of the picked horse">' + [[0, 'Off'], [1, '1 generation'], [2, '2 generations'], [3, '3 generations (all)']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (Number(po.depth) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select>' +
+      '<label class="plan-check"><input type="checkbox" data-action="calc-plan-improves"' + (po.improves ? ' checked' : '') + '> Only show improvements' + L.esc(improveWhat) + '</label>' +
+      '<label class="plan-check"><input type="checkbox" data-action="calc-plan-covered"' + (po.hideCovered ? ' checked' : '') + '> Hide covered / in foal</label>' +
+      '</div>';
+    h += '<div class="plan-bar" style="margin:4px 14px 6px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">' +
+      '<select data-action="calc-plan-colour-add" aria-label="Add a colour gene you want in the foal">' + [['', po.colours.length ? '+ Add another gene\u2026' : 'Colour genes you want\u2026']].concat(genes.filter(function (g) { return po.colours.indexOf(g.value) === -1; }).map(function (g) { return [g.value, g.label]; })).map(function (o) { return '<option value="' + L.esc(o[0]) + '">' + L.esc(o[1]) + '</option>'; }).join('') + '</select>';
+    po.colours.forEach(function (c, i) {
+      h += '<span class="tag" style="margin:0;display:inline-flex;gap:4px;align-items:center;">' + L.esc(label(c)) + '<button type="button" class="btn btn-sm btn-ghost" data-action="calc-plan-colour-del" data-i="' + i + '" aria-label="Remove this gene" title="Remove this gene">\u2715</button></span>';
+    });
+    h += '</div>';
+    var notes = [];
+    if (po.by === 'colour' && !po.colours.length) notes.push('Choose the colour genes you want to rank by their chance in the foal.');
+    if (plan && plan.self != null && po.by !== 'fit' && po.by !== 'colour') notes.push('The horse you picked has ' + L.planValueText(po.by, plan.self) + ' here, which is what \u201cimprovements\u201d must beat.');
+    if (plan && plan.hidden.related) notes.push(plan.hidden.related + ' hidden as relatives');
+    if (plan && plan.hidden.improves) notes.push(plan.hidden.improves + ' hidden as not improvements');
+    if (hiddenTotal > 0 && po.hideCovered) notes.push(hiddenTotal + ' covered or in-foal ' + (hiddenTotal === 1 ? 'mare' : 'mares') + ' hidden');
+    if (po.by !== 'fit') notes.push('Foal values are the average of the two parents\u2019 saved numbers; a partner with no number for it goes last.');
+    if (notes.length) h += '<p class="notes-line" style="margin:2px 14px 6px;">' + notes.map(L.esc).join(' \u00b7 ') + '</p>';
+    return h;
+  }
   function calcRankedHtml(sex) {
     var other = sex === 'mare' ? calcStallion : calcMare, selected = sex === 'mare' ? calcMare : calcStallion;
     var rows = calcRows(sex, selected);
     if (!rows.length) return '';
     var otherName = other && state.horseInfo[other] ? (state.horseInfo[other].name || ('#' + other)) : '';
+    // the planner: hide covered mares, relatives and non-improvements, and order by what you chose to rank by
+    var plan = null, planBar = '';
+    if (other && state.horseInfo[other]) {
+      var po = calcPlanOpt, coveredHidden = 0;
+      if (po.hideCovered) { var before = rows.length; rows = rows.filter(function (r) { return r.life === selected || !(r.breed && r.breed.status); }); coveredHidden = before - rows.length; }
+      var pickedFirst = rows.filter(function (r) { return r.life === selected; });
+      var cands = rows.filter(function (r) { return r.life !== selected && !r.young; }), youngRows = rows.filter(function (r) { return r.life !== selected && r.young; });
+      plan = L.planRank(state, other, cands, { by: po.by === 'colour' && !po.colours.length ? 'fit' : po.by, depth: po.depth, improves: po.improves, colours: po.colours });
+      rows = pickedFirst.concat(plan.rows, po.improves || po.depth ? [] : youngRows);
+      planBar = calcPlannerBarHtml(sex, plan, coveredHidden);
+    }
     var nBook = sex === 'stallion' ? rows.filter(function (r) { return r.access && r.access.breedable; }).length : rows.length;
     var shown = rows.slice(0, 30);
     var pickAction = sex === 'mare' ? 'calc-pick-mare' : 'calc-pick-stallion';
@@ -3058,7 +3118,11 @@
         var carried = L.limitHits(state, r.life);
         if (carried.length) st += ' <span class="tag" title="This stallion has a horse from your limit list in his pedigree" style="font-size:11px;margin:0;color:var(--danger);border-color:var(--danger);font-weight:700;">carries ' + L.esc(carried.slice(0, 2).map(function (w) { return w.ref || ('#' + w.life); }).join(', ')) + (carried.length > 2 ? ' +' + (carried.length - 2) : '') + '</span>';
       }
-      var fit = '';
+      var fit = '', planChip = '';
+      if (r.plan && calcPlanOpt.by !== 'fit') {
+        var pk = calcPlanOpt.by === 'colour' && !calcPlanOpt.colours.length ? 'fit' : calcPlanOpt.by;
+        if (pk !== 'fit') planChip = '<span class="tag mono" style="font-size:11.5px;margin:0;" title="' + L.esc(calcPlanKeyLabel(pk)) + '">' + L.esc(calcPlanShort(pk)) + ' ' + L.esc(L.planValueText(pk, r.plan.v)) + '</span> ';
+      }
       if (r.idea) {
         var x = r.idea, f = x.foal || {};
         fit = '<span class="tag" style="font-size:11px;margin:0;color:var(--' + (x.better === 'better' ? 'success' : x.better === 'worse' ? 'danger' : 'text-muted') + ');">' + (x.better === 'better' ? 'better foal' : x.better === 'worse' ? 'foal falls short' : 'about the same') + '</span>' +
@@ -3068,12 +3132,12 @@
       return '<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 10px;border-top:1px solid var(--border);' + bg + (dim ? 'opacity:.55;' : '') + '">' +
         '<span class="mono sub" style="width:22px;">' + (i + 1) + '</span>' +
         '<strong style="flex:1 1 180px;">' + L.esc(r.name) + (r.mine ? ' <span class="sub" style="font-weight:400;">yours</span>' : '') + '</strong>' +
-        '<span style="display:flex;flex-wrap:wrap;gap:4px;flex:2 1 260px;">' + badges + ' ' + st + ' ' + fit + '</span>' +
+        '<span style="display:flex;flex-wrap:wrap;gap:4px;flex:2 1 260px;">' + badges + ' ' + st + ' ' + planChip + fit + '</span>' +
         '<button type="button" class="btn btn-sm" data-action="' + pickAction + '" data-life="' + L.esc(r.life) + '">Use</button></div>';
     }).join('');
-    return '<details class="calc-rank card" data-rank="' + sex + '" style="padding:8px 0;margin:0 0 14px;"><summary style="cursor:pointer;padding:2px 14px;"><strong>' + title + '</strong> <span class="sub" style="font-size:12.5px;">(' + sum + ')</span></summary>' +
+    return '<details class="calc-rank card" data-rank="' + sex + '"' + (calcRankOpen[sex] ? ' open' : '') + ' style="padding:8px 0;margin:0 0 14px;"><summary style="cursor:pointer;padding:2px 14px;"><strong>' + title + '</strong> <span class="sub" style="font-size:12.5px;">(' + sum + ')</span></summary>' +
       (sex === 'stallion' ? '<p class="notes-line" style="margin:8px 14px;">Highlighted: <span class="tag" style="font-size:11px;margin:0;' + CALC_BADGE_STYLE.partner + '">breeding partner</span> <span class="tag" style="font-size:11px;margin:0;' + CALC_BADGE_STYLE.private + '">private offer to you</span> <span class="tag" style="font-size:11px;margin:0;' + CALC_BADGE_STYLE.fee + '">has a stud fee</span>. Stallions with no fee for you, that are not yours or a partner\'s, can\'t be booked: they are dimmed and last. Fees are as last seen on the Studs &amp; Semen market or the stallion\'s page.</p>' : '<p class="notes-line" style="margin:8px 14px;">Ordered by how well each mare suits the stallion. Mares that are covered or in foal are not ranked and come last.</p>') +
-      '<div style="margin-top:6px;">' + body + '</div>' + (rows.length > shown.length ? '<p class="notes-line" style="margin:8px 14px 0;">Showing the top ' + shown.length + ' of ' + rows.length + '. Type in the box above to find the rest.</p>' : '') + '</details>';
+      planBar + '<div style="margin-top:6px;">' + body + '</div>' + (rows.length > shown.length ? '<p class="notes-line" style="margin:8px 14px 0;">Showing the top ' + shown.length + ' of ' + rows.length + '. Type in the box above to find the rest.</p>' : '') + '</details>';
   }
   function ancestorLabel(life) {
     var name = L.ancestorName(state, life);
@@ -3198,6 +3262,36 @@
     return [['VG', tc.VG], ['G+', tc.GP], ['G', tc.G], ['A', tc.A], ['BA', tc.BA]].filter(function (p) { return p[1]; }).map(function (p) {
       return '<span style="color:' + L.gradeColour(p[0]) + ';font-weight:700;">' + p[1] + p[0] + '</span>';
     }).join(' ');
+  }
+  // What a foal of these two is expected to be like: the average of the parents' saved numbers (like the planner's ranking)
+  var calcOutlookOpen = false;
+  function foalOutlookHtml(mareLife, studLife) {
+    var m = L.planMetrics(state, mareLife, studLife, []), mi = state.horseInfo[mareLife] || {}, si = state.horseInfo[studLife] || {};
+    var disc = L.DISCIPLINES.filter(function (d) { return m.disc[d.name] != null; }).map(function (d) { return { name: d.name, v: m.disc[d.name] }; }).sort(function (a, b) { return b.v - a.v; });
+    var hv = { excellent: 5, good: 4, average: 3, fair: 2, poor: 1 };
+    var health = L.HP_HEALTH.map(function (t) {
+      var vals = [mi, si].map(function (i) { return i.health && hv[String(i.health[t] || '').trim().toLowerCase()]; }).filter(function (v) { return v > 0; });
+      return vals.length ? { name: t, v: vals.reduce(function (a, b) { return a + b; }, 0) / vals.length, n: vals.length } : null;
+    }).filter(Boolean);
+    if (!disc.length && !health.length && m.conf == null && m.gp == null) return '';
+    var tiles = '';
+    if (m.conf != null) tiles += hpTile(hpFmt(m.conf, 2), 'Foal conformation');
+    if (m.gp != null) tiles += hpTile(Math.round(m.gp), 'Foal genetic potential');
+    if (m.bt != null) tiles += hpTile(hpFmt(m.bt, 1), 'Foal Breed Total');
+    if (m.health != null) tiles += hpTile(hpFmt(m.health, 1) + ' of 5', 'Foal health');
+    var best = disc[0];
+    var h = '<details class="calc-outlook card" style="padding:10px 16px;margin-bottom:14px;"' + (calcOutlookOpen ? ' open' : '') + '><summary style="cursor:pointer;"><strong>Expected foal: disciplines and health</strong> <span class="sub" style="font-size:12.5px;">' + (best ? '(best suited to ' + L.esc(best.name) + ')' : '') + '</span></summary>';
+    h += '<p class="notes-line" style="margin:8px 0;">Worked out as the average of the two parents\u2019 saved numbers. A parent with no number for something is left out of that average.</p>';
+    if (tiles) h += '<div class="stats-bar" style="margin:6px 0 12px;">' + tiles + '</div>';
+    if (disc.length) {
+      h += '<h3 style="margin:8px 0 4px;font-size:14px;">Disciplines</h3><div class="hp-list">' + disc.map(function (d) { return hpBarRow(L.esc(d.name), d.v / 100, hpFmt(d.v, 1), 'var(--accent)'); }).join('') + '</div>' +
+        '<p class="notes-line" style="margin:4px 0 8px;">How well the expected conformation grades fit each discipline (the average of the hidden numbers behind the grades, out of 100).</p>';
+    }
+    if (health.length) {
+      h += '<h3 style="margin:8px 0 4px;font-size:14px;">Health</h3><div class="hp-list">' + health.map(function (t) { return hpBarRow(L.esc(t.name), t.v / 5, hpFmt(t.v, 1) + ' of 5', 'var(--success)', t.n === 1 ? 'Only one parent has this test saved' : ''); }).join('') + '</div>' +
+        '<p class="notes-line" style="margin:4px 0 0;">Excellent counts 5, Good 4, Average 3, Fair 2, Poor 1.</p>';
+    }
+    return h + '</details>';
   }
   function traitsCompareHtml(mareLife, studLife) {
     var mare = state.horseInfo[mareLife] || {}, stud = state.horseInfo[studLife] || {};
@@ -3530,6 +3624,7 @@
       parentCardHtml('Mare', calcMare) + parentCardHtml('Stallion', calcStallion) + '</div>';
     html += statsCompareHtml(calcMare, calcStallion);
     html += traitsCompareHtml(calcMare, calcStallion);
+    html += foalOutlookHtml(calcMare, calcStallion);
     html += calcHelpHtml(calcMare, calcStallion);
     html += calcLimitHtml(calcMare, calcStallion);
     html += foalPedigreeHtml(calcStallion, calcMare, common);
@@ -4895,6 +4990,7 @@
       }
       else if (action === 'facet-gene-del') { var fl2 = L.facetGenes(facet).slice(); fl2.splice(Number(t.getAttribute('data-i')), 1); facet.genes = fl2; render(); }
       else if (action === 'facet-clear') { facet = L.facetBlank(); render(); }
+      else if (action === 'calc-plan-colour-del') { var pc = calcPlanOpt.colours.slice(); pc.splice(Number(t.getAttribute('data-i')), 1); calcPlanOpt.colours = pc; if (!pc.length && calcPlanOpt.by === 'colour') calcPlanOpt.by = 'fit'; saveUi(); render(); }
       else if (action === 'facet-adv-toggle') { facetAdvOpen = !facetAdvOpen; render(); }
       else if (action === 'facet-grade-del') { var gd = Object.assign({}, facet.grades); delete gd[t.getAttribute('data-trait')]; facet.grades = gd; render(); }
       else if (action === 'facet-gps-del') { var sd = Object.assign({}, facet.gps); delete sd[t.getAttribute('data-stat')]; facet.gps = sd; render(); }
@@ -5296,6 +5392,8 @@
       app.addEventListener('toggle', function (e) {
         if (e.target && e.target.classList && e.target.classList.contains('an-sec')) { anOpen[e.target.getAttribute('data-sec')] = e.target.open; saveUi(); }
         if (e.target && e.target.classList && e.target.classList.contains('calc-sugg')) calcSuggOpen[e.target.getAttribute('data-life')] = e.target.open;
+        if (e.target && e.target.classList && e.target.classList.contains('calc-outlook')) calcOutlookOpen = e.target.open;
+        if (e.target && e.target.classList && e.target.classList.contains('calc-rank')) calcRankOpen[e.target.getAttribute('data-rank')] = e.target.open;
         if (e.target && e.target.classList && e.target.classList.contains('goals-panel')) goalsOpen = e.target.open;
         if (e.target && e.target.classList && e.target.classList.contains('notes-panel')) notesOpen = e.target.open;
         if (e.target && e.target.classList && e.target.classList.contains('buy-panel')) buyOpen = e.target.open;
@@ -5357,6 +5455,11 @@
         if (t.checked) gl.push(gg);
         facet.grades = Object.assign({}, facet.grades); facet.grades[gt] = gl; render();
       }
+      else if (action === 'calc-plan-by') { calcPlanOpt.by = t.value; saveUi(); render(); }
+      else if (action === 'calc-plan-depth') { calcPlanOpt.depth = Number(t.value) || 0; saveUi(); render(); }
+      else if (action === 'calc-plan-improves') { calcPlanOpt.improves = !!t.checked; saveUi(); render(); }
+      else if (action === 'calc-plan-covered') { calcPlanOpt.hideCovered = !!t.checked; saveUi(); render(); }
+      else if (action === 'calc-plan-colour-add') { if (t.value && calcPlanOpt.colours.indexOf(t.value) === -1) { calcPlanOpt.colours = calcPlanOpt.colours.concat([t.value]); calcPlanOpt.by = 'colour'; saveUi(); } render(); }
       else if (action === 'facet-gene-add') {
         if (t.value && !L.facetGenes(facet).some(function (c) { return c.gene === t.value; })) facet.genes = L.facetGenes(facet).concat([{ gene: t.value, mode: 'has' }]);
         render();

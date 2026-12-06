@@ -4373,6 +4373,123 @@
     return !x || !y || x === y;
   }
 
+  // ---------- breeding planner: rank partners by what matters to you (like HRToolkit's Breeding Planner) ----------
+  // For the horse you picked and each candidate partner, the expected foal worked out from the two parents (the average of
+  // their saved numbers, the same simple rule the pairing ideas start from): conformation, genetic potential, Breed Total,
+  // health, how well it would suit each discipline, and the chance it gets the colour genes you asked for. Candidates can be
+  // ranked by any of them, hidden when related to the horse within N generations, or kept only when the foal beats the
+  // horse you picked.
+  var PLAN_HEALTH_VALUE = { excellent: 5, good: 4, average: 3, fair: 2, poor: 1 };
+  function planHealth(info) {
+    var h = info && info.health;
+    if (!h || typeof h !== 'object') return null;
+    var vals = ['Colic resistance', 'Hoof quality', 'Back problems', 'Respiratory disease', 'Resistance to lameness'].map(function (t) { return PLAN_HEALTH_VALUE[String(h[t] || '').trim().toLowerCase()]; }).filter(function (v) { return v > 0; });
+    return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
+  }
+  function planAvg(a, b) {
+    var v = [a, b].filter(function (x) { return x != null && isFinite(x) && x > 0; });
+    return v.length ? v.reduce(function (s, x) { return s + x; }, 0) / v.length : null;
+  }
+  // The chance (0..1) that a foal of two parents carries at least one copy of a gene ('LOCUS:allele'), or null when a parent was not tested for it
+  function planGeneChance(state, aLife, bLife, key, cache) {
+    var parts = String(key).split(':'), locus = ALL_LOCI.filter(function (l) { return l.id === parts[0]; })[0];
+    if (!locus) return null;
+    function pair(life) {
+      var g = cache[life] || (cache[life] = horseGenotype(state, life));
+      return g[locus.id] || (locus.absent ? locus.absent : null);
+    }
+    var pa = pair(aLife), pb = pair(bLife);
+    if (!pa || !pb) return null;
+    return foalDistribution(locus, pa, pb).reduce(function (t, o) { return t + (o.alleles.indexOf(parts[1]) > -1 ? o.p : 0); }, 0);
+  }
+  // How the foal of a and b is expected to turn out: { conf, gp, bt, health, disc: { Dressage: fit, ... }, colour: chance | null }
+  function planMetrics(state, aLife, bLife, colours, cache) {
+    cache = cache || {};
+    var ai = (state.horseInfo && state.horseInfo[aLife]) || {}, bi = (state.horseInfo && state.horseInfo[bLife]) || {};
+    var am = (state.horseMeta && state.horseMeta[aLife]) || {}, bm = (state.horseMeta && state.horseMeta[bLife]) || {};
+    var ga = Number(ai.geneticPotential), gb = Number(bi.geneticPotential);
+    var gp = ga > 0 && gb > 0 ? (ga + gb) / 2 : null;
+    var conf = planAvg(bestConformation(am).best, bestConformation(bm).best);
+    var out = { conf: conf, gp: gp, bt: gp != null && conf != null ? breedTotal(gp, conf) : null, health: planAvg(planHealth(ai), planHealth(bi)), disc: {}, colour: null };
+    var fa = disciplineFit(ai) || [], fb = disciplineFit(bi) || [];
+    DISCIPLINES.forEach(function (d) {
+      var x = fa.filter(function (r) { return r.name === d.name; })[0], y = fb.filter(function (r) { return r.name === d.name; })[0];
+      var v = planAvg(x && x.fit, y && y.fit);
+      if (v != null) out.disc[d.name] = v;
+    });
+    if (colours && colours.length) {
+      var p = 1;
+      for (var i = 0; i < colours.length && p != null; i++) { var c = planGeneChance(state, aLife, bLife, colours[i], cache); p = c == null ? null : p * c; }
+      out.colour = p;
+    }
+    return out;
+  }
+  // The closest relationship between two horses within `gens` generations: how many generations back the nearest shared
+  // ancestor is on the further side (0 = one is the other's ancestor... counted as 1 for a parent), or null when not related.
+  function planRelatedDepth(state, aLife, bLife, gens) {
+    var common = commonAncestors(ancestorMap(state, aLife, gens), ancestorMap(state, bLife, gens)), best = null;
+    common.forEach(function (c) {
+      var d = Math.max(Math.min.apply(null, c.gensA), Math.min.apply(null, c.gensB));
+      if (best == null || d < best) best = d;
+    });
+    return best;
+  }
+  // The values a ranking can use, in the order of the "Rank by" box: [{ key, label, short }]
+  function planRankOptions(hasColours) {
+    var o = [{ key: 'fit', label: 'Best overall (the ledger’s ranking)' }, { key: 'conf', label: 'Foal conformation' }, { key: 'gp', label: 'Foal genetic potential' }, { key: 'bt', label: 'Foal Breed Total' }, { key: 'health', label: 'Foal health' }];
+    DISCIPLINES.forEach(function (d) { o.push({ key: 'disc:' + d.name, label: 'Foal fit for ' + d.name }); });
+    o.push({ key: 'colour', label: hasColours ? 'Chance of the colour genes you chose' : 'Chance of colour genes (choose some below)' });
+    return o;
+  }
+  function planValueOf(m, key) {
+    if (key === 'conf' || key === 'gp' || key === 'bt' || key === 'health' || key === 'colour') return m[key];
+    if (key.indexOf('disc:') === 0) { var v = m.disc[key.slice(5)]; return v == null ? null : v; }
+    return null;
+  }
+  function planValueText(key, v) {
+    if (v == null) return '—';
+    if (key === 'colour') return (Math.round(v * 1000) / 10) + '%';
+    if (key === 'gp') return String(Math.round(v));
+    if (key === 'health') return (Math.round(v * 10) / 10) + ' of 5';
+    return String(Math.round(v * 10) / 10);
+  }
+  // rows: [{ life, ... }] of candidate partners for `life`. opts = { by, depth (0 = off, 1-3), improves, colours: ['E:E', ...] }.
+  // Returns { rows (filtered and ordered, each with plan: { m, v, related }), self: the horse's own value to beat, hidden: { related, improves } }.
+  function planRank(state, life, rows, opts) {
+    opts = opts || {};
+    var by = opts.by || 'fit', depth = Number(opts.depth) || 0, cache = {}, hidden = { related: 0, improves: 0 };
+    var colours = (opts.colours || []).filter(Boolean);
+    var selfM = {};
+    var self = by === 'fit' || by === 'colour' ? null : (function () {
+      var i = (state.horseInfo && state.horseInfo[life]) || {}, m = (state.horseMeta && state.horseMeta[life]) || {};
+      selfM = { conf: bestConformation(m).best || null, gp: Number(i.geneticPotential) > 0 ? Number(i.geneticPotential) : null, health: planHealth(i), disc: {} };
+      selfM.bt = selfM.gp != null && selfM.conf != null ? breedTotal(selfM.gp, selfM.conf) : null;
+      (disciplineFit(i) || []).forEach(function (r) { selfM.disc[r.name] = r.fit; });
+      return planValueOf(selfM, by);
+    })();
+    var out = [];
+    rows.forEach(function (r) {
+      var m = planMetrics(state, life, r.life, colours, cache), related = null;
+      if (depth > 0) { related = planRelatedDepth(state, life, r.life, depth); if (related != null && related <= depth) { hidden.related++; return; } }
+      var v = by === 'fit' ? null : planValueOf(m, by);
+      if (opts.improves) {
+        var better = by === 'fit' ? !!(r.idea && r.idea.better === 'better') : by === 'colour' ? (v != null && v > 0) : (v != null && (self == null || v > self + 1e-9));
+        if (!better) { hidden.improves++; return; }
+      }
+      out.push(Object.assign({}, r, { plan: { m: m, v: v, related: related } }));
+    });
+    if (by !== 'fit') {
+      out = out.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) {
+        var av = a.r.plan.v, bv = b.r.plan.v;
+        if (av == null && bv == null) return a.i - b.i;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return bv - av || a.i - b.i;
+      }).map(function (x) { return x.r; });
+    }
+    return { rows: out, self: self, hidden: hidden };
+  }
+
   // ---------- Foal Calculator: partners for the horse you picked ----------
   // For a mare: the stallions to use; for a stallion: the mares to use. Only horses saved in the ledger are
   // considered (3 and older, not sold/retired, genetic potential known). Mares that are covered or in foal are left
@@ -5606,6 +5723,11 @@
     showVerdict: showVerdict,
     facetMatch: facetMatch,
     facetOn: facetOn,
+    planMetrics: planMetrics,
+    planRank: planRank,
+    planRankOptions: planRankOptions,
+    planValueOf: planValueOf,
+    planValueText: planValueText,
     facetBlank: facetBlank,
     facetNum: facetNum,
     facetAdvCount: facetAdvCount,

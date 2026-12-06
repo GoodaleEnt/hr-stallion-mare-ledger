@@ -3019,6 +3019,7 @@
         var sum = null; try { sum = HRLib.limitSummary(state, c.life); } catch (e) { sum = null; }
         if (sum && sum.rows.length) tag('\u26A0 carries ' + sum.rows.slice(0, 2).map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', '), '#B26A00', 'Limit-list horses behind this horse');
       }
+      if (span === 1) { var tt = ''; try { tt = HRLib.pedTrailText(HRLib.pedTrail(state, c.life, 3)); } catch (e) { tt = ''; } if (tt) tag(tt, '#2F6B8A', 'Where this line ends, from the ledger\u2019s saved pedigrees'); }
       if (both) tag('\u21C4 also in ' + (side.isMare ? 'his' : 'her') + ' pedigree', '#C2185B', 'This horse is in both parents\u2019 pedigrees, so a foal would be inbred to it');
       if (c.img && !/^\s*$/.test(c.img) && span >= 4) { var im = document.createElement('img'); im.src = c.img; im.alt = ''; d.appendChild(im); }
       d.appendChild(txt);
@@ -3559,6 +3560,25 @@
     var m = a && /\/horses\/(\d+)/.exec(a.getAttribute('href') || '');
     return m ? m[1] : '';
   }
+  // on a great-grandparent cell (generation 3, where the page's pedigree stops): which Foundation horse its line goes back to, and how far
+  function paintTrail(node, state, life) {
+    var want = '';
+    if (life && /\bgreat-grandparent\b/.test(node.className) && !/\bunknown\b/.test(node.className)) {
+      try { want = HRLib.pedTrailText(HRLib.pedTrail(state, life, 3)); } catch (e) { want = ''; }
+    }
+    var cur = node.querySelector('[data-hr-trail]');
+    if (!want) { if (cur) cur.remove(); return; }
+    if (cur && cur.textContent === want) return;
+    if (!cur) {
+      cur = document.createElement('div');
+      cur.setAttribute('data-hr-trail', '1');
+      cur.style.cssText = 'margin-top:2px;font:600 10.5px/1.3 system-ui,sans-serif;color:#2F6B8A;';
+      var host = node.querySelector('.ancestor-text') || node.querySelector('.ancestor-info') || node;
+      host.appendChild(cur);
+    }
+    cur.textContent = want;
+    cur.title = 'HR Ledger — where this line ends, from the ledger’s saved pedigrees';
+  }
   function decoratePedigree() {
     var nodes = deepQueryAll('.pedigree-node');
     if (!nodes.length) return;
@@ -3591,6 +3611,7 @@
         var life = lives[i], kind = '';
         try { kind = life ? HRLib.pedTraced(state, life) : ''; } catch (e) { kind = ''; }
         var old = node.querySelector(':scope > [data-hr-traced]');
+        paintTrail(node, state, life);
         if (!kind) { if (old) old.remove(); return; }
         if (old && old.getAttribute('data-hr-traced') === kind) return;
         if (old) old.remove();
@@ -3617,7 +3638,11 @@
   // one at a time (about one a second), so nothing is requested until you press it.
   var LST_BOX = 'data-hr-box', LST_BAR = 'hr-lst-bar';
   var lstSig = '', lstToken = 0, lstJob = { running: false, stop: false, done: 0, total: 0, note: '' };
-  function lstKind() { var m = /^\/user\/\d+\/(horses|sales)(?:\/|$)/.exec(location.pathname); return m ? m[1] : ''; }
+  function lstKind() {
+    var m = /^\/user\/\d+\/(horses|sales)(?:\/|$)/.exec(location.pathname);
+    if (m) return m[1];
+    return /^\/market(?:\/|$)/.test(location.pathname) ? 'market' : '';
+  }
   function lstRows(kind) {
     var out = [];
     if (kind === 'horses') {
@@ -3625,6 +3650,17 @@
         var a = tr.querySelector('td.horse-name-cell a[href*="/horses/"]');
         var m = a && /\/horses\/(\d+)/.exec(a.getAttribute('href') || '');
         if (m) out.push({ el: tr, kind: kind, life: m[1], trade: '', name: (a.textContent || '').replace(/\s+/g, ' ').trim(), breed: ((tr.children[2] && tr.children[2].textContent) || '').replace(/\s+/g, ' ').trim() });
+      });
+    } else if (kind === 'market') {
+      // the Market's trade rows and Studs & Semen rows (the same rows the ledger colours)
+      deepQueryAll('.market-office-table-row-outer').forEach(function (outer) {
+        var stud = outer.querySelector('a[href*="/market/studs-and-semen/"]'), sm = stud && /studs-and-semen\/(\d+)/.exec(stud.getAttribute('href') || '');
+        if (sm) { out.push({ el: outer, kind: kind, life: sm[1], trade: '', name: (stud.textContent || '').replace(/\s+/g, ' ').trim(), breed: '' }); return; }
+        var link = outer.querySelector('.market-office-table-row-horse-info a[href*="/market/trade/"]') || outer.querySelector('a[href*="/market/trade/"]');
+        var tm = link && /\/market\/trade\/(\d+)/.exec(link.getAttribute('href') || '');
+        if (!tm) return;
+        var p = outer.querySelector('.market-office-table-row-horse-info p'), sexImg = outer.querySelector('img.sex');
+        out.push({ el: outer, kind: kind, life: '', trade: tm[1], name: (link.textContent || '').replace(/\s+/g, ' ').trim(), breed: p && p.firstChild ? (p.firstChild.textContent || '').replace(/\s+/g, ' ').trim() : '' });
       });
     } else {
       deepQueryAll('.sales-table-row').forEach(function (r) {
@@ -3667,7 +3703,7 @@
     inner.style.cssText = 'margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
     function line(parent) { var d = document.createElement('div'); d.style.cssText = 'margin:1px 0;'; parent.appendChild(d); return d; }
     if (!info || info.geneticPotential == null) {
-      line(inner).textContent = 'HR Ledger: this horse is not in the ledger yet' + (row.kind === 'sales' && !life ? ' (its horse number is read from its sale page)' : '') + '. Use \u201cLoad the rest\u201d in the bar above, or open it once.';
+      line(inner).textContent = 'HR Ledger: this horse is not in the ledger yet' + (row.trade && !life ? ' (its horse number is read from its sale page)' : '') + '. Use \u201cLoad the rest\u201d in the bar above, or open it once.';
       return inner;
     }
     if (me && String(info.ownerName || '').trim().toLowerCase() === me) { line(inner).textContent = 'HR Ledger: one of your own horses.'; return inner; }
@@ -3677,7 +3713,8 @@
     var head = document.createElement('strong'); head.textContent = fit.head; l1.appendChild(head);
     var ri = null; try { ri = HRLib.marketRowInfo(state, life, {}); } catch (e) { ri = null; }
     if (ri) {
-      ri.chips.forEach(function (c) {
+      // the Market rows already carry these chips themselves
+      (row.kind === 'market' ? [] : ri.chips).forEach(function (c) {
         var sp = document.createElement('span');
         sp.textContent = c.label + ' ' + c.text + (c.ok === true ? ' \u2713' : c.ok === false ? ' \u2717' : '');
         sp.style.cssText = 'display:inline-block;margin:0 0 0 6px;padding:0 6px;border-radius:9px;color:#fff;font-weight:600;background:' + (c.ok === true ? '#1E8449' : c.ok === false ? '#C0281E' : '#6E7260') + ';';
@@ -3737,19 +3774,24 @@
     if (!rows.length) return;
     HRStorage.peekState(function (state) {
       var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, lstJob.running ? lstJob.done : 'idle'].join('#');
-      if (!force && sig === lstSig && document.getElementById(LST_BAR)) return;
+      var firstNext = rows[0].el.nextElementSibling, lastNext = rows[rows.length - 1].el.nextElementSibling;
+      var drawn = !!(firstNext && firstNext.hasAttribute(LST_BOX) && lastNext && lastNext.hasAttribute(LST_BOX));
+      if (!force && sig === lstSig && drawn && document.getElementById(LST_BAR)) return;
       lstSig = sig;
       var token = ++lstToken, me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+      // clear every box from an earlier draw (the site may have redrawn its rows, leaving boxes behind)
+      deepQueryAll('[' + LST_BOX + ']').forEach(function (e) { e.remove(); });
       lstBar(rows, state);
       var i = 0;
       (function step() {
         if (token !== lstToken) return;
         for (var n = 0; n < 5 && i < rows.length; n++, i++) {
-          var r = rows[i], life = lstLife(state, r), next = r.el.nextElementSibling;
-          if (next && next.hasAttribute(LST_BOX)) next.remove();
+          var r = rows[i], life = lstLife(state, r);
           var inner = lstBox(state, r, life, me), box;
           if (r.kind === 'horses') {
             box = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 12; td.style.padding = '0 6px'; td.appendChild(inner); box.appendChild(td);
+          } else if (r.kind === 'market') {
+            box = document.createElement('div'); box.style.cssText = 'clear:both;padding:0 6px;'; box.appendChild(inner);
           } else {
             box = document.createElement('div'); box.className = 'row'; var col = document.createElement('div'); col.className = 'col-12'; col.appendChild(inner); box.appendChild(col);
           }

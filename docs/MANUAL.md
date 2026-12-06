@@ -613,6 +613,7 @@ On a horse's own page on Horse Reality, the ledger marks up the **Pedigree** box
 
 - **A coloured edge on a cell** when that horse appears more than once in the pedigree shown. Horse Reality already draws a blue edge on those cells; the ledger keeps that blue for the first repeated horse and gives each further repeated horse a colour of its own (orange, purple, red and so on), so you can match its cells by eye. The box only shows three generations, so this is about the horses you can see.
 - **A small green tick in the corner of a cell** when the ledger has already traced that horse's whole line back to Foundation horses (or the horse is a Foundation horse itself, with no sire or dam). Hover the tick to see which. A horse without a tick still has ancestors the ledger has not looked at yet; opening its page on Horse Reality fills that in.
+- **Where each third-generation line ends.** On every great-grandparent cell (where the page's pedigree stops), a small blue line says which Foundation horse that line goes back to and how many generations back it is, counted from the horse you are looking at, for example *Foundation: Astro (5 gens back), Honey (6 gens back)*. A Foundation horse says *Foundation horse*; a line with ancestors still to look at says *goes back to ... 2 not traced*; one with nothing known above it says *not traced further yet*. The Breed page's pedigree trees show the same line on their third-generation cells.
 
 ### The Breed page: a proper pedigree and a cross check
 
@@ -629,9 +630,9 @@ Under the page's own top box, a **Cross check** box appears once a mare is picke
 - **Horses to limit**: which of your listed horses are on her side, his side or both (both means the foal would carry it twice), or a green *none in either pedigree*.
 - **Where the stallion can help the mare**: the traits where he is stronger, where both are weak, and where he could pull her down, with the overall differences. Open each horse's own page once so the ledger has its trait ratings.
 
-### Player Horses and Sales pages: fit and crosses under each horse
+### Market, player Horses and Sales pages: fit and crosses under each horse
 
-On another player's **Horses** page (`/user/<number>/horses`) and **Sales** page (`/user/<number>/sales`), the ledger adds a box under each horse's own row:
+On the **Market** pages (the trade lists and Studs & Semen), and on another player's **Horses** page (`/user/<number>/horses`) and **Sales** page (`/user/<number>/sales`), the ledger adds a box under each horse's own row (on the Market the row already carries the criteria chips, so the box leaves them out):
 
 - **Would it lift your herd?** The box is coloured like the Market rows: gold when it would lift your herd and fits all your purchase criteria, green-to-red shading by how many criteria it fits when it would lift your herd, red when it would not. The chips show its GP, conformation, Breed Total and traits against your criteria (green tick or red cross), and hovering the box gives the full reasons.
 - **The limit-list pill** (*carries …* or *Clean pedigree*), when you have a Horses to limit list.

@@ -814,6 +814,32 @@
     var gapList = Object.keys(gaps);
     return { occ: occ, uniq: Object.keys(occ).length - 1, depth: depth, foundation: Object.keys(foundation), gaps: gapList, complete: !gapList.length && !capped, capped: capped, names: ix.names };
   }
+  // Where a horse's line ends: the Foundation horses behind it and how many generations back each one is, counted from the horse
+  // being looked at (baseGen = this horse's own generation from that horse: 3 for a great-grandparent).
+  // kind: 'foundation' (it is one), 'traced' (every line ends at one), 'partial' (some ancestors not traced yet), 'unknown'
+  // (nothing is known above it). list: [{ life, name, gen }] nearest first.
+  function pedTrail(state, life, baseGen) {
+    life = String(life); baseGen = baseGen || 0;
+    return memo(state, 'trail:' + life + ':' + baseGen, function () {
+      var ix = pedIndex(state);
+      if (!ix.parents[life]) return { kind: ix.foundation[life] ? 'foundation' : 'unknown', list: [], gaps: 0 };
+      var p = fullPedigree(state, life);
+      var list = p.foundation.map(function (l) {
+        var g = 99; (p.occ[l] ? p.occ[l].hits : []).forEach(function (h) { if (h.gen < g) g = h.gen; });
+        return { life: l, name: ix.names[l] || ('#' + l), gen: baseGen + (g === 99 ? 0 : g) };
+      }).sort(function (a, b) { return a.gen - b.gen; });
+      return { kind: p.complete ? 'traced' : 'partial', list: list, gaps: p.gaps.length };
+    });
+  }
+  // the same as a short line for a pedigree cell, or '' when there is nothing to say
+  function pedTrailText(t) {
+    if (!t) return '';
+    if (t.kind === 'foundation') return '★ Foundation horse';
+    if (t.kind === 'unknown') return '↳ not traced further yet';
+    var bits = t.list.slice(0, 2).map(function (f) { return f.name + ' (' + f.gen + (f.gen === 1 ? ' gen' : ' gens') + ' back)'; });
+    if (t.list.length > 2) bits.push('+' + (t.list.length - 2) + ' more');
+    return '↳ ' + (t.kind === 'traced' ? 'Foundation: ' : 'goes back to ') + (bits.join(', ') || 'none found') + (t.kind === 'partial' && t.gaps ? ' · ' + t.gaps + ' not traced' : '');
+  }
   // Has this horse been traced all the way back to Foundation horses? 'foundation' = it is one itself (no sire or dam),
   // 'traced' = every line above it ends at a Foundation horse, '' = some ancestors are not known yet.
   function pedTraced(state, life) {
@@ -4770,6 +4796,8 @@
     limitReport: limitReport,
     limitHits: limitHits,
     pedTraced: pedTraced,
+    pedTrail: pedTrail,
+    pedTrailText: pedTrailText,
     limitSummary: limitSummary,
     stallionHelp: stallionHelp,
     TRAIT_RANK_NAMES: TRAIT_RANK_NAMES,

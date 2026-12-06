@@ -2921,6 +2921,221 @@
     });
   }
 
+  // ---- the Breed page: a proper pedigree for each horse, and a cross check for the pair ----
+  // Each horse's Pedigree tab is redrawn as a tree (parents, grandparents, great-grandparents) with marks on the cells:
+  //  - a coloured edge on the left for a horse that appears more than once on that side,
+  //  - a magenta edge on the right (and a "both" tag) for a horse that is in BOTH pedigrees: the foal would be inbred to it,
+  //  - a red tag for a horse on your limit list, an amber one for a horse that carries one further back,
+  //  - a green tick when the ledger has traced that horse back to the Foundation horses.
+  // Under the cards, a "Cross check" box lists the shared ancestors, the limit-list horses on each side, and where the
+  // stallion is stronger or weaker than the mare. The shared ancestors and limit-list hits also use the ledger's saved
+  // pedigrees, so they reach past the three generations the page draws.
+  var BREED_EDGE = ['#3A7CA5', '#F5A623', '#16A085', '#8D6E63', '#607D8B', '#FF7043', '#2E86C1'];
+  var breedSig = '';
+  function breedStyleOnce() {
+    if (document.getElementById('hr-breed-style')) return;
+    var st = document.createElement('style');
+    st.id = 'hr-breed-style';
+    st.textContent =
+      '.hr-ped-on > .minipcon, .hr-ped-on > .gp_treecon, .hr-ped-on > .minigpcon, .hr-ped-on > .ggp_treecon, .hr-ped-on > .miniggpcon { display: none !important; }' +
+      '.hr-ped { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-rows: repeat(8, minmax(46px, auto)); gap: 4px; padding: 6px 4px; text-align: left; }' +
+      '.hr-ped-cell { position: relative; box-sizing: border-box; background: #e8edf1; border-radius: 6px; padding: 5px 8px 5px 9px; font-size: 11.5px; line-height: 1.25; overflow: hidden; display: flex; gap: 6px; align-items: center; min-width: 0; }' +
+      '.hr-ped-cell.unk { color: #7b8794; justify-content: center; font-style: italic; }' +
+      '.hr-ped-cell a { color: #1a2733; text-decoration: none; display: block; min-width: 0; }' +
+      '.hr-ped-cell a:hover { text-decoration: underline; }' +
+      '.hr-ped-cell img { width: 52px; height: auto; flex: 0 0 auto; }' +
+      '.hr-ped-cell .nm { font-weight: 700; word-break: break-word; }' +
+      '.hr-ped-cell .st { color: #52606d; word-break: break-word; }' +
+      '.hr-ped-cell .tg { font-size: 10.5px; font-weight: 700; margin-top: 2px; }' +
+      '.hr-ped-cell .tk { position: absolute; right: 4px; bottom: 4px; width: 15px; height: 15px; border-radius: 50%; background: #2F7D4A; color: #fff; font: 700 10px/15px system-ui, sans-serif; text-align: center; }' +
+      '.hr-ped-legend { font-size: 11px; color: #52606d; padding: 2px 6px 8px; }' +
+      '#hr-breed-helper .hr-h { font-weight: 700; margin: 10px 0 4px; }' +
+      '#hr-breed-helper ul { margin: 2px 0 6px 18px; padding: 0; list-style: disc; }' +
+      '#hr-breed-helper li { margin: 2px 0; }' +
+      '#hr-breed-helper .sub { color: #52606d; font-size: 12px; }';
+    document.head.appendChild(st);
+  }
+  function breedCellOf(el) {
+    var a = el.querySelector('a[href]'), m = a && /\/horses\/(\d+)/.exec(a.getAttribute('href') || '');
+    var p = el.querySelector('p'), img = el.querySelector('img'), name = '', stats = '';
+    if (p) {
+      var strong = p.querySelector('strong');
+      stats = strong ? (strong.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      Array.prototype.forEach.call(p.childNodes, function (n) { if (n.nodeType === 3) name += n.textContent; });
+      name = name.replace(/\s+/g, ' ').trim();
+    }
+    return { life: m ? m[1] : '', name: name, stats: stats, img: img ? img.getAttribute('src') : '' };
+  }
+  function breedParse(tab) {
+    function list(sel) { var box = tab.querySelector(':scope > ' + sel); return box ? Array.prototype.map.call(box.children, breedCellOf) : []; }
+    return { p: list('.minipcon'), g: list('.minigpcon'), gg: list('.miniggpcon') };
+  }
+  function breedMap(state, life, tree) {
+    // life -> { n, hits: [{ gen, path }] } from the ledger's saved pedigree, plus whatever the page draws that the ledger lacks
+    var occ = {}, names = {};
+    try { var p = HRLib.fullPedigree(state, life); occ = p.occ || {}; names = p.names || {}; } catch (e) { occ = {}; }
+    var out = {};
+    Object.keys(occ).forEach(function (l) { out[l] = { n: occ[l].n, hits: occ[l].hits.slice() }; });
+    [['p', 1], ['g', 2], ['gg', 3]].forEach(function (pair) {
+      tree[pair[0]].forEach(function (c) { if (c.life && !out[c.life]) out[c.life] = { n: 1, hits: [{ gen: pair[1], path: '' }] }; });
+    });
+    return { occ: out, names: names };
+  }
+  function breedWhere(hits, n) {
+    var bits = hits.slice(0, 3).map(function (h) { return HRLib.pedGenLabel(h.gen) + (h.path ? ' (' + HRLib.pedPathText(h.path) + ')' : ''); });
+    return bits.join(', ') + (n > bits.length ? ' +' + (n - bits.length) + ' more' : '');
+  }
+  function breedRender(state, side, tab, tree, otherTree, ctx) {
+    var life = side.life, mine = side.map, other = side.other;
+    var grid = document.createElement('div');
+    grid.className = 'hr-ped'; grid.setAttribute('data-hr-sig', side.sig);
+    var counts = {}, colorOf = {}, next = 0;
+    [].concat(tree.p, tree.g, tree.gg).forEach(function (c) { if (c.life) counts[c.life] = (counts[c.life] || 0) + 1; });
+    [].concat(tree.p, tree.g, tree.gg).forEach(function (c) { if (c.life && counts[c.life] > 1 && !(c.life in colorOf)) colorOf[c.life] = BREED_EDGE[next++ % BREED_EDGE.length]; });
+    var limitRef = ctx.limitRef;
+    function cell(c, row, span) {
+      var d = document.createElement('div');
+      d.className = 'hr-ped-cell' + (c.life ? '' : ' unk');
+      d.style.gridRow = row + ' / span ' + span;
+      if (!c.life) { d.textContent = 'Unknown'; grid.appendChild(d); return; }
+      var shadows = [];
+      if (colorOf[c.life]) shadows.push('inset 6px 0 0 ' + colorOf[c.life]);
+      var both = other.occ[c.life];
+      if (both) shadows.push('inset -6px 0 0 #C2185B');
+      if (shadows.length) d.style.boxShadow = shadows.join(',');
+      var onList = limitRef[c.life];
+      if (onList != null) d.style.background = '#fbe3e0';
+      var txt = document.createElement('div'); txt.style.minWidth = '0';
+      var a = document.createElement('a');
+      a.href = 'https://www.horsereality.com/horses/' + c.life + '/'; a.target = '_blank'; a.rel = 'noopener';
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name || ('#' + c.life);
+      var stt = document.createElement('div'); stt.className = 'st'; stt.textContent = c.stats;
+      a.appendChild(nm); a.appendChild(stt); txt.appendChild(a);
+      function tag(text, color, title) {
+        var t = document.createElement('div'); t.className = 'tg'; t.style.color = color; t.textContent = text; if (title) t.title = title; txt.appendChild(t);
+      }
+      if (onList != null) tag('\u26A0 On your limit list' + (onList ? ': ' + onList : ''), '#B03A2E');
+      else {
+        var sum = null; try { sum = HRLib.limitSummary(state, c.life); } catch (e) { sum = null; }
+        if (sum && sum.rows.length) tag('\u26A0 carries ' + sum.rows.slice(0, 2).map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', '), '#B26A00', 'Limit-list horses behind this horse');
+      }
+      if (both) tag('\u21C4 also in ' + (side.isMare ? 'his' : 'her') + ' pedigree', '#C2185B', 'This horse is in both parents\u2019 pedigrees, so a foal would be inbred to it');
+      if (c.img && !/^\s*$/.test(c.img) && span >= 4) { var im = document.createElement('img'); im.src = c.img; im.alt = ''; d.appendChild(im); }
+      d.appendChild(txt);
+      var kind = ''; try { kind = HRLib.pedTraced(state, c.life); } catch (e) { kind = ''; }
+      if (kind) { var tk = document.createElement('span'); tk.className = 'tk'; tk.textContent = '\u2713'; tk.title = kind === 'foundation' ? 'HR Ledger \u2014 a Foundation horse (no sire or dam)' : 'HR Ledger \u2014 already traced back to the Foundation horses'; d.appendChild(tk); }
+      grid.appendChild(d);
+    }
+    tree.p.forEach(function (c, i) { cell(c, i * 4 + 1, 4); });
+    tree.g.forEach(function (c, i) { cell(c, i * 2 + 1, 2); });
+    tree.gg.forEach(function (c, i) { cell(c, i + 1, 1); });
+    var legend = document.createElement('div');
+    legend.className = 'hr-ped-legend';
+    legend.textContent = 'HR Ledger: coloured left edge = repeated on this side \u00b7 magenta right edge = in both pedigrees \u00b7 red = on your limit list \u00b7 \u2713 = traced to Foundation';
+    var wrap = document.createElement('div'); wrap.setAttribute('data-hr-wrap', '1');
+    wrap.appendChild(grid); wrap.appendChild(legend);
+    var old = tab.querySelector(':scope > [data-hr-wrap]'); if (old) old.remove();
+    tab.classList.add('hr-ped-on');
+    tab.insertBefore(wrap, tab.firstChild);
+  }
+  function breedHelperHtml(state, ctx) {
+    var esc = HRLib.esc;
+    var mi = state.horseInfo[ctx.mare] || {}, si = state.horseInfo[ctx.stud] || {};
+    var mn = mi.name || ('the mare'), sn = si.name || 'the stallion';
+    var h = '';
+    // shared ancestors
+    var shared = Object.keys(ctx.mareMap.occ).filter(function (l) { return !!ctx.studMap.occ[l]; });
+    h += '<div class="hr-h">Shared ancestors \u2014 what the foal would be inbred to</div>';
+    if (shared.length) {
+      h += '<ul>' + shared.map(function (l) {
+        var m = ctx.mareMap.occ[l], s = ctx.studMap.occ[l], nm = ctx.names[l] || ctx.mareMap.names[l] || ctx.studMap.names[l] || ('#' + l);
+        return '<li><strong>' + esc(nm) + '</strong> <a class="sub" href="https://www.horsereality.com/horses/' + esc(l) + '/" target="_blank" rel="noopener">#' + esc(l) + '</a><div class="sub">her side: ' + esc(breedWhere(m.hits, m.n)) + ' \u00b7 his side: ' + esc(breedWhere(s.hits, s.n)) + '</div></li>';
+      }).join('') + '</ul>';
+    } else h += '<div class="sub">None in what the ledger and this page know. The page\u2019s own figure above (\u201ccoefficient of inbreeding\u201d) is the exact one.' + (ctx.gaps ? ' ' + ctx.gaps + ' ancestor' + (ctx.gaps === 1 ? ' is' : 's are') + ' not traced back yet, so one could still be hiding.' : '') + '</div>';
+    // limit list
+    if (ctx.limitCount) {
+      var rows = HRLib.limitList(state).map(function (w) {
+        var l = String(w.life), m = ctx.mareMap.occ[l], s = ctx.studMap.occ[l];
+        var mn2 = m ? m.n - (m.hits.some(function (x) { return x.gen === 0; }) ? 1 : 0) : 0, sn2 = s ? s.n - (s.hits.some(function (x) { return x.gen === 0; }) ? 1 : 0) : 0;
+        var selfM = m && m.hits.some(function (x) { return x.gen === 0; }), selfS = s && s.hits.some(function (x) { return x.gen === 0; });
+        return { ref: w.ref || ctx.names[l] || ('#' + l), life: l, m: m, s: s, mn: mn2, sn: sn2, selfM: selfM, selfS: selfS };
+      }).filter(function (r) { return r.mn || r.sn || r.selfM || r.selfS; });
+      h += '<div class="hr-h">Horses to limit</div>';
+      if (!rows.length) h += '<div class="sub" style="color:#2F7D4A;font-weight:700;">\u2713 None of your ' + ctx.limitCount + ' listed horse' + (ctx.limitCount === 1 ? ' is' : 's are') + ' in either pedigree' + (ctx.gaps ? ' (as far as the ledger can see)' : '') + '.</div>';
+      else h += '<ul>' + rows.map(function (r) {
+        var bits = [];
+        if (r.selfM) bits.push('she is on your list herself'); if (r.selfS) bits.push('he is on your list himself');
+        if (r.mn) bits.push('her side \u00d7' + r.mn + ' (' + breedWhere(r.m.hits.filter(function (x) { return x.gen > 0; }), r.mn) + ')');
+        if (r.sn) bits.push('his side \u00d7' + r.sn + ' (' + breedWhere(r.s.hits.filter(function (x) { return x.gen > 0; }), r.sn) + ')');
+        var both = (r.mn || r.selfM) && (r.sn || r.selfS);
+        return '<li><strong style="color:#B03A2E;">' + esc(r.ref) + '</strong>' + (both ? ' <strong style="color:#C2185B;">\u2014 on both sides: the foal would carry it twice</strong>' : (r.sn || r.selfS ? ' <span class="sub">\u2014 using him adds it</span>' : ' <span class="sub">\u2014 only her side already has it</span>')) + '<div class="sub">' + esc(bits.join(' \u00b7 ')) + '</div></li>';
+      }).join('') + '</ul>';
+    }
+    // where the stallion helps
+    var help = HRLib.stallionHelp(state, ctx.mare, ctx.stud);
+    h += '<div class="hr-h">Where ' + esc(sn) + ' can help ' + esc(mn) + '</div>';
+    if (help.traitsKnown) {
+      var names = function (rows) { return rows.map(function (r) { return esc(r.trait) + ' <span class="sub">(' + esc(r.mare) + ' \u2192 ' + esc(r.stud) + ')</span>'; }).join(', '); };
+      h += '<ul>';
+      h += '<li><strong style="color:#2F7D4A;">He is stronger in ' + help.helps.length + '</strong>' + (help.helps.length ? ': ' + names(help.helps) : '') + '</li>';
+      if (help.bothWeak.length) h += '<li><strong style="color:#B26A00;">Both weak</strong>: ' + names(help.bothWeak) + '</li>';
+      if (help.hurts.length) h += '<li><strong style="color:#B03A2E;">He could pull down</strong>: ' + names(help.hurts) + '</li>';
+      h += '</ul>';
+    } else h += '<div class="sub">Open ' + esc(help.missing.join(' and ') || 'both horses') + '\u2019s own page on Horse Reality once and the trait comparison appears here.</div>';
+    if (help.overall.length) h += '<div class="sub">' + help.overall.map(function (o) { var d = Math.round(o.diff * Math.pow(10, o.dec)) / Math.pow(10, o.dec); return esc(o.label) + ': ' + (d > 0 ? '+' : '') + d + ' for her'; }).join(' \u00b7 ') + '</div>';
+    return h;
+  }
+  function breedPage() {
+    var first = document.getElementById('first_horseinfo');
+    if (!first) return;
+    var btn = document.querySelector('button.breedmare'), select = document.getElementById('secondhorse');
+    var stud = (btn && btn.getAttribute('lang')) || first.getAttribute('data-value') || '', mare = select ? select.value : '';
+    var second = document.getElementById('second_horseinfo');
+    var tabs = [
+      { card: second, life: mare, isMare: true, tab: second && second.querySelector('#tab_pedigree3') },
+      { card: first, life: stud, isMare: false, tab: first.querySelector('#tab_pedigree2') }
+    ];
+    // what the pedigree tabs hold right now (the page redraws them when another mare is picked)
+    var trees = tabs.map(function (t) { return t.tab && t.tab.querySelector(':scope > .minipcon') ? breedParse(t.tab) : null; });
+    var sig = [stud, mare, trees.map(function (t) { return t ? [].concat(t.p, t.g, t.gg).map(function (c) { return c.life || '-'; }).join('.') : 'x'; }).join('|')].join('#');
+    var helperBox = document.getElementById('hr-breed-helper');
+    var drawn = tabs.every(function (t, i) { return !trees[i] || (t.tab.querySelector(':scope > [data-hr-wrap] > .hr-ped') && t.tab.querySelector(':scope > [data-hr-wrap] > .hr-ped').getAttribute('data-hr-sig') === sig); });
+    var helperOk = !!helperBox && helperBox.getAttribute('data-hr-sig') === sig;
+    if (drawn && helperOk && sig === breedSig) return;
+    HRStorage.peekState(function (state) {
+      if (!trees[1]) return; // the stallion's pedigree has not drawn yet
+      breedStyleOnce();
+      var limitRef = {};
+      HRLib.limitList(state).forEach(function (w) { limitRef[String(w.life)] = w.ref || ''; });
+      var maps = tabs.map(function (t, i) { return t.life && trees[i] ? breedMap(state, t.life, trees[i]) : { occ: {}, names: {} }; });
+      var names = Object.assign({}, maps[0].names, maps[1].names);
+      var gaps = 0;
+      try { gaps = (mare ? HRLib.fullPedigree(state, mare).gaps.length : 0) + HRLib.fullPedigree(state, stud).gaps.length; } catch (e) { gaps = 0; }
+      var ctx = { mare: mare, stud: stud, mareMap: maps[0], studMap: maps[1], names: names, limitRef: limitRef, limitCount: Object.keys(limitRef).length, gaps: gaps };
+      tabs.forEach(function (t, i) {
+        if (!t.tab || !trees[i]) return;
+        var emptyOther = { occ: {}, names: {} };
+        breedRender(state, { life: t.life, isMare: t.isMare, map: maps[i], other: mare ? maps[1 - i] : emptyOther, sig: sig }, t.tab, trees[i], trees[1 - i], ctx);
+      });
+      // the cross check, under the page's own top box
+      var top = document.querySelector('.grid_12.breeding');
+      if (!top) return;
+      var box = document.getElementById('hr-breed-helper');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'hr-breed-helper'; box.className = 'grid_12 breeding';
+        top.parentNode.insertBefore(box, top.nextSibling);
+      }
+      box.setAttribute('data-hr-sig', sig);
+      if (!mare) { box.innerHTML = '<div class="top">HR Ledger \u2014 cross check</div><div class="row_960 even" style="padding:8px 12px;font-size:13px;">Pick a mare above and the shared ancestors, limit-list horses and trait comparison for this pair appear here.</div>'; breedSig = sig; return; }
+      box.style.display = '';
+      var html = '<div class="top">HR Ledger \u2014 cross check</div><div class="row_960 even" style="padding:8px 12px;font-size:13px;">';
+      try { html += breedHelperHtml(state, ctx); } catch (e) { html += '<div class="sub">The cross check could not be drawn (' + HRLib.esc(String(e && e.message || e)) + ').</div>'; }
+      box.innerHTML = html + '</div>';
+      breedSig = sig;
+    });
+  }
+
   function setupBreedCapture() {
     document.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('button.breedmare') : null;
@@ -3441,6 +3656,7 @@
     scrapeMyStuds();
     annotateBreedDropdown();
     addBreedParentLinks();
+    breedPage();
     scrapeShowResults();
     annotateShowEntry();
     scrapeCompetitionResults();

@@ -614,6 +614,21 @@ On a horse's own page on Horse Reality, the ledger marks up the **Pedigree** box
 - **A coloured edge on a cell** when that horse appears more than once in the pedigree shown. Horse Reality already draws a blue edge on those cells; the ledger keeps that blue for the first repeated horse and gives each further repeated horse a colour of its own (orange, purple, red and so on), so you can match its cells by eye. The box only shows three generations, so this is about the horses you can see.
 - **A small green tick in the corner of a cell** when the ledger has already traced that horse's whole line back to Foundation horses (or the horse is a Foundation horse itself, with no sire or dam). Hover the tick to see which. A horse without a tick still has ancestors the ledger has not looked at yet; opening its page on Horse Reality fills that in.
 
+### The Breed page: a proper pedigree and a cross check
+
+On a stallion's **Breed** page (`/breed/<number>/`), each horse's **Pedigree** tab is redrawn as a tree, with the parents on the left, then the grandparents and great-grandparents, so every horse sits next to its own parents instead of the loose column layout. The other tabs (*Genetic potential*, *Colour genetics*, *Conformation*) are left as they are. The cells carry marks:
+
+- **A coloured left edge** when the same horse appears more than once on that side.
+- **A magenta right edge and *also in his / her pedigree*** when the horse is in **both** pedigrees, so a foal would be inbred to it.
+- **Red, *On your limit list***, for a horse on your Horses to limit list, and an amber **carries (name ×n)** line for a horse that has one of them further back.
+- **A green tick** when the ledger has already traced that horse back to the Foundation horses.
+
+Under the page's own top box, a **Cross check** box appears once a mare is picked:
+
+- **Shared ancestors**: the horses both parents have, with where each sits on her side and on his side. This uses the ledger's saved pedigrees as well as the three generations the page draws, so it reaches further back (the page's own *coefficient of inbreeding* line stays the exact figure).
+- **Horses to limit**: which of your listed horses are on her side, his side or both (both means the foal would carry it twice), or a green *none in either pedigree*.
+- **Where the stallion can help the mare**: the traits where he is stronger, where both are weak, and where he could pull her down, with the overall differences. Open each horse's own page once so the ledger has its trait ratings.
+
 ### Pedigree back to the Foundation horses
 
 At the bottom of the pedigree and inbreeding results, **Pedigree back to the Foundation horses** follows each parent's ancestors as far back as the ledger can, not just three generations. Horse Reality shows three generations on a horse's page, so the ledger goes further by looking each ancestor up among the horses it has saved, and so on. A **Foundation horse** is one the game gives no sire and no dam. For each parent it shows how many generations are known, how many different ancestors there are, which Foundation horses were reached, and **how many lines are not traced back yet**: an ancestor whose page has not been opened has no known parents, so it is listed with a link; open it on Horse Reality once and its line is followed the next time you open the calculator. **Ancestors on both sides, in every generation** lists each ancestor the two parents share at any depth, with the generation on each side and how many times it appears. **+ limit** beside any horse adds it to your list of horses to limit, using its name as the reference.

@@ -3280,16 +3280,23 @@
     var existing = deepQuery('#' + LIMIT_PILL_ID);
     if (!spec) { if (existing) existing.remove(); return; }
     var area = areaFailed ? null : deepQuery('div.horse-status'), picture = deepQuery('#top');
-    if (!area && !picture) return;
+    // The line under the status pills. It is placed by position (not as a neighbour of the pills, where the site's own layout
+    // can squeeze or move it): inside the element the pills are positioned against, just below them. With no status area it
+    // goes in the corner of the picture, below where the ledger's own pill would be.
+    var host = null, left = 16, top = 56;
+    if (area && area.offsetWidth > 0 && area.offsetHeight > 0) {
+      host = area.offsetParent;
+      if (!host || host.getRootNode() !== area.getRootNode()) host = picture && picture.getRootNode() === area.getRootNode() ? picture : area.parentNode;
+      if (host === area.offsetParent) { left = area.offsetLeft; top = area.offsetTop + area.offsetHeight + 6; }
+      else if (host) { var ar = area.getBoundingClientRect(), hr = host.getBoundingClientRect(); left = Math.max(0, Math.round(ar.left - hr.left)); top = Math.round(ar.bottom - hr.top + 6); }
+    } else host = picture;
+    if (!host) return;
     if (existing && existing.getAttribute('data-hr-limit-text') !== spec.text) { existing.remove(); existing = null; }
     var el = existing || limitPillEl(spec, life, true);
-    if (area && area.parentNode) {
-      el.style.margin = '6px 0 0 8px'; el.style.position = ''; el.style.display = 'flex'; el.style.width = 'max-content';
-      if (el.parentNode !== area.parentNode || el.previousSibling !== area) area.parentNode.insertBefore(el, area.nextSibling);
-    } else if (picture) {
-      el.style.cssText += ';position:absolute;left:16px;top:56px;z-index:5;margin:0;';
-      if (el.parentNode !== picture) picture.appendChild(el);
-    }
+    if (host.nodeType === 1 && getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    el.style.position = 'absolute'; el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.zIndex = '5'; el.style.margin = '0';
+    el.style.width = 'max-content'; el.style.whiteSpace = 'nowrap';
+    if (el.parentNode !== host) host.appendChild(el);
   }
   function injectLimitPill() {
     var life = parseHorseIdFromUrl();

@@ -46,13 +46,14 @@ A visual walkthrough of installing and using the extension. For a quick technica
 38. [Warning before entering unprepared horses](#warning-before-entering-unprepared-horses)
 39. [Type to search in long drop-downs](#type-to-search-in-long-drop-downs)
 40. [Your own backgrounds](#your-own-backgrounds)
-41. [Preferred genetics](#preferred-genetics)
-42. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-43. [Purchase criteria](#purchase-criteria)
-44. [Market board colours](#market-board-colours)
-45. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-46. [Card colours at a glance](#card-colours-at-a-glance)
-47. [Tags, partners and other tools](#tags-partners-and-other-tools)
+41. [Sync between computers](#sync-between-computers)
+42. [Preferred genetics](#preferred-genetics)
+43. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+44. [Purchase criteria](#purchase-criteria)
+45. [Market board colours](#market-board-colours)
+46. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+47. [Card colours at a glance](#card-colours-at-a-glance)
+48. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -402,7 +403,7 @@ The **Analytics** tab is built from sections you can open and close: click a hea
 
 Everything you set up is on one tab, **⚙ Settings**, at the end of the tab bar. It is split into four groups, chosen from the row of names under the heading (the group you were on is remembered):
 
-- **General:** **You** (your Horse Reality username, and whether retired stallions are deleted automatically), **Appearance** (the colour theme), **Backup** (export and restore, with the date of the last backup) and **Breeds in your ledger**, which lists every breed that has horses saved, with how many are yours and how many belong to other players; **Remove** next to a breed deletes the other players' horses of that breed (yours are never touched; they stay in Recently deleted for 30 days and are not saved again), which is how to clear out a breed you do not keep.
+- **General:** **You** (your Horse Reality username, and whether retired stallions are deleted automatically), **Appearance** (the colour theme), **Backup** (export and restore, with the date of the last backup), **Sync between computers** and **Breeds in your ledger**, which lists every breed that has horses saved, with how many are yours and how many belong to other players; **Remove** next to a breed deletes the other players' horses of that breed (yours are never touched; they stay in Recently deleted for 30 days and are not saved again), which is how to clear out a breed you do not keep.
 - **On Horse Reality:** the on / off switches for what the ledger adds to the horse pages, the ranch page and the Market, and what it saves and learns in the background, grouped by where they act; the herd-overuse warning; **Side menu shortcuts**; **Stars on pictures**; and the **presets** for the Update horse form.
 - **Goals & buying:** **Highlight goals** (with goal sets and suggestions) and **Purchase criteria**.
 - **Breeding:** **My notes**, **Breeder focus**, **Breeding partners** and **Preferred genetics**.
@@ -502,6 +503,19 @@ Two optional switches under **Settings → On Horse Reality → Backgrounds** le
 - **Behind the horse on its page** replaces the game's standard backdrop on a horse's picture. A background the horse has equipped is never replaced, and other pages are not touched.
 
 Each box takes **direct links to pictures** (ending in .jpg, .png or .gif), **one per line, up to 10**; one of them is picked at random each time a page loads. Only https:// addresses with no spaces or brackets are accepted; a line that is not usable is flagged under the box. Horse Reality only lets its pages show pictures from some sites, so keep yours on imgur.com, giphy.com or tinymce.com. A picture is only used once it has loaded, so a blocked or broken link never leaves the page blank. If HR Tools' own page background is also on, the ledger leaves the page alone, so use one or the other. Reload a Horse Reality page after changing these settings.
+
+## Sync between computers
+
+To keep the ledger the same on more than one computer or browser, with no account, open **Settings → General → Sync between computers**, click **Choose sync folder** and pick a folder that **Google Drive, OneDrive or Dropbox already syncs** on your computer. The ledger saves a file there, **hr-ledger-sync.json**, which is your ledger without the pictures, and on every computer you do the same with the same folder. It needs the ledger open in a **browser tab** of desktop Chrome or Edge (not the side panel, not a phone).
+
+- **What happens when it syncs:** the ledger reads the file, merges it with what this browser has, keeps the result here and writes it back. Horses, stallions and breeding records are matched by **life number or name** (and the mare and date for a breeding), not by the hidden ids each browser makes up, so the same stallion on two computers is one stallion. If you change one thing on one computer and something else on the other, both changes are kept. A horse deleted on one computer is deleted on the other. Where both changed the same horse's details, the newer capture wins; your own *recently deleted* lists are combined.
+- **Edits that clash:** if both computers changed the same field of a stallion, a breeding or a setting, this browser's version is kept and the clash is listed under the buttons, with **Use the file's** to take the other computer's value instead.
+- **Safety:** before the file is changed, the old copy is kept next to it as **hr-ledger-sync.previous.json**. If the file would remove a large share of your records (it was replaced or emptied), nothing is changed and you are asked whether to **keep everything here and add what the file has**. A file that is not a ledger sync file is left alone.
+- **When it syncs:** when you click **Sync now**, a few seconds after the ledger page opens, when you come back to the tab after a while, and about 45 seconds after you change something. The switch **Sync automatically while this page is open** turns the automatic part off. After the browser restarts it may ask for permission to use the folder again; **Sync now** asks it.
+- **Pictures are not synced.** Each computer loads its own pictures as you browse; a horse that arrives from the file shows without one until then. Your pictures stay in your backup files (**Export backup** still holds everything).
+- **Stop or change:** **Stop syncing** forgets the folder (the file stays where it is); **Change folder** starts from the new folder as if it were the first time.
+
+The file is yours: the extension never uploads anything. If the folder is a Google Drive, OneDrive or Dropbox folder, that service stores it under its own terms.
 
 ## Preferred genetics
 

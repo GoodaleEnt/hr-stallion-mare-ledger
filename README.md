@@ -29,6 +29,7 @@ Click the toolbar icon to open the full dashboard — a proper tab, not a crampe
 - **Foal Calculator** — pick a mare and stallion to see their average genetic potential and a three-generation inbreeding check from cached pedigrees (shared ancestors plus an estimated COI, with any uncached ancestors flagged), a side-by-side parent stats and trait-by-trait conformation comparison with differences highlighted, plus foal colour and Appaloosa-pattern odds with percentages, including hand-entered genes such as Sooty
 - Manual add/edit for anything the auto-capture misses, plus a JSON import box for backfilling history
 - **Export Backup / Restore Backup** — save your entire ledger as a JSON file, and restore it later on this or another machine
+- **Sync between computers** — keep the ledger the same on several computers through a folder that Google Drive, OneDrive or Dropbox already syncs; no account, merged record by record with clashes listed (Settings → General)
 
 ## Installing
 

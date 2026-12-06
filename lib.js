@@ -1040,6 +1040,152 @@
     return { urls: urls, bad: bad };
   }
   function bgBlur(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.min(50, Math.round(n * 10) / 10) : 0; }
+  // ---------- sync between computers ----------
+  // The ledger can keep a copy of itself (without the pictures) in a folder that Google Drive, OneDrive or Dropbox already
+  // syncs. Every browser merges what it finds there with its own data, record by record and field by field, and remembers what
+  // the merged result looked like (the "base") so it can tell who changed what next time. Horses, stallions and breeding
+  // records are matched by life number or name and date, not by the random ids each browser made up for itself.
+  var SYNC_DEVICE_FIELDS = { imageUrl: 1, imageStored: 1, imageTried: 1, foalImageUrl: 1, foalImageStored: 1 }; // never taken from another browser
+  var SYNC_IDENT_FIELDS = { id: 1, createdAt: 1 };                                                              // kept from this browser's own copy
+  var SYNC_SKIP_SETTINGS = { lastBackupAt: 1, lastSyncAt: 1 };
+  var SYNC_SEP = '\u0001';
+  function syncCanon(v) {
+    if (v === undefined) return 'u';
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(syncCanon).join(',') + ']';
+    return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + syncCanon(v[k]); }).join(',') + '}';
+  }
+  function syncIsObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function syncContent(rec) {
+    if (!syncIsObj(rec)) return rec;
+    var o = {};
+    Object.keys(rec).forEach(function (k) { if (!SYNC_DEVICE_FIELDS[k] && !SYNC_IDENT_FIELDS[k]) o[k] = rec[k]; });
+    return o;
+  }
+  function syncStallionKey(s) { return s.lifeNumber ? 'life:' + s.lifeNumber : 'name:' + String(s.name || '').trim().toLowerCase(); }
+  // A ledger as a flat list of records keyed by what they are: h: horse info, m: horse notes, s: stallion, b: breeding,
+  // bid: / trade: market, set: one setting. items holds each record's shared content, full the record itself.
+  function syncItems(state) {
+    var items = {}, full = {}, sidKey = {};
+    function put(key, rec) { if (key in full) return false; items[key] = syncContent(rec); full[key] = rec; return true; }
+    var hi = state.horseInfo || {}, hm = state.horseMeta || {};
+    Object.keys(hi).forEach(function (l) { put('h:' + l, hi[l]); });
+    Object.keys(hm).forEach(function (l) { put('m:' + l, hm[l]); });
+    (state.stallions || []).forEach(function (s) { if (!s) return; var k = syncStallionKey(s); put('s:' + k, s); sidKey[s.id] = k; });
+    var seen = {};
+    Object.keys(state.breedings || {}).forEach(function (sid) {
+      var sk = sidKey[sid];
+      if (!sk) return;
+      (state.breedings[sid] || []).forEach(function (b) {
+        if (!b) return;
+        var bk = sk + SYNC_SEP + breedingMatchKey(b);
+        seen[bk] = (seen[bk] || 0) + 1;
+        put('b:' + bk + (seen[bk] > 1 ? SYNC_SEP + seen[bk] : ''), b);
+      });
+    });
+    var mb = state.marketBids || {}, mt = state.marketTrades || {}, se = state.settings || {};
+    Object.keys(mb).forEach(function (k) { put('bid:' + k, mb[k]); });
+    Object.keys(mt).forEach(function (k) { put('trade:' + k, mt[k]); });
+    Object.keys(se).forEach(function (k) { if (!SYNC_SKIP_SETTINGS[k]) put('set:' + k, se[k]); });
+    return { items: items, full: full, sidKey: sidKey, state: state };
+  }
+  function syncKind(key) { return key.slice(0, key.indexOf(':')); }
+  function syncLabel(key, field) {
+    var kind = syncKind(key), rest = key.slice(key.indexOf(':') + 1), name = rest;
+    if (kind === 's') name = 'Stallion ' + rest.replace(/^(life|name):/, '');
+    else if (kind === 'b') { var p = rest.split(SYNC_SEP); name = 'Breeding ' + (p[1] || '').split('|').slice(0, 2).join(' ').replace(/^(life|name):/, '') + ' (stallion ' + p[0].replace(/^(life|name):/, '') + ')'; }
+    else if (kind === 'set') name = 'Setting ' + rest;
+    else if (kind === 'h') name = 'Horse ' + rest;
+    var nice = { feePrivateHRC: 'private fee', status: 'status', price: 'price', foalName: 'foal name', foalScore: 'foal score', dateBorn: 'date born', owned: 'owned' };
+    return name + (field ? ' \u2014 ' + (nice[field] || field) : '');
+  }
+  // the merge. local and remote come from syncItems; base is the content map saved after the last sync (or null).
+  // Returns { merged, conflicts, stats }.
+  function syncMerge(base, local, remote) {
+    var b = base || {}, Lm = local.items, Rm = remote.items, merged = {}, conflicts = [], stats = { pulled: 0, added: 0, removed: 0, kept: 0 };
+    var keys = Object.keys(Lm).concat(Object.keys(Rm).filter(function (k) { return !(k in Lm); }));
+    function eq(x, y) { return syncCanon(x) === syncCanon(y); }
+    function pick(kind, key, field, l, r, lv, rv) {
+      if (kind === 'h') return (Number(r && r.capturedAt) || 0) > (Number(l && l.capturedAt) || 0) ? 'r' : 'l';
+      if (kind === 'm' || kind === 'bid' || kind === 'trade') { stats.kept++; return 'l'; }
+      conflicts.push({ key: key, field: field, label: syncLabel(key, field), local: lv, remote: rv });
+      return 'l';
+    }
+    keys.forEach(function (key) {
+      var hasL = key in Lm, hasR = key in Rm, hasB = !!base && key in b, l = Lm[key], r = Rm[key], bs = b[key], kind = syncKind(key);
+      if (hasL && hasR) {
+        if (eq(l, r)) { merged[key] = l; return; }
+        if (hasB && eq(l, bs)) { merged[key] = r; stats.pulled++; return; }
+        if (hasB && eq(r, bs)) { merged[key] = l; return; }
+        if (!syncIsObj(l) || !syncIsObj(r)) { merged[key] = pick(kind, key, '', l, r, l, r) === 'r' ? r : l; return; }
+        var o = {}, fields = Object.keys(l).concat(Object.keys(r).filter(function (f) { return !(f in l); })), pulled = false;
+        fields.forEach(function (f) {
+          var lv = l[f], rv = r[f], bv = hasB && syncIsObj(bs) ? bs[f] : undefined, use = lv;
+          if (eq(lv, rv)) use = lv;
+          else if (hasB && eq(lv, bv)) { use = rv; pulled = true; }
+          else if (hasB && eq(rv, bv)) use = lv;
+          else if (pick(kind, key, f, l, r, lv, rv) === 'r') { use = rv; pulled = true; }
+          if (use !== undefined) o[f] = use;
+        });
+        if (pulled) stats.pulled++;
+        merged[key] = o;
+      } else if (hasL) {
+        if (hasB && eq(l, bs)) { stats.removed++; return; }   // the other side deleted it and this one did not touch it
+        merged[key] = l;
+      } else {
+        if (hasB && eq(r, bs)) return;                          // this side deleted it and the other did not touch it
+        merged[key] = r; stats.added++;
+      }
+    });
+    return { merged: merged, conflicts: conflicts, stats: stats };
+  }
+  // a record rebuilt from merged content: this browser's own id, creation time and picture flags stay; a record that only the
+  // other browser had brings its id and creation time but no picture flags
+  function syncBuildRec(lf, rf, content) {
+    if (!syncIsObj(content)) return content;
+    if (lf && syncCanon(syncContent(lf)) === syncCanon(content)) return lf;
+    var o = {};
+    if (lf) Object.keys(lf).forEach(function (k) { if (SYNC_DEVICE_FIELDS[k] || SYNC_IDENT_FIELDS[k]) o[k] = lf[k]; });
+    else if (rf) Object.keys(rf).forEach(function (k) { if (SYNC_IDENT_FIELDS[k]) o[k] = rf[k]; });
+    Object.keys(content).forEach(function (k) { o[k] = content[k]; });
+    return o;
+  }
+  // the ledger after a merge: local with the merged records in it (pictures and everything not shared stay as they were)
+  function syncBuild(local, remote, merged) {
+    var st = local.state, out = Object.assign({}, st);
+    var hi = {}, hm = {}, bids = {}, trades = {}, stallions = [], breedings = {}, sidOf = {}, set = {};
+    Object.keys(st.settings || {}).forEach(function (k) { if (SYNC_SKIP_SETTINGS[k]) set[k] = st.settings[k]; });
+    var pendingB = [];
+    Object.keys(merged).forEach(function (key) {
+      var kind = syncKind(key), rest = key.slice(key.indexOf(':') + 1), rec = syncBuildRec(local.full[key], remote.full[key], merged[key]);
+      if (kind === 'h') hi[rest] = rec;
+      else if (kind === 'm') hm[rest] = rec;
+      else if (kind === 'bid') bids[rest] = rec;
+      else if (kind === 'trade') trades[rest] = rec;
+      else if (kind === 'set') set[rest] = rec;
+      else if (kind === 's') { stallions.push(rec); sidOf[rest] = rec.id; }
+      else if (kind === 'b') pendingB.push({ sk: rest.split(SYNC_SEP)[0], rec: rec });
+    });
+    stallions.forEach(function (s) { breedings[s.id] = []; });
+    pendingB.forEach(function (p) { var sid = sidOf[p.sk]; if (sid && breedings[sid]) breedings[sid].push(p.rec); });
+    out.horseInfo = hi; out.horseMeta = hm; out.marketBids = bids; out.marketTrades = trades; out.settings = set;
+    out.stallions = stallions; out.breedings = breedings;
+    // recently deleted: both lists together, newest last, nothing older than 30 days
+    var seen = {}, tr = [];
+    (st.trash || []).concat(remote.state.trash || []).forEach(function (t) { if (t && t.id && !seen[t.id]) { seen[t.id] = 1; tr.push(t); } });
+    var cutoff = Date.now() - 30 * 86400000;
+    out.trash = tr.filter(function (t) { return t.deletedAt >= cutoff; }).sort(function (a, b) { return a.deletedAt - b.deletedAt; }).slice(-60);
+    return out;
+  }
+  // put one side of a clash into a ledger (the "use the file's version" button); false when the record is gone
+  function syncSetValue(state, conflict, value) {
+    var it = syncItems(state), key = conflict.key, kind = syncKind(key), rest = key.slice(key.indexOf(':') + 1);
+    if (kind === 'set') { state.settings[rest] = value; return true; }
+    var rec = it.full[key];
+    if (!rec) return false;
+    if (conflict.field) { if (value === undefined) delete rec[conflict.field]; else rec[conflict.field] = value; }
+    return true;
+  }
   // ---------- herd relatedness ----------
   // How closely the horses in your herd are related, from the pedigrees the ledger has saved (three generations).
   // Two horses' closeness is the smallest "generations A is below the shared ancestor + generations B is below it"
@@ -5157,6 +5303,11 @@
     herdRelatedness: herdRelatedness,
     shortcutList: shortcutList,
     shortcutsRaw: shortcutsRaw,
+    syncItems: syncItems,
+    syncMerge: syncMerge,
+    syncBuild: syncBuild,
+    syncSetValue: syncSetValue,
+    syncCanon: syncCanon,
     bgParse: bgParse,
     bgBlur: bgBlur,
     BG_MAX: BG_MAX,

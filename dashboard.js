@@ -219,6 +219,7 @@
     HRStorage.setState(state, function () {
       recompute();
       render();
+      syncSoon();
       if (cb) cb();
     });
   }
@@ -333,6 +334,156 @@
     reader.readAsText(file);
   }
 
+  // ---------- sync between computers ----------
+  // A copy of the ledger (without pictures) in a folder that Google Drive, OneDrive or Dropbox already syncs. Each browser merges
+  // the file with its own data (lib.js syncMerge) and writes the result back. The folder is remembered in this browser's own
+  // storage; the browser may ask for permission again after it restarts, which "Sync now" handles.
+  var SYNC_FILE = 'hr-ledger-sync.json', SYNC_PREV = 'hr-ledger-sync.previous.json';
+  var syncMeta = null, syncUi = { busy: false, note: '', blocked: null, conflicts: [], needPerm: false }, syncTimer = null;
+  function syncSupported() { return typeof window.showDirectoryPicker === 'function' && typeof indexedDB !== 'undefined'; }
+  function syncIdb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var rq = indexedDB.open('hr-ledger-sync', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+      rq.onerror = function () { rej(rq.error); };
+      rq.onsuccess = function () {
+        var db = rq.result, tx = db.transaction('kv', mode), r = fn(tx.objectStore('kv'));
+        tx.oncomplete = function () { db.close(); res(r && r.result); };
+        tx.onerror = function () { db.close(); rej(tx.error); };
+      };
+    });
+  }
+  function syncStoreGet(key) { return new Promise(function (res) { chrome.storage.local.get([key], function (r) { res(r && r[key]); }); }); }
+  function syncStoreSet(obj) { return new Promise(function (res) { chrome.storage.local.set(obj, function () { res(); }); }); }
+  function syncSaveMeta() { return syncStoreSet({ hrSyncMeta: syncMeta }); }
+  function syncDeviceName() { var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'Computer'; return p + ' ' + Math.random().toString(36).slice(2, 5); }
+  function syncWhen(ms) { return ms ? new Date(ms).toLocaleString() : 'never'; }
+  function syncShort(v) { var t = v === undefined ? '(nothing)' : (typeof v === 'string' ? v : JSON.stringify(v)); return t.length > 70 ? t.slice(0, 70) + '\u2026' : t; }
+  function syncDone() { syncUi.busy = false; if (activeTab === 'settings') render(); }
+  async function syncRun(interactive, force) {
+    if (syncUi.busy || !syncMeta || !syncMeta.folder || !state) return;
+    syncUi.busy = true; syncUi.blocked = null; syncUi.note = 'Syncing\u2026';
+    clearTimeout(syncTimer);
+    if (interactive && activeTab === 'settings') render();
+    try {
+      var dir = await syncIdb('readonly', function (st) { return st.get('dir'); });
+      if (!dir) throw new Error('The sync folder is no longer remembered. Choose it again.');
+      var perm = await dir.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') {
+        if (!interactive) { syncUi.needPerm = true; syncUi.note = 'Click Sync now to let the ledger use the folder again.'; return; }
+        perm = await dir.requestPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') throw new Error('The browser did not give the ledger access to the folder.');
+      }
+      syncUi.needPerm = false;
+      var remote = null, remoteText = '';
+      try { remoteText = await (await dir.getFileHandle(SYNC_FILE)).getFile().then(function (f) { return f.text(); }); }
+      catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+      if (remoteText) {
+        try { remote = JSON.parse(remoteText); } catch (e) { remote = null; }
+        if (!remote || !remote.syncMeta || remote.syncMeta.format !== 'hr-ledger-sync' || typeof remote.breedings !== 'object' || !Array.isArray(remote.stallions)) throw new Error(SYNC_FILE + ' is not a ledger sync file, so it was left alone.');
+      }
+      var baseRec = force ? null : await syncStoreGet('hrSyncBase');
+      var base = baseRec && baseRec.items ? baseRec.items : null;
+      // everything from here to the end of the merge runs without waiting, so it works on the ledger as it is right now
+      var local = L.syncItems(state), merged = local.items, stats = { pulled: 0, added: 0, removed: 0 }, conflicts = [], remoteItems = null, changedHere = false;
+      if (remote) {
+        remoteItems = L.syncItems(remote);
+        var m = L.syncMerge(base, local, remoteItems), total = Object.keys(local.items).length;
+        if (!force && base && m.stats.removed >= 20 && m.stats.removed > total * 0.4) { syncUi.blocked = { removed: m.stats.removed, total: total }; syncUi.note = ''; return; }
+        merged = m.merged; stats = m.stats; conflicts = m.conflicts;
+        changedHere = L.syncCanon(local.items) !== L.syncCanon(merged);
+        if (changedHere) {
+          state = L.syncBuild(local, remoteItems, merged);
+          await new Promise(function (res) { HRStorage.setState(state, res); });
+          recompute();
+        }
+      }
+      var changedFile = !remote || L.syncCanon(remoteItems.items) !== L.syncCanon(merged);
+      if (changedFile) {
+        if (remoteText) { var pf = await dir.getFileHandle(SYNC_PREV, { create: true }), pw = await pf.createWritable(); await pw.write(remoteText); await pw.close(); }
+        var out = Object.assign({}, HRStorage.extractImages(state).stripped, { syncMeta: { format: 'hr-ledger-sync', version: 1, savedAt: Date.now(), device: syncMeta.device || '' } });
+        delete out.apiDiagnostics;
+        var ff = await dir.getFileHandle(SYNC_FILE, { create: true }), fw = await ff.createWritable();
+        await fw.write(JSON.stringify(out)); await fw.close();
+      }
+      await syncStoreSet({ hrSyncBase: { at: Date.now(), items: merged } });
+      var parts = [];
+      if (!remote) parts.push('Saved your ledger to the folder.');
+      else {
+        var inn = stats.pulled + stats.added;
+        parts.push(inn || stats.removed ? 'Brought in ' + inn + ' change' + (inn === 1 ? '' : 's') + (stats.removed ? ' and removed ' + stats.removed + ' that were deleted elsewhere' : '') + ' from the file.' : 'Nothing new in the file.');
+        if (changedFile) parts.push('Saved the merged ledger to it.');
+      }
+      if (conflicts.length) parts.push(conflicts.length + ' edit' + (conflicts.length === 1 ? '' : 's') + ' clashed: this browser\u2019s version was kept (see below).');
+      syncUi.conflicts = conflicts.slice(0, 200);
+      syncMeta.lastAt = Date.now(); syncMeta.lastNote = parts.join(' '); syncUi.note = syncMeta.lastNote;
+      await syncSaveMeta();
+    } catch (e) {
+      syncUi.note = 'Sync stopped: ' + ((e && e.message) || e);
+    } finally { syncDone(); }
+  }
+  async function syncChoose() {
+    try {
+      var h = await window.showDirectoryPicker({ id: 'hr-ledger-sync', mode: 'readwrite' });
+      await syncIdb('readwrite', function (st) { return st.put(h, 'dir'); });
+      var auto = !(syncMeta && syncMeta.auto === false);
+      syncMeta = { folder: h.name, auto: auto, device: (syncMeta && syncMeta.device) || syncDeviceName(), lastAt: 0, lastNote: '' };
+      await syncSaveMeta();
+      await syncStoreSet({ hrSyncBase: null });
+      syncUi.conflicts = []; syncUi.blocked = null; syncUi.needPerm = false;
+      syncRun(true);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      syncUi.note = 'Could not use that folder: ' + ((e && e.message) || e) + ' Pick an ordinary folder inside your Google Drive, OneDrive or Dropbox folder.';
+      render();
+    }
+  }
+  async function syncStop() {
+    try { await syncIdb('readwrite', function (st) { return st.delete('dir'); }); } catch (e) { /* nothing to forget */ }
+    syncMeta = null; syncUi = { busy: false, note: '', blocked: null, conflicts: [], needPerm: false };
+    await new Promise(function (res) { chrome.storage.local.remove(['hrSyncMeta', 'hrSyncBase'], res); });
+    render();
+  }
+  function syncSoon() {
+    if (!syncMeta || !syncMeta.folder || syncMeta.auto === false || syncUi.busy || syncUi.needPerm) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { syncRun(false); }, 45000);
+  }
+  function syncCardHtml() {
+    var html = '<div class="card set-card"><h3>Sync between computers</h3>';
+    if (!syncSupported()) return html + '<p class="notes-line" style="margin:0;">Sync needs the ledger open in a tab of desktop Chrome or Edge (it is not available in the side panel or on a phone).</p></div>';
+    var m = syncMeta;
+    if (!m || !m.folder) {
+      return html + '<p class="notes-line" style="margin:0 0 10px;">Keep the ledger the same on more than one computer or browser, with no account. Choose a folder that Google Drive, OneDrive or Dropbox already syncs; the ledger keeps a file there (<span class="mono">' + SYNC_FILE + '</span>, without the pictures) and, on each computer, merges it with what that browser has. Horses, stallions and breedings are matched by life number or name. Pictures are not synced; each computer loads its own as you browse.</p>' +
+        '<button type="button" class="btn btn-sm btn-primary" data-action="sync-choose">Choose sync folder</button>' + (syncUi.note ? '<p class="notes-line" style="margin:8px 0 0;color:var(--danger);">' + L.esc(syncUi.note) + '</p>' : '') + '</div>';
+    }
+    html += '<p class="notes-line" style="margin:0 0 8px;">Folder <strong>' + L.esc(m.folder) + '</strong> \u00b7 last synced ' + L.esc(syncWhen(m.lastAt)) + '</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+      '<button type="button" class="btn btn-sm btn-primary" data-action="sync-now"' + (syncUi.busy ? ' disabled' : '') + '>' + (syncUi.busy ? 'Syncing\u2026' : 'Sync now') + '</button>' +
+      '<button type="button" class="btn btn-sm" data-action="sync-choose"' + (syncUi.busy ? ' disabled' : '') + '>Change folder</button>' +
+      '<button type="button" class="btn btn-sm" data-action="sync-stop"' + (syncUi.busy ? ' disabled' : '') + '>Stop syncing</button></div>' +
+      '<label class="set-toggle" style="margin-top:10px;"><input type="checkbox" data-action="sync-auto"' + (m.auto !== false ? ' checked' : '') + '><span>Sync automatically while this page is open</span></label>';
+    if (syncUi.note) html += '<p class="notes-line" style="margin:8px 0 0;' + (/^Sync stopped|^Could not/.test(syncUi.note) ? 'color:var(--danger);' : '') + '">' + L.esc(syncUi.note) + '</p>';
+    if (syncUi.blocked) {
+      html += '<div class="an-tip warn" style="margin-top:8px;">The file would remove ' + syncUi.blocked.removed + ' of the ' + syncUi.blocked.total + ' records in this browser. That usually means the file was replaced or emptied, so nothing was changed. ' +
+        '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-action="sync-force">Keep everything here and add what the file has</button><button type="button" class="btn btn-sm btn-ghost" data-action="sync-cancel">Leave it</button></div></div>';
+    }
+    if (syncUi.conflicts.length) {
+      html += '<div style="margin-top:10px;"><strong style="font-size:13px;">Edits that clashed</strong><p class="notes-line" style="margin:2px 0 6px;">Both computers changed the same thing. This browser\u2019s version was kept; take the file\u2019s instead where that is the right one.</p>' +
+        syncUi.conflicts.slice(0, 12).map(function (c, i) {
+          return '<div class="an-tip info" style="margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><span style="flex:1 1 300px;">' + L.esc(c.label) + ': this browser <strong>' + L.esc(syncShort(c.local)) + '</strong>, file <strong>' + L.esc(syncShort(c.remote)) + '</strong></span>' +
+            '<button type="button" class="btn btn-sm" data-action="sync-use" data-i="' + i + '">Use the file\u2019s</button></div>';
+        }).join('') + (syncUi.conflicts.length > 12 ? '<p class="notes-line" style="margin:4px 0 0;">and ' + (syncUi.conflicts.length - 12) + ' more.</p>' : '') + '</div>';
+    }
+    return html + '</div>';
+  }
+  function syncLoadMeta(cb) {
+    chrome.storage.local.get(['hrSyncMeta'], function (r) {
+      syncMeta = (r && r.hrSyncMeta && r.hrSyncMeta.folder) ? r.hrSyncMeta : null;
+      cb && cb();
+    });
+  }
+
   // ---------- render ----------
   // Breeds saved in the ledger, with a way to clear out other players' horses of a breed you do not keep
   function breedCleanupHtml() {
@@ -439,6 +590,7 @@
         '<button class="btn btn-sm" data-action="restore-backup" title="Replace your ledger with a previously exported backup">Restore backup</button>' +
         '<input type="file" id="restore-file-input" accept="application/json" style="display:none;">' +
       '</div></div>';
+      html += syncCardHtml();
       html += breedCleanupHtml();
     }
     html += '</div>';
@@ -4587,6 +4739,15 @@
       else if (action === 'cancel-breeding-form') { addingBreeding = false; render(); }
       else if (action === 'toggle-import') { importingBreeding = !importingBreeding; importError = ''; render(); }
       else if (action === 'export-backup') { exportBackup(); }
+      else if (action === 'sync-choose') { syncChoose(); }
+      else if (action === 'sync-now') { syncRun(true); }
+      else if (action === 'sync-stop') { syncStop(); }
+      else if (action === 'sync-force') { syncRun(true, true); }
+      else if (action === 'sync-cancel') { syncUi.blocked = null; syncUi.note = ''; render(); }
+      else if (action === 'sync-use') {
+        var scf = syncUi.conflicts[Number(t.getAttribute('data-i'))];
+        if (scf) { L.syncSetValue(state, scf, scf.remote); syncUi.conflicts.splice(Number(t.getAttribute('data-i')), 1); persist(function () { syncRun(true); }); }
+      }
       else if (action === 'restore-backup') {
         var fileInput = document.getElementById('restore-file-input');
         if (fileInput) fileInput.click();
@@ -4864,6 +5025,7 @@
         var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = L.shortcutsRaw(state).slice();
         if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
       }
+      else if (action === 'sync-auto') { if (syncMeta) { syncMeta.auto = !!t.checked; syncSaveMeta(); if (syncMeta.auto) syncSoon(); } }
       else if (action === 'update-page-bg') { state.settings.pageBgOn = !!t.checked; persist(); }
       else if (action === 'update-horse-bg') { state.settings.horseBgOn = !!t.checked; persist(); }
       else if (action === 'update-page-bg-skip') { state.settings.pageBgSkipCustom = !!t.checked; persist(); }
@@ -5076,6 +5238,14 @@
     bringInImages();
   });
 
+  // Sync: remember the folder from last time, sync quietly once the page is up, and again when the tab comes back into view
+  syncLoadMeta(function () {
+    if (syncMeta && syncMeta.auto !== false) setTimeout(function () { syncRun(false); }, 3000);
+    if (activeTab === 'settings' && state) render();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && syncMeta && syncMeta.auto !== false && Date.now() - (syncMeta.lastAt || 0) > 180000) syncRun(false);
+  });
   // The pictures are stored apart from the ledger: read them after the first draw and draw again
   function bringInImages() {
     HRStorage.migrateImages(function () {

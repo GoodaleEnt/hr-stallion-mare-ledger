@@ -28,6 +28,7 @@ Other Horses: when you view a horse that isn't yours, a box offers to add it to 
 Foal Calculator: pick a mare and a stallion to see the average genetic potential, shared ancestors and coat colour odds.
 Review prompts: the toolbar icon shows a badge when coverings are old enough to check.
 Backup: export or restore your whole ledger as a file.
+Sync: keep several computers in step through a folder you pick (for example in Google Drive); no account, nothing is uploaded by the extension.
 
 How to use: install, open Horse Reality, enter your Horse Reality username in the dashboard, then visit your horses, bank and offspring pages as usual.
 

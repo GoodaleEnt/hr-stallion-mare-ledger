@@ -1,6 +1,6 @@
 # Privacy Policy — HR Stallion & Mare Ledger
 
-_Last updated: 2026-10-03_
+_Last updated: 2026-12-06_
 
 HR Stallion & Mare Ledger is a browser extension that records your own Horse Reality game data in a private ledger on your computer.
 
@@ -20,6 +20,10 @@ All of this is kept in your browser's local extension storage. It is not sent to
 ## Sharing and sale
 
 Your data is never sold, shared or used for anything other than showing you your ledger.
+
+## Optional sync between computers
+
+If you turn on **Sync between computers** in Settings, the ledger (without the horse portraits) is saved as a file in a folder you pick on your own computer, and read back from it. The extension never uploads it anywhere itself; if that folder is one that Google Drive, OneDrive or Dropbox syncs for you, that service's own terms and privacy policy apply to the file. The extension remembers which folder you chose, in your browser's own storage, and you can stop syncing at any time.
 
 ## Your control
 

@@ -598,14 +598,14 @@ Under the trait table, **Where (stallion) can help (mare)** compares the two hor
 
 **Horses to limit** is a list of horses you want to keep down in the stallion you breed a mare to. Type a **life number** (or paste the horse's Horse Reality link) and a **reference name** of your own, then **Add to the list**; adding a number that is already on the list changes its reference name. The list is saved with your settings, and it shows even before you pick a mare and a stallion. Once both are picked, each horse on the list is checked against the mare's and the stallion's **whole pedigree** (see below), and the result is shown in colour: red when it is in the stallion's pedigree (using him adds that horse to the foal; stronger wording when it is on both sides, which makes the foal inbred to it), amber when only the mare already has it, green when it is in neither. Each hit says which generation it is and the line it came down, for example *grandparent (sire's sire)*. In the **Stallions** ranking, a stallion that has a horse from the list in his pedigree is tagged **carries (reference name)**. The list holds up to 60 horses; **Remove** takes one off.
 
-### Limit-list pills on stallions
+### Limit-list pills on stallions and mares
 
-Once the list has at least one horse on it, every stallion is checked against it (his whole pedigree, as above) and gets a pill:
+Once the list has at least one horse on it, every stallion and every mare is checked against it (his whole pedigree, as above) and gets a pill:
 
 - **Red, with each listed horse's name and how many times it appears**, for example *Caesar ×2*, when he carries any of them (*+2 more* when there are more than two; hover for the full list and how many ancestors are not traced back yet).
 - **Green, *Clean pedigree***, when none of the listed horses is in his pedigree. It reads *Clean pedigree (so far)* while some ancestors have not been looked at yet, because one of your listed horses could still be behind them.
 
-The pill shows in three places: on **each stallion's page and card in the ledger** (a tag, plus a **Horses to limit** panel on the stallion's page that lists each listed horse, how many times it appears, and which generation and line it came down), on **his own page on Horse Reality** (on its own line under the *Stud or semen* and *Open in Ledger* pills; click it to open him in the ledger), and on **his card on a Horse Reality ranch page** (at the bottom of the card, above the ledger's keep/sell block; it follows the *Show Keep / Sell … on my ranch page* checkbox). Nothing shows while the list is empty, and mares get no pill.
+The pill shows in three places: on **each stallion's page and card in the ledger** (a tag, plus a **Horses to limit** panel on the stallion's page that lists each listed horse, how many times it appears, and which generation and line it came down), on **his own page on Horse Reality** (on its own line under the *Stud or semen* and *Open in Ledger* pills; click it to open him in the ledger), and on **his card on a Horse Reality ranch page** (at the bottom of the card, above the ledger's keep/sell block; it follows the *Show Keep / Sell … on my ranch page* checkbox). Mares get exactly the same: the tag on each mare's card (My Mares, Fillies and Colts too) and on her page in the ledger, a **Horses to limit** panel on her page that says *her pedigree*, and the pill on her own Horse Reality page and on her ranch-page card. Nothing shows while the list is empty.
 
 ### Pedigree back to the Foundation horses
 

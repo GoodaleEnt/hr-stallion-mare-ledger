@@ -3248,19 +3248,20 @@
   var LIMIT_PILL_ID = 'hr-ledger-limit-pill';
   function limitPillSpec(state, life) {
     var info = state.horseInfo && state.horseInfo[life];
-    if (!info || info.sex !== 'stallion') return null;
+    if (!info || (info.sex !== 'stallion' && info.sex !== 'mare')) return null;
+    var isMare = info.sex === 'mare', he = isMare ? 'She' : 'He', his = isMare ? 'her' : 'his', him = isMare ? 'her' : 'him', reflex = isMare ? 'herself' : 'himself';
     var sum = HRLib.limitSummary(state, life);
     if (!sum.listed) return null;
     if (sum.rows.length || sum.self) {
       var txt = sum.rows.slice(0, 2).map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', ') + (sum.rows.length > 2 ? ' +' + (sum.rows.length - 2) + ' more' : '');
       return {
-        text: '\u26A0 ' + (txt || 'On your limit list'), bg: '#B03A2E',
-        title: 'HR Ledger \u2014 your limit list\n' + (sum.self ? 'He is on the list himself\n' : '') + sum.rows.map(function (r) { return r.ref + (r.name && r.name !== r.ref ? ' (' + r.name + ')' : '') + ': ' + r.n + ' time' + (r.n === 1 ? '' : 's') + ' in his pedigree'; }).join('\n') + (sum.gaps ? '\n(' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet)' : '')
+        him: him, text: '\u26A0 ' + (txt || 'On your limit list'), bg: '#B03A2E',
+        title: 'HR Ledger \u2014 your limit list\n' + (sum.self ? he + ' is on the list ' + reflex + '\n' : '') + sum.rows.map(function (r) { return r.ref + (r.name && r.name !== r.ref ? ' (' + r.name + ')' : '') + ': ' + r.n + ' time' + (r.n === 1 ? '' : 's') + ' in ' + his + ' pedigree'; }).join('\n') + (sum.gaps ? '\n(' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet)' : '')
       };
     }
     return {
-      text: '\u2713 Clean pedigree' + (sum.complete ? '' : ' (so far)'), bg: '#2F7D4A',
-      title: 'HR Ledger \u2014 none of the ' + sum.listed + ' horse' + (sum.listed === 1 ? '' : 's') + ' on your limit list ' + (sum.listed === 1 ? 'is' : 'are') + ' in his pedigree' + (sum.complete ? '' : ', as far as the ledger can see (' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet)')
+      him: him, text: '\u2713 Clean pedigree' + (sum.complete ? '' : ' (so far)'), bg: '#2F7D4A',
+      title: 'HR Ledger \u2014 none of the ' + sum.listed + ' horse' + (sum.listed === 1 ? '' : 's') + ' on your limit list ' + (sum.listed === 1 ? 'is' : 'are') + ' in ' + his + ' pedigree' + (sum.complete ? '' : ', as far as the ledger can see (' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet)')
     };
   }
   function limitPillEl(spec, life, big) {
@@ -3268,7 +3269,7 @@
     if (big) el.id = LIMIT_PILL_ID;
     el.setAttribute('data-hr-limit-text', spec.text);
     el.textContent = spec.text;
-    el.title = spec.title + (big ? '\n\nClick to open him in the ledger' : '');
+    el.title = spec.title + (big ? '\n\nClick to open ' + (spec.him || 'him') + ' in the ledger' : '');
     el.style.cssText = 'display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:' + (big ? '0 14px;height:30px' : '1px 9px') + ';border-radius:999px;background:' + spec.bg + ';color:#fff;font:' + (big ? '600 13px' : '700 12px/1.4') + ' system-ui,sans-serif;white-space:normal;text-align:center;' + (big ? 'cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);' : '');
     if (big) el.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openInLedger(life); });
     return el;

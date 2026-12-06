@@ -1142,6 +1142,7 @@
           (mareInfo && mareInfo.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(mareInfo.imageUrl) + '" alt="">', m.mareLifeNumber) : '') +
           '<h3>' + L.esc(m.mareName) + '</h3>' +
           (m.mareLifeNumber ? '<div class="lifenum mono">#' + L.esc(m.mareLifeNumber) + '</div>' : '') +
+          (limitTagHtml(m.mareLifeNumber) ? '<div style="margin:0 0 6px;">' + limitTagHtml(m.mareLifeNumber) + '</div>' : '') +
           '<div class="row"><span>Breedings</span><span class="v mono">' + m.records.length + '</span></div>' +
           '<div class="row"><span>Succeeded</span><span class="v mono">' + (m.counts.Succeeded || 0) + '</span></div>' +
           '<div class="row"><span>Failed</span><span class="v mono">' + (m.counts.Failed || 0) + '</span></div>' +
@@ -1194,6 +1195,7 @@
           '<h3>' + L.esc(h.name || 'Unnamed horse') + '</h3>' +
           '<div class="lifenum mono">#' + L.esc(h.lifeNumber) + '</div>' +
           '<div class="meta">' + L.esc([h.breed, h.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +
+          (limitTagHtml(h.lifeNumber) ? '<div style="margin:0 0 6px;">' + limitTagHtml(h.lifeNumber) + '</div>' : '') +
           (h.dateOfBirth ? '<div class="row"><span>Born</span><span class="v mono">' + L.esc(h.dateOfBirth) + '</span></div>' : '') +
           highScoreRowsHtml(h.lifeNumber) +
           renderAgeControlHtml(h.lifeNumber) +
@@ -1376,6 +1378,7 @@
     '</div>';
 
     html += geneDetailsHtml(m.mareLifeNumber);
+    html += limitPanelHtml(m.mareLifeNumber);
     html += mareStatusPanelHtml(m.mareLifeNumber);
     html += keeperPanelHtml(m.mareLifeNumber) + saleHistoryPanelHtml(m.mareLifeNumber) + geneticsPanelHtml(m.mareLifeNumber) + statsPanelHtml(m.mareLifeNumber) + producerPanelHtml(m.mareLifeNumber) + healthPanelHtml(m.mareLifeNumber) + disciplinePanelHtml(m.mareLifeNumber) + showLogPanelHtml(m.mareLifeNumber);
     html += purchaseDetailsHtml(m.mareLifeNumber) + scoreDetailsHtml(m.mareLifeNumber) + compPanelHtml(m.mareLifeNumber) + earningsPanelHtml(m.mareLifeNumber) + tagsPanelHtml(m.mareLifeNumber);
@@ -2570,36 +2573,42 @@
     return sum.rows.map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', ');
   }
   // A small tag for a stallion: the listed horses he carries (and how many times), or Clean pedigree. Nothing when the list is empty.
+  function limitSexOk(info) { return !!info && (info.sex === 'stallion' || info.sex === 'mare'); }
+  function limitHe(info) { return info && info.sex === 'mare' ? 'she' : 'he'; }
+  function limitHis(info) { return info && info.sex === 'mare' ? 'her' : 'his'; }
   function limitTagHtml(life) {
-    if (!life || !state.horseInfo[life] || state.horseInfo[life].sex !== 'stallion') return '';
+    var info = life && state.horseInfo[life];
+    if (!limitSexOk(info)) return '';
+    var he = limitHe(info), his = limitHis(info);
     var sum = L.limitSummary(state, life);
     if (!sum.listed) return '';
     if (sum.rows.length || sum.self) {
       var shown = sum.rows.slice(0, 2).map(function (r) { return L.esc(r.ref) + ' \u00d7' + r.n; }).join(', ') + (sum.rows.length > 2 ? ' +' + (sum.rows.length - 2) + ' more' : '');
-      return '<span class="tag" style="color:var(--danger);border-color:var(--danger);font-weight:700;" title="' + L.esc('On your limit list: ' + (sum.self ? 'he is on the list himself. ' : '') + limitTextOf(sum)) + '">\u26A0 ' + (sum.self && !sum.rows.length ? 'On your limit list' : shown) + '</span>';
+      return '<span class="tag" style="color:var(--danger);border-color:var(--danger);font-weight:700;" title="' + L.esc('On your limit list: ' + (sum.self ? he + ' is on the list ' + (he === 'she' ? 'herself' : 'himself') + '. ' : '') + limitTextOf(sum)) + '">\u26A0 ' + (sum.self && !sum.rows.length ? 'On your limit list' : shown) + '</span>';
     }
-    return '<span class="tag" style="color:var(--success);border-color:var(--success);font-weight:700;" title="' + L.esc('None of the ' + sum.listed + ' horses on your limit list are in his pedigree' + (sum.complete ? '.' : ', as far as the ledger can see (' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet).')) + '">\u2713 Clean pedigree' + (sum.complete ? '' : ' (so far)') + '</span>';
+    return '<span class="tag" style="color:var(--success);border-color:var(--success);font-weight:700;" title="' + L.esc('None of the ' + sum.listed + ' horses on your limit list are in ' + his + ' pedigree' + (sum.complete ? '.' : ', as far as the ledger can see (' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet).')) + '">\u2713 Clean pedigree' + (sum.complete ? '' : ' (so far)') + '</span>';
   }
   // The panel on a stallion's page
   function limitPanelHtml(life) {
     var info = state.horseInfo[life];
-    if (!life || !info || info.sex !== 'stallion') return '';
+    if (!life || !limitSexOk(info)) return '';
+    var he = limitHe(info), his = limitHis(info), mareNow = info.sex === 'mare';
     var sum = L.limitSummary(state, life);
     var title, body = '';
     if (!sum.listed) {
       title = 'Horses to limit \u2014 your list is empty';
-      body = '<p class="notes-line" style="margin:8px 0 0;">Add the horses you think are overused in the <button type="button" class="link-btn" data-action="show-tab" data-tab="calc">Foal Calculator</button> (<em>Horses to limit</em>). Each stallion\'s page then shows which of them are in his pedigree and how many times.</p>';
+      body = '<p class="notes-line" style="margin:8px 0 0;">Add the horses you think are overused in the <button type="button" class="link-btn" data-action="show-tab" data-tab="calc">Foal Calculator</button> (<em>Horses to limit</em>). Each stallion\'s and mare\'s page then shows which of them are in the pedigree and how many times.</p>';
     } else if (sum.rows.length || sum.self) {
-      title = 'Horses to limit \u2014 <span style="color:var(--danger);">' + sum.total + ' time' + (sum.total === 1 ? '' : 's') + ' in his pedigree</span>';
-      if (sum.self) body += '<div style="margin:8px 0 0;padding:7px 10px;border-radius:8px;background:var(--danger-bg);box-shadow:inset 3px 0 0 var(--danger);font-size:13px;"><strong>He is on your list himself.</strong></div>';
+      title = 'Horses to limit \u2014 <span style="color:var(--danger);">' + sum.total + ' time' + (sum.total === 1 ? '' : 's') + ' in ' + his + ' pedigree</span>';
+      if (sum.self) body += '<div style="margin:8px 0 0;padding:7px 10px;border-radius:8px;background:var(--danger-bg);box-shadow:inset 3px 0 0 var(--danger);font-size:13px;"><strong>' + (mareNow ? 'She is on your list herself.' : 'He is on your list himself.') + '</strong></div>';
       sum.rows.forEach(function (r) {
         body += '<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:7px;font-size:13.5px;"><strong>' + L.esc(r.ref) + '</strong> ' + (r.name && r.name !== r.ref ? '<span class="sub">' + L.esc(r.name) + '</span> ' : '') +
           '<a class="mono sub" href="https://www.horsereality.com/horses/' + L.esc(r.life) + '/" target="_blank" rel="noopener">#' + L.esc(r.life) + ' \u2197</a> \u2014 <strong style="color:var(--danger);">' + r.n + ' time' + (r.n === 1 ? '' : 's') + '</strong>' +
-          '<div class="sub" style="font-size:12.5px;">' + L.esc(pedHitsText(r.hits, r.n, 'he')) + '</div></div>';
+          '<div class="sub" style="font-size:12.5px;">' + L.esc(pedHitsText(r.hits, r.n, he)) + '</div></div>';
       });
     } else {
       title = 'Horses to limit \u2014 <span style="color:var(--success);">clean pedigree</span>';
-      body = '<p class="notes-line" style="margin:8px 0 0;">None of the ' + sum.listed + ' horse' + (sum.listed === 1 ? '' : 's') + ' on your list ' + (sum.listed === 1 ? 'is' : 'are') + ' in his pedigree' + (sum.complete ? ', and every line is traced back to a Foundation horse.' : ', as far as the ledger can see.') + '</p>';
+      body = '<p class="notes-line" style="margin:8px 0 0;">None of the ' + sum.listed + ' horse' + (sum.listed === 1 ? '' : 's') + ' on your list ' + (sum.listed === 1 ? 'is' : 'are') + ' in ' + his + ' pedigree' + (sum.complete ? ', and every line is traced back to a Foundation horse.' : ', as far as the ledger can see.') + '</p>';
     }
     if (sum.listed && !sum.complete && sum.gaps) body += '<p class="notes-line" style="margin:8px 0 0;">' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? ' has' : 's have') + ' not been looked at yet, so one of your listed horses could still be behind ' + (sum.gaps === 1 ? 'it' : 'them') + '. The Foal Calculator\'s <em>Pedigree back to the Foundation horses</em> lists which ones to open on Horse Reality.</p>';
     return '<details class="profile-block" style="margin:0 0 16px;"' + (sum.rows.length || sum.self ? ' open' : '') + '><summary style="cursor:pointer;font-size:13.5px;"><strong>' + title + '</strong></summary>' + body + '</details>';

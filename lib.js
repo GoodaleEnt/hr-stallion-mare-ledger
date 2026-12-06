@@ -921,6 +921,58 @@
     });
     return { rows: rows, mare: mp, stud: sp, found: rows.filter(function (r) { return r.mareCount || r.studCount; }).length };
   }
+  // ---------- too much of one horse in the herd's pedigrees ----------
+  // Counts, across the horses you keep (not sold, retired, deceased or companions), how many of them carry each ancestor within
+  // a few generations. An ancestor in at least `min` horses AND at least `pct` percent of the horses whose pedigree is known is
+  // reported, so you notice a stallion or mare the herd is leaning on before breeding it in again.
+  function overuseSettings(state) {
+    var s = (state && state.settings && state.settings.overuse) || {};
+    function num(v, lo, hi, d) { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? Math.round(v) : d; }
+    return { on: s.on !== false, pct: num(s.pct, 5, 100, 25), min: num(s.min, 2, 50, 5), gens: num(s.gens, 2, 6, 4), hidden: Array.isArray(s.hidden) ? s.hidden.map(String) : [] };
+  }
+  function herdOveruse(state) {
+    return memo(state, 'overuse', function () { return herdOveruseRaw(state); });
+  }
+  function herdOveruseRaw(state) {
+    var cfg = overuseSettings(state), out = { cfg: cfg, herd: 0, counted: 0, rows: [], hiddenCount: 0 };
+    if (!cfg.on) return out;
+    var ix = pedIndex(state), carriers = {}, herdLives = {}, limit = {};
+    limitList(state).forEach(function (w) { limit[String(w.life)] = true; });
+    ownedHorses(state).forEach(function (h) {
+      if (isSoldLife(state, h.lifeNumber) || isArchivedHorse(h) || h.meta.status === 'Companion') return;
+      out.herd++;
+      herdLives[String(h.lifeNumber)] = true;
+      if (!ix.parents[String(h.lifeNumber)]) return;
+      out.counted++;
+      var p = fullPedigree(state, h.lifeNumber, cfg.gens);
+      Object.keys(p.occ).forEach(function (l) {
+        if (l === String(h.lifeNumber)) return;
+        var c = carriers[l] || (carriers[l] = { n: 0, total: 0, near: 99, horses: [] });
+        c.n++; c.total += p.occ[l].n;
+        p.occ[l].hits.forEach(function (x) { if (x.gen < c.near) c.near = x.gen; });
+        c.horses.push((state.horseInfo[h.lifeNumber] && state.horseInfo[h.lifeNumber].name) || ('#' + h.lifeNumber));
+      });
+    });
+    Object.keys(carriers).forEach(function (l) {
+      var c = carriers[l], share = out.counted ? Math.round(c.n * 100 / out.counted) : 0;
+      if (c.n < cfg.min || share < cfg.pct) return;
+      if (cfg.hidden.indexOf(l) > -1) { out.hiddenCount++; return; }
+      out.rows.push({ life: l, name: ix.names[l] || ancestorName(state, l) || ('#' + l), carriers: c.n, total: c.total, share: share, near: c.near === 99 ? 0 : c.near, onLimit: !!limit[l], inHerd: !!herdLives[l], horses: c.horses.slice(0, 8) });
+    });
+    out.rows.sort(function (a, b) { return b.share - a.share || a.near - b.near; });
+    out.rows = out.rows.slice(0, 10);
+    return out;
+  }
+  // The overused horses (from herdOveruse) that one horse carries within the generations a foal would add to: for a stallion
+  // you are thinking of using, which horses would be put in the herd's pedigrees once more.
+  function overuseIn(state, life) {
+    var ov = herdOveruse(state);
+    if (!ov.rows.length || !life) return [];
+    var p = fullPedigree(state, life, Math.max(1, ov.cfg.gens - 1));
+    return ov.rows.filter(function (r) { return p.occ[r.life]; }).map(function (r) {
+      return { life: r.life, name: r.name, share: r.share, carriers: r.carriers, hits: p.occ[r.life].hits, n: p.occ[r.life].n };
+    });
+  }
   // One horse against the limit list, for the pills and the stallion pages:
   // { listed: horses on the list, rows: [{ life, ref, name, n, hits }] (n = times it is among his ancestors), total: all those
   // times added up, self: he is on the list himself, gaps: ancestors not traced back yet, complete: every line reaches a
@@ -2655,7 +2707,7 @@
     if (tb) lines.push('$ Suggested top bid about ' + fmtMoney(tb.bid) + ' HRC' + (tb.learned ? ' (leaves ' + Math.round(tb.margin * 100) + '% to resell, the average your ' + tb.sold + ' resales earned)' : ' (leaves 15% to resell; it adjusts once you have resold 3 horses you bought)'));
     var lbk = learnedBuying(state).byBreed.find(function (b) { return breedKeyOf(b.breed) === breedKeyOf(info.breed); });
     if (lbk) lines.push('\u2022 Learned: your ' + lbk.sold + ' resold ' + info.breed + ' horse' + (lbk.sold === 1 ? '' : 's') + ' made ' + (lbk.avgPct >= 0 ? '+' : '-') + Math.abs(Math.round(lbk.avgPct * 100)) + '% on average');
-    return { chips: chips, pass: pass, bad: bad.map(function (x) { return x.label; }), unknown: unknown.map(function (x) { return x.label; }), judged: judged.length, benefit: benefit, hover: lines.join('\n'), bench: bench };
+    return { chips: chips, pass: pass, bad: bad.map(function (x) { return x.label; }), unknown: unknown.map(function (x) { return x.label; }), judged: judged.length, benefit: benefit, hover: lines.join('\n'), bench: bench, noConf: !(conf > 0) };
   }
 
   // ---------- Studs & Semen market: a stallion's row compared with your mares ----------
@@ -2819,7 +2871,7 @@
     else if (verdict === 'same') extra.push({ text: 'Same as your studs', bg: '#6E7260' });
     var frac = judged.length ? (judged.length - bad.length) / judged.length : 1;
     var paint = verdict === 'unknown' ? null : { state: verdict === 'better' ? (judged.length && !bad.length ? 'gold' : 'lifts') : verdict === 'worse' ? 'no' : 'lifts', frac: frac, plain: verdict === 'same' };
-    return { chips: chips, extraPills: extra, verdict: verdict, paint: paint, hover: lines.join('\n'), mares: mares, bench: null, judged: judged.length };
+    return { chips: chips, extraPills: extra, verdict: verdict, paint: paint, hover: lines.join('\n'), mares: mares, bench: null, judged: judged.length, noConf: !(conf > 0) };
   }
 
   // ---------- taglines written by HRToolkit, read from the ranch page ----------
@@ -4802,6 +4854,9 @@
     pedTrail: pedTrail,
     pedTrailText: pedTrailText,
     limitSummary: limitSummary,
+    overuseSettings: overuseSettings,
+    herdOveruse: herdOveruse,
+    overuseIn: overuseIn,
     stallionHelp: stallionHelp,
     TRAIT_RANK_NAMES: TRAIT_RANK_NAMES,
     MAX_LIMIT_HORSES: MAX_LIMIT_HORSES,

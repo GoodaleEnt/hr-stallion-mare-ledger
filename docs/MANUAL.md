@@ -421,7 +421,7 @@ Inside each card, the six small boxes at the top are the goals: **green** means 
 On the market's **Explore** pages, a listing whose horse the ledger has already saved gets its row coloured, with a bar down the left edge in the same colour:
 
 - **Gold:** the horse would lift your herd **and** fits all of your criteria.
-- **Green fading to another colour:** the horse would lift your herd but misses some criteria. The row runs from green on the left to a colour on the right that shows how many criteria it meets: **red** for none, **orange** for about half, and getting closer to **gold** as it meets more.
+- **Green fading to another colour:** the horse would lift your herd but misses some criteria. The row runs from green on the left to a colour on the right that shows how many criteria it meets: **red** for none, **orange** for about half, and getting closer to **gold** as it meets more. When the horse has **no conformation score yet** (its *Conf* badge shows a question mark), the green part is a **paler green**, so you can tell a horse that looks good on paper from one whose conformation is still unknown.
 - **Red:** the horse would not lift your herd.
 
 Each row also gets a line of small badges under the horse's name: **GP**, **Conf**, **BT** and **Traits** (green with a tick when it meets your purchase criteria for that sex, red with a cross when it does not, grey when it is not known or not asked), **$ ~price** (what horses of that Breed Total have gone for, from your sales and the market results below) and **Helps herd** / **May help herd** / **No herd lift**. Hover the row for the full card, the same details you see when you open the horse: name, breed and sex, GP, conformation and Breed Total, fertility, each criterion met or missed, how it compares with your own mares & fillies or colts & stallions of that breed, how the asking price compares with similar horses, and the overall colour verdict. A row with no colour is a horse the ledger does not know, or cannot compare yet (fewer than 3 of your horses of that breed are saved, or its scores are not known).
@@ -606,6 +606,16 @@ Once the list has at least one horse on it, every stallion and every mare is che
 - **Green, *Clean pedigree***, when none of the listed horses is in his pedigree. It reads *Clean pedigree (so far)* while some ancestors have not been looked at yet, because one of your listed horses could still be behind them.
 
 The pill shows in three places: on **each stallion's page and card in the ledger** (a tag, plus a **Horses to limit** panel on the stallion's page that lists each listed horse, how many times it appears, and which generation and line it came down), on **his own page on Horse Reality** (on its own line under the *Stud or semen* and *Open in Ledger* pills; click it to open him in the ledger), and on **his card on a Horse Reality ranch page** (at the bottom of the card, above the ledger's keep/sell block; it follows the *Show Keep / Sell … on my ranch page* checkbox). Mares get exactly the same: the tag on each mare's card (My Mares, Fillies and Colts too) and on her page in the ledger, a **Horses to limit** panel on her page that says *her pedigree*, and the pill on her own Horse Reality page and on her ranch-page card. Nothing shows while the list is empty.
+
+### Warning when your herd has too much of one horse
+
+The ledger counts, across the horses you keep (not sold, retired, deceased or companions), how many of them have each ancestor within four generations. When one horse is in **at least 5 of your horses and at least 25% of them** (horses whose pedigree the ledger knows), you are told:
+
+- **A yellow box at the top of the dashboard**, *Your herd leans on N horses*. Each line gives the horse, how many of your horses carry it (*in 24 of 71 horses (34%)*), how close it is (*nearest a parent*), and how many times it appears in all. Hover the line to see which horses. **Add to Horses to limit** puts it on your limit list, so every stallion and mare that carries it is flagged (the pills, the Breed page and the Foal Calculator all use that list). **Hide** stops warning about that horse (a *Show again* button brings them back).
+- **A short note** at the bottom-right of a Horse Reality page the first time the list appears, and again whenever it changes.
+- **On the Breed page**, a line *Already common in your herd* in the cross check when the stallion carries one of those horses (or is one), so you see it before breeding again.
+
+In the **My notes** panel (with the other on/off choices) you can switch the warning off and change the share of horses, the number of horses and the number of generations it looks back. Pedigrees the ledger has not traced yet count only as far as they are known, so opening more horses' pages makes the counts more complete.
 
 ### Repeated horses and traced horses in the Pedigree box
 

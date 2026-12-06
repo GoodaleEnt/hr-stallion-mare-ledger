@@ -1356,7 +1356,7 @@
         var frac = judged ? counts.matched / counts.total : 1;
         var allMet = judged && counts.matched === counts.total;
         var state2 = good && allMet ? 'gold' : good ? 'lifts' : 'no';
-        paintRow(row, state2, frac, false);
+        paintRow(row, state2, frac, false, !!(ri && ri.noConf));
         var head = state2 === 'gold' ? 'would lift your herd and fits all ' + counts.total + ' of your criteria' :
           good ? 'would lift your herd; fits ' + counts.matched + ' of ' + counts.total + ' criteria' + (counts.missing.length ? ' (missing ' + counts.missing.slice(0, 3).join(', ') + ')' : '') : 'would not lift your herd';
         row.title = (ri ? ri.hover + '\n\n' : '') + 'Overall: ' + head;
@@ -1634,19 +1634,22 @@
     if (link && link.parentNode) link.parentNode.insertBefore(tag, link.nextSibling); else host.appendChild(tag);
   }
   // row colours: gold = fits everything, green fading to a colour for how many criteria are met, red = no, grey = about the same
-  var ROW_GREEN = [34, 160, 84], ROW_RED = [204, 48, 40], ROW_ORANGE = [236, 140, 30], ROW_GOLD = [255, 196, 0], ROW_GREY = [130, 134, 120];
+  var ROW_GREEN = [34, 160, 84], ROW_RED = [204, 48, 40], ROW_ORANGE = [236, 140, 30], ROW_GOLD = [255, 196, 0], ROW_GREY = [130, 134, 120], ROW_PALE = [170, 214, 150];
   function rowRgb(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
   function rowMix(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
-  function paintRow(row, st, frac, plain) {
+  // pale: the horse has no conformation score yet, so its green is a paler green than a horse that has one
+  function paintRow(row, st, frac, plain, pale) {
     var bar, mc;
     if (plain) { bar = ROW_GREY; row.style.background = rowRgb(ROW_GREY, 0.35); }
     else if (st === 'gold') { bar = ROW_GOLD; row.style.background = rowRgb(ROW_GOLD, 0.7); }
     else if (st === 'lifts') {
       mc = frac < 0.5 ? rowMix(ROW_RED, ROW_ORANGE, frac / 0.5) : rowMix(ROW_ORANGE, ROW_GOLD, (frac - 0.5) / 0.5); bar = mc;
-      row.style.background = 'linear-gradient(90deg,' + rowRgb(ROW_GREEN, 0.7) + ' 0%,' + rowRgb(ROW_GREEN, 0.7) + ' 30%,' + rowRgb(mc, 0.7) + ' 100%)';
+      var gc = pale ? rowRgb(ROW_PALE, 0.85) : rowRgb(ROW_GREEN, 0.7);
+      row.style.background = 'linear-gradient(90deg,' + gc + ' 0%,' + gc + ' 30%,' + rowRgb(mc, 0.7) + ' 100%)';
     } else { bar = ROW_RED; row.style.background = rowRgb(ROW_RED, 0.6); }
     row.style.boxShadow = 'inset 8px 0 0 ' + rowRgb(bar, 1);
     row.setAttribute('data-hr-fit', plain ? 'same' : st);
+    if (pale && !plain && st === 'lifts') row.setAttribute('data-hr-pale', '1'); else row.removeAttribute('data-hr-pale');
   }
   // a stallion on the Studs & Semen market: his numbers, the fee, and whether he is better or worse than your own
   // stallions for your free mares; the hover lists the mares that would suit him best and why
@@ -1664,7 +1667,7 @@
     if (!ri) return;
     infoBadge(outer, ri, null);
     row.title = ri.hover;
-    if (ri.paint) paintRow(row, ri.paint.state, ri.paint.frac, ri.paint.plain);
+    if (ri.paint) paintRow(row, ri.paint.state, ri.paint.frac, ri.paint.plain, !!ri.noConf);
   }
   function rowMoney(outer, sel) {
     var el = outer.querySelector(sel);
@@ -3091,6 +3094,14 @@
         return '<li><strong style="color:#B03A2E;">' + esc(r.ref) + '</strong>' + (both ? ' <strong style="color:#C2185B;">\u2014 on both sides: the foal would carry it twice</strong>' : (r.sn || r.selfS ? ' <span class="sub">\u2014 using him adds it</span>' : ' <span class="sub">\u2014 only her side already has it</span>')) + '<div class="sub">' + esc(bits.join(' \u00b7 ')) + '</div></li>';
       }).join('') + '</ul>';
     }
+    // horses your herd already leans on
+    var ou = []; try { ou = HRLib.overuseIn(state, ctx.stud); } catch (e) { ou = []; }
+    if (ou.length) {
+      h += '<div class="hr-h">Already common in your herd</div><ul>' + ou.map(function (r) {
+        var self = r.hits.some(function (x) { return x.gen === 0; }), rest = r.hits.filter(function (x) { return x.gen > 0; });
+        return '<li><strong style="color:#B26A00;">' + esc(r.name) + '</strong> <span class="sub">— in ' + r.carriers + ' of your horses (' + r.share + '%); ' + (self ? 'he is that horse himself' : 'in his pedigree: ' + esc(breedWhere(rest, r.n))) + ' — using him puts it in your pedigrees again</span></li>';
+      }).join('') + '</ul>';
+    }
     // where the stallion helps
     var help = HRLib.stallionHelp(state, ctx.mare, ctx.stud);
     h += '<div class="hr-h">Where ' + esc(sn) + ' can help ' + esc(mn) + '</div>';
@@ -3762,10 +3773,10 @@
     }
     if (me && String(info.ownerName || '').trim().toLowerCase() === me) { line(inner).textContent = 'HR Ledger: one of your own horses.'; return inner; }
     var fit = lstFit(state, life);
-    if (fit.st) paintRow(inner, fit.st, fit.frac, false);
+    var ri = null; try { ri = HRLib.marketRowInfo(state, life, {}); } catch (e) { ri = null; }
+    if (fit.st) paintRow(inner, fit.st, fit.frac, false, !!(ri && ri.noConf));
     var l1 = line(inner);
     var head = document.createElement('strong'); head.textContent = (label ? label + (info.name ? ' (' + info.name + ')' : '') + ': ' : '') + fit.head; l1.appendChild(head);
-    var ri = null; try { ri = HRLib.marketRowInfo(state, life, {}); } catch (e) { ri = null; }
     if (ri) {
       // the Market rows already carry these chips themselves
       (row.kind === 'market' ? [] : ri.chips).forEach(function (c) {
@@ -3927,6 +3938,25 @@
     });
   }
 
+  // ---- too much of one horse in your herd's pedigrees: a short note when it first shows (or the list changes) ----
+  var overuseTimer = null;
+  function scheduleOveruse() {
+    clearTimeout(overuseTimer);
+    overuseTimer = setTimeout(function () {
+      if (!storageAlive()) return;
+      HRStorage.peekState(function (state) {
+        var ov = null; try { ov = HRLib.herdOveruse(state); } catch (e) { ov = null; }
+        if (!ov || !ov.rows.length) return;
+        var sig = ov.rows.map(function (r) { return r.life; }).join(',');
+        var seen = ''; try { seen = localStorage.getItem('hrOveruseSig') || ''; } catch (e) { seen = ''; }
+        if (seen === sig) return;
+        try { localStorage.setItem('hrOveruseSig', sig); } catch (e) { /* storage blocked */ }
+        var top = ov.rows[0];
+        showToast('HR Ledger: your herd leans on ' + top.name + ' (in ' + top.carriers + ' of ' + ov.counted + ' horses)' + (ov.rows.length > 1 ? ' and ' + (ov.rows.length - 1) + ' more' : '') + ' — see the dashboard.');
+      });
+    }, 5000);
+  }
+
   function onPageReady() {
     scheduleFit();
     scheduleMarket();
@@ -3943,6 +3973,7 @@
     injectLimitPill();
     decoratePedigree();
     lstRender();
+    scheduleOveruse();
     healOwnedStubs();
     scrapeHealth();
     scrapeConfoStats();

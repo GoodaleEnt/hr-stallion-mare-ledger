@@ -527,6 +527,34 @@
     return html;
   }
 
+  // ---------- too much of one horse in the herd ----------
+  function overuseBannerHtml() {
+    var ov = null;
+    try { ov = L.herdOveruse(state); } catch (e) { ov = null; }
+    if (!ov || !ov.cfg.on || (!ov.rows.length && !ov.hiddenCount)) return '';
+    var n = ov.rows.length;
+    if (!n) return '<p class="sub" style="margin:0 0 12px;font-size:12.5px;">' + ov.hiddenCount + ' overused horse' + (ov.hiddenCount === 1 ? ' is' : 's are') + ' hidden. <button type="button" class="btn btn-sm btn-ghost" data-action="overuse-unhide">Show again</button></p>';
+    var h = '<details class="card" style="padding:10px 16px;margin-bottom:16px;border-color:var(--warn);background:var(--warn-bg);" open><summary style="cursor:pointer;"><strong>⚠ Your herd leans on ' + n + ' horse' + (n === 1 ? '' : 's') + '</strong> <span class="sub" style="font-size:12.5px;">— each one is in ' + ov.cfg.pct + '% or more of the pedigrees of the ' + ov.counted + ' horses you keep (within ' + ov.cfg.gens + ' generations)</span></summary>' +
+      '<p class="notes-line" style="margin:8px 0 4px;">Using another horse from these lines puts them in your pedigrees once more. Add one to your <em>Horses to limit</em> list and the ledger will flag every stallion and mare that carries it.</p>';
+    ov.rows.forEach(function (r) {
+      h += '<div style="border-top:1px solid var(--border);padding:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;">' +
+        '<span><strong>' + L.esc(r.name) + '</strong> <a class="mono sub" href="https://www.horsereality.com/horses/' + L.esc(r.life) + '/" target="_blank" rel="noopener">#' + L.esc(r.life) + ' ↗</a>' +
+        '<span class="sub" style="display:block;font-size:12.5px;" title="' + L.esc(r.horses.join(', ') + (r.carriers > r.horses.length ? ' and ' + (r.carriers - r.horses.length) + ' more' : '')) + '">in <strong style="color:var(--danger);">' + r.carriers + ' of ' + ov.counted + '</strong> horses (' + r.share + '%), nearest ' + (r.near === 1 ? 'a parent' : r.near === 2 ? 'a grandparent' : r.near + ' generations back') + (r.total > r.carriers ? ', ' + r.total + ' times in all' : '') + (r.inHerd ? ' · one of your horses' : '') + '</span></span>' +
+        '<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+        (r.onLimit ? '<span class="sub" style="font-size:12.5px;">On your limit list</span>' : '<button type="button" class="btn btn-sm" data-action="limit-quick" data-life="' + L.esc(r.life) + '" data-name="' + L.esc(r.name) + '">Add to Horses to limit</button>') +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="overuse-hide" data-life="' + L.esc(r.life) + '" title="Stop warning about this horse">Hide</button></span></div>';
+    });
+    if (ov.hiddenCount) h += '<p class="sub" style="margin:6px 0 0;font-size:12.5px;">' + ov.hiddenCount + ' more hidden. <button type="button" class="btn btn-sm btn-ghost" data-action="overuse-unhide">Show again</button></p>';
+    return h + '</details>';
+  }
+  function overuseSettingsHtml() {
+    var c = L.overuseSettings(state);
+    return '<div style="margin-top:6px;font-size:13px;"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" data-action="update-overuse-on"' + (c.on ? ' checked' : '') + '> Warn me when my herd has too much of one horse in its pedigrees</label>' +
+      '<div style="display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 0 22px;align-items:center;">' +
+      '<label>Share of horses <input type="number" min="5" max="100" step="5" style="width:64px;" data-action="update-overuse-pct" value="' + c.pct + '"> %</label>' +
+      '<label>At least <input type="number" min="2" max="50" style="width:56px;" data-action="update-overuse-min" value="' + c.min + '"> horses</label>' +
+      '<label>Generations <input type="number" min="2" max="6" style="width:52px;" data-action="update-overuse-gens" value="' + c.gens + '"></label></div></div>';
+  }
   function topHeaderHtml() {
     var results = horseSearchQuery ? searchHorseInfo(horseSearchQuery) : [];
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
@@ -539,6 +567,7 @@
 
     html += apiWarningBannerHtml();
     html += renderNeedsReviewHtml();
+    html += overuseBannerHtml();
 
     html += '<form class="search-row" data-action="submit-search">' +
       '<input type="text" name="query" placeholder="Look up any cached horse by name or life number…" value="' + L.esc(horseSearchQuery) + '">' +
@@ -3116,7 +3145,8 @@
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-save-studs"' + (state.settings.saveMarketStuds === false ? '' : ' checked') + '> Save the stallions listed on the Studs &amp; Semen market (a few at a time) so they show up in the Foal Calculator and suggestions</label>' +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-refresh-pictures"' + (state.settings.refreshPictures === false ? '' : ' checked') + '> Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)</label>' + picturesStatusHtml() +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-learn"' + (state.settings.learn === false ? '' : ' checked') + '> Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions</label>' +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-highlight"' + (state.settings.marketHighlight === false ? '' : ' checked') + '> Colour market rows green or red for horses I have looked at (would lift my herd or not)</label>';
+      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-highlight"' + (state.settings.marketHighlight === false ? '' : ' checked') + '> Colour market rows green or red for horses I have looked at (would lift my herd or not)</label>' +
+      overuseSettingsHtml();
     return html + '</details>';
   }
   // How many pictures are still to be refreshed
@@ -4014,6 +4044,18 @@
       else if (action === 'limit-remove') {
         L.removeLimitHorse(state, t.getAttribute('data-life'));
         persist();
+      }
+      else if (action === 'overuse-hide') {
+        var oh = Object.assign({}, state.settings.overuse), hl = (oh.hidden || []).map(String), hv = String(t.getAttribute('data-life'));
+        if (hl.indexOf(hv) < 0) hl.push(hv);
+        oh.hidden = hl; state.settings.overuse = oh; persist();
+      }
+      else if (action === 'overuse-unhide') { state.settings.overuse = Object.assign({}, state.settings.overuse, { hidden: [] }); persist(); }
+      else if (action === 'update-overuse-on') { state.settings.overuse = Object.assign({}, state.settings.overuse, { on: !!t.checked }); notesOpen = true; persist(); }
+      else if (action === 'update-overuse-pct' || action === 'update-overuse-min' || action === 'update-overuse-gens') {
+        var ok = action.replace('update-overuse-', ''), nv = Number(t.value), oo = Object.assign({}, state.settings.overuse);
+        if (isFinite(nv)) { oo[ok] = nv; state.settings.overuse = oo; }
+        notesOpen = true; persist();
       }
       else if (action === 'limit-quick') {
         if (L.addLimitHorse(state, t.getAttribute('data-life'), t.getAttribute('data-name')) !== 'invalid') persist();

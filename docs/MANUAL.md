@@ -27,25 +27,26 @@ A visual walkthrough of installing and using the extension. For a quick technica
 19. [Show results](#show-results)
 20. [Removing a horse](#removing-a-horse)
 21. [Other Horses](#other-horses)
-22. [Analytics](#analytics)
-23. [Sell ideas](#sell-ideas)
-24. [Breeding suggestions](#breeding-suggestions)
-25. [Foal Calculator](#foal-calculator)
-26. [Foals, covered mares and breeding dates](#foals)
-27. [Understanding breeding statuses](#understanding-breeding-statuses)
-28. [Reviewing coverings before they auto-fail](#reviewing-coverings-before-they-auto-fail)
-29. [Updating](#updating)
-30. [Privacy](#privacy)
-31. [Troubleshooting](#troubleshooting)
-32. [Notes the suggestions use](#notes-the-suggestions-use)
-33. [Mares that out-produce themselves](#mares-that-out-produce-themselves)
-34. [Preferred genetics](#preferred-genetics)
-35. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-36. [Purchase criteria](#purchase-criteria)
-37. [Market board colours](#market-board-colours)
-38. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-39. [Card colours at a glance](#card-colours-at-a-glance)
-40. [Tags, partners and other tools](#tags-partners-and-other-tools)
+22. [Herd relatedness, Copy summary and the colour theme](#herd-relatedness-copy-summary-and-the-colour-theme)
+23. [Analytics](#analytics)
+24. [Sell ideas](#sell-ideas)
+25. [Breeding suggestions](#breeding-suggestions)
+26. [Foal Calculator](#foal-calculator)
+27. [Foals, covered mares and breeding dates](#foals)
+28. [Understanding breeding statuses](#understanding-breeding-statuses)
+29. [Reviewing coverings before they auto-fail](#reviewing-coverings-before-they-auto-fail)
+30. [Updating](#updating)
+31. [Privacy](#privacy)
+32. [Troubleshooting](#troubleshooting)
+33. [Notes the suggestions use](#notes-the-suggestions-use)
+34. [Mares that out-produce themselves](#mares-that-out-produce-themselves)
+35. [Preferred genetics](#preferred-genetics)
+36. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+37. [Purchase criteria](#purchase-criteria)
+38. [Market board colours](#market-board-colours)
+39. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+40. [Card colours at a glance](#card-colours-at-a-glance)
+41. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -368,6 +369,12 @@ A horse already Sold or Retired is never put back to For Sale by an old listing.
 **Sort.** The Stallions, Mares, Colts, Fillies and My Herd tabs each have a **Sort** box beside the filter box: **Order as listed**, **Name** A–Z or Z–A, **Age** (oldest or youngest first), **Breed Total**, **Genetic potential** or **Conformation** (high to low), **Goals: met first**, or **Keep / sell rank: best first** (the same rank the ranch cards use). Each tab remembers its own order.
 
 **Retired.** Retired horses are no longer a tab of their own: **My Herd** has a small menu at the top, **Herd** and **Retired**.
+
+## Herd relatedness, Copy summary and the colour theme
+
+- **Herd relatedness** (Analytics): compares every pair of your active horses using the pedigrees the ledger has saved, three generations back. It finds the nearest ancestor two horses share (a horse counts as its own ancestor, so a mare and her dam are close) and sorts the pair into **Close** (parent, grandparent or sibling), **Cousin** (aunt, uncle or first cousin), **Distant** (a shared great-grandparent) or **Outcross** (nothing shared). The tiles show how many pairs share no ancestor, how many horses have a close relative, the median number of relatives a horse has and your least-related stallion. The table lists each horse's relatives, a bar of its close / cousin / distant / outcross mix against the herd and how many horses of the other sex it is related to (handy when choosing a mate); below it are the ancestors found in the most pedigrees. It only knows the pedigrees saved, so it is not the game's inbreeding figure, and horses without a saved pedigree are left out.
+- **Copy summary** (on a horse's page, next to *View on Horse Reality*): copies a short text description of the horse (name, life number, breed, sex, age, height, genetic potential, conformation, inbreeding, predicates, tested genes, sire and dam, and its link) ready to paste into a chat or forum post.
+- **Colour theme** (button in the top right): cycles **Auto** (follows your computer), **Light** and **Dark**. The choice is kept in this browser.
 
 ## Analytics sections
 

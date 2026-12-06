@@ -978,6 +978,98 @@
   // { listed: horses on the list, rows: [{ life, ref, name, n, hits }] (n = times it is among his ancestors), total: all those
   // times added up, self: he is on the list himself, gaps: ancestors not traced back yet, complete: every line reaches a
   // Foundation horse }. listed is 0 when nothing is on the list (no pill is shown then).
+  // ---------- herd relatedness ----------
+  // How closely the horses in your herd are related, from the pedigrees the ledger has saved (three generations).
+  // Two horses' closeness is the smallest "generations A is below the shared ancestor + generations B is below it"
+  // over every ancestor they share, where a horse counts as its own ancestor at 0 (so a mare and her dam = 1 + 0).
+  // 1-2 Close, 3-4 Cousin, 5-6 Distant, nothing shared = Outcross. It is not the game's inbreeding figure.
+  var REL_GENS = 3;
+  function relClass(d) { return d <= 2 ? 'close' : d <= 4 ? 'cousin' : 'distant'; }
+  function ancestorGens(ix, life) {
+    var out = {}; out[life] = 0;
+    var level = [life];
+    for (var g = 1; g <= REL_GENS; g++) {
+      var next = [];
+      level.forEach(function (l) {
+        var p = ix.parents[l];
+        if (!p) return;
+        [p.s, p.d].forEach(function (x) { if (x) { if (out[x] == null) out[x] = g; next.push(x); } });
+      });
+      level = next;
+    }
+    return out;
+  }
+  function herdRelatedness(state) {
+    return memo(state, 'herdRel', function () {
+      var ix = pedIndex(state);
+      var horses = ownedHorses(state).filter(function (h) { return !isArchivedHorse(h) && !isSoldLife(state, h.lifeNumber); });
+      var rows = [], noPed = 0;
+      horses.forEach(function (h) {
+        var life = String(h.lifeNumber);
+        if (!ix.parents[life]) { noPed++; return; }
+        rows.push({ life: life, name: h.info.name || ('#' + life), sex: h.info.sex || '', breed: h.info.breed || '', anc: ancestorGens(ix, life),
+          close: 0, cousin: 0, distant: 0, rel: 0, oppRel: 0, oppAll: 0, oppClose: 0, minD: 99 });
+      });
+      var pairs = 0, unrelated = 0;
+      for (var i = 0; i < rows.length; i++) {
+        for (var j = i + 1; j < rows.length; j++) {
+          var a = rows[i], b = rows[j], d = 99;
+          var small = Object.keys(a.anc).length <= Object.keys(b.anc).length ? a : b, big = small === a ? b : a;
+          Object.keys(small.anc).forEach(function (x) { if (big.anc[x] != null) { var t = small.anc[x] + big.anc[x]; if (t < d) d = t; } });
+          pairs++;
+          var opp = a.sex && b.sex && a.sex !== b.sex;
+          if (opp) { a.oppAll++; b.oppAll++; }
+          if (d === 99) { unrelated++; continue; }
+          var c = relClass(d);
+          a[c]++; b[c]++; a.rel++; b.rel++;
+          if (d < a.minD) a.minD = d;
+          if (d < b.minD) b.minD = d;
+          if (opp) { a.oppRel++; b.oppRel++; if (c === 'close') { a.oppClose++; b.oppClose++; } }
+        }
+      }
+      var rels = rows.map(function (r) { return r.rel; }).sort(function (x, y) { return x - y; });
+      var median = rels.length ? (rels.length % 2 ? rels[(rels.length - 1) / 2] : (rels[rels.length / 2 - 1] + rels[rels.length / 2]) / 2) : null;
+      var least = null;
+      rows.forEach(function (r) {
+        if (r.sex !== 'stallion') return;
+        if (!least || r.rel < least.rel || (r.rel === least.rel && (r.close + r.cousin) < (least.close + least.cousin))) least = r;
+      });
+      // the ancestors found in the most saved pedigrees (not counting the horse itself)
+      var cnt = {};
+      rows.forEach(function (r) { Object.keys(r.anc).forEach(function (x) { if (r.anc[x] > 0) cnt[x] = (cnt[x] || 0) + 1; }); });
+      var common = Object.keys(cnt).filter(function (x) { return cnt[x] > 1; }).map(function (x) { return { life: x, name: ix.names[x] || ('#' + x), count: cnt[x], share: rows.length ? cnt[x] / rows.length : 0 }; })
+        .sort(function (a, b) { return b.count - a.count || String(a.name).localeCompare(String(b.name)); }).slice(0, 10);
+      rows.forEach(function (r) { delete r.anc; });
+      return { n: rows.length, noPed: noPed, pairs: pairs, unrelated: unrelated, closeHorses: rows.filter(function (r) { return r.close > 0; }).length,
+        median: median, least: least ? { life: least.life, name: least.name, rel: least.rel } : null, rows: rows, common: common };
+    });
+  }
+  // A short plain-text description of one horse, for pasting into a chat or a forum post.
+  function horseSummaryText(state, life) {
+    var info = state.horseInfo && state.horseInfo[life];
+    if (!info) return '';
+    var lines = [], bits = [];
+    lines.push((info.name || 'Unnamed horse') + ' (#' + life + ')');
+    if (info.breed) bits.push(info.breed);
+    if (info.sex) bits.push(info.sex.charAt(0).toUpperCase() + info.sex.slice(1));
+    var age = ageYears(info.dateOfBirth, info.birthAt);
+    if (age != null) bits.push(Math.floor(age) + ' yrs');
+    if (info.height) bits.push(info.height);
+    if (bits.length) lines.push(bits.join(' \u00b7 '));
+    var gp = Number(info.geneticPotential);
+    var stats = [];
+    if (gp) stats.push('GP ' + Math.round(gp));
+    if (info.conformation) stats.push('Conformation ' + info.conformation);
+    if (info.coi != null && info.coiRaw) stats.push('COI ' + info.coiRaw);
+    if (stats.length) lines.push(stats.join(' \u00b7 '));
+    var preds = predicateList(info).map(function (p) { return p.label; });
+    if (preds.length) lines.push('Predicates: ' + preds.join(', '));
+    if (info.testedColours) lines.push('Tested: ' + info.testedColours);
+    var ix = pedIndex(state), par = ix.parents[life];
+    if (par && (par.s || par.d)) lines.push('Sire: ' + (par.s ? (ix.names[par.s] || '#' + par.s) : 'unknown') + ' \u00b7 Dam: ' + (par.d ? (ix.names[par.d] || '#' + par.d) : 'unknown'));
+    lines.push('https://www.horsereality.com/horses/' + life + '/');
+    return lines.join('\n');
+  }
   function limitSummary(state, life) {
     var list = limitList(state), out = { listed: list.length, rows: [], total: 0, self: false, gaps: 0, complete: true };
     if (!list.length) return out;
@@ -4998,6 +5090,8 @@
     limitSummary: limitSummary,
     overuseSettings: overuseSettings,
     herdOveruse: herdOveruse,
+    herdRelatedness: herdRelatedness,
+    horseSummaryText: horseSummaryText,
     overuseIn: overuseIn,
     stallionHelp: stallionHelp,
     TRAIT_RANK_NAMES: TRAIT_RANK_NAMES,

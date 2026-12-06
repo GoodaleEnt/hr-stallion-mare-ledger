@@ -37,6 +37,10 @@
   var compareA = '', compareB = '';
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
   var calcBreed = '', compareBreed = '';
+  // Light / dark / follow the computer (the choice is kept in this browser).
+  function themeMode() { try { var m = localStorage.getItem('hrLedgerTheme'); return m === 'light' || m === 'dark' ? m : 'auto'; } catch (e) { return 'auto'; } }
+  function applyTheme() { var m = themeMode(); if (m === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', m); }
+  applyTheme();
   var lastHorseTab = 'stallions'; // the horse list the Horses tab returns to
   var activeBreed = ''; // the breed picked at the top of every page ('' = all breeds)
   function breedOk(breed) { return !activeBreed || L.breedKeyOf(breed) === L.breedKeyOf(activeBreed); }
@@ -565,7 +569,7 @@
       '<p>Every covering, every mare, every fee — captured as you browse.' +
       (version ? ' <span class="mono" style="color:var(--text-muted);font-size:12px;">v' + L.esc(version) + '</span>' : '') +
       '</p>' +
-      '</div>' + (document.documentElement.classList.contains('sidepanel') ? '<a class="btn btn-sm" style="text-decoration:none;" href="dashboard.html" target="_blank" rel="noopener" title="Open the full ledger in a tab">Full view ↗</a>' : '') + '<a class="btn btn-sm" style="text-decoration:none;" href="' + L.esc((chrome.runtime.getURL && chrome.runtime.getURL('manual.html')) || 'https://github.com/GoodaleEnt/hr-stallion-mare-ledger/blob/master/docs/MANUAL.md') + '" target="_blank" rel="noopener">User Manual</a></header>';
+      '</div>' + '<button type="button" class="btn btn-sm" data-action="theme-cycle" title="Colour theme: follow the computer, light or dark (click to change)">' + ({ auto: '\u25d0 Auto', light: '\u2600 Light', dark: '\u263e Dark' })[themeMode()] + '</button>' + (document.documentElement.classList.contains('sidepanel') ? '<a class="btn btn-sm" style="text-decoration:none;" href="dashboard.html" target="_blank" rel="noopener" title="Open the full ledger in a tab">Full view ↗</a>' : '') + '<a class="btn btn-sm" style="text-decoration:none;" href="' + L.esc((chrome.runtime.getURL && chrome.runtime.getURL('manual.html')) || 'https://github.com/GoodaleEnt/hr-stallion-mare-ledger/blob/master/docs/MANUAL.md') + '" target="_blank" rel="noopener">User Manual</a></header>';
 
     html += apiWarningBannerHtml();
     html += renderNeedsReviewHtml();
@@ -764,7 +768,7 @@
       pregnancyLineHtml(info) +
       pedigreeLineHtml(info) +
       passportOwnerHtml(info) +
-      (href ? '<p class="notes-line"><a href="' + L.esc(href) + '" target="_blank" rel="noopener noreferrer">View on Horse Reality<span class="ext">↗</span></a></p>' : '') +
+      (href ? '<p class="notes-line"><a href="' + L.esc(href) + '" target="_blank" rel="noopener noreferrer">View on Horse Reality<span class="ext">↗</span></a> \u00b7 <button type="button" class="link-btn" data-action="copy-summary" data-life="' + L.esc(selectedPassportLife) + '" title="Copy a short text description of this horse">Copy summary</button></p>' : '') +
       renderAgeControlHtml(selectedPassportLife) +
       '</div>' +
     '</div>';
@@ -1646,7 +1650,7 @@
   // ---------- Analytics ----------
   function pct(x) { return x == null ? '\u2014' : Math.round(x * 100) + '%'; }
   // Click a table heading to sort by it; click again to reverse. Empty values sort last.
-  var anSort = { sold: { key: 'date', dir: -1 }, stallions: { key: 'breedings', dir: -1 }, mares: { key: 'breedings', dir: -1 }, young: { key: 'name', dir: 1 } };
+  var anSort = { sold: { key: 'date', dir: -1 }, stallions: { key: 'breedings', dir: -1 }, mares: { key: 'breedings', dir: -1 }, young: { key: 'name', dir: 1 }, rel: { key: 'rel', dir: -1 } };
   var AN_TEXT_KEYS = { name: true, kind: true, status: true };
   function sortHead(table, key, label, cls, title) {
     var s = anSort[table];
@@ -1710,6 +1714,38 @@
       if (first && first.nextSibling) first.parentNode.insertBefore(bar, first.nextSibling); else app.insertBefore(bar, app.firstChild);
     }
     app.setAttribute('data-an', '1');
+  }
+  // How closely related the horses in your herd are (from the saved pedigrees, three generations back).
+  function relatednessCardHtml() {
+    var r = L.herdRelatedness(state);
+    var html = '<div class="an-card" style="margin-top:18px;"><h3>Herd relatedness</h3>';
+    if (r.n < 2) {
+      return html + '<p class="notes-line" style="margin:0;">Needs at least two of your horses with a saved pedigree. Open your horses\u2019 pages on Horse Reality and they fill in.</p></div>';
+    }
+    var pc = function (x, y) { return y ? Math.round(100 * x / y) + '%' : '\u2014'; };
+    html += '<div class="stats-bar" style="margin-bottom:14px;">' +
+      '<div class="stat-tile"><div class="num mono">' + pc(r.unrelated, r.pairs) + '</div><div class="label">Pairs with no shared ancestor</div></div>' +
+      '<div class="stat-tile"><div class="num mono">' + r.closeHorses + '<span class="sub" style="font-size:13px;font-weight:400;"> of ' + r.n + '</span></div><div class="label">Horses with a close relative</div></div>' +
+      '<div class="stat-tile"><div class="num mono">' + (r.median != null ? r.median : '\u2014') + '</div><div class="label">Median herd relatives</div></div>' +
+      '<div class="stat-tile"><div class="num mono" style="font-size:15px;line-height:1.4;">' + (r.least ? L.esc(r.least.name) : '\u2014') + '</div><div class="label">Least related stallion' + (r.least ? ' (' + r.least.rel + ' relatives)' : '') + '</div></div></div>';
+    html += '<p class="notes-line" style="margin:0 0 8px;">Each horse is compared with every other horse in your herd. <strong>Close</strong> = parent, grandparent or sibling; <strong>Cousin</strong> = aunt, uncle or first cousin; <strong>Distant</strong> = a shared great-grandparent; <strong>Outcross</strong> = no shared ancestor in the saved pedigrees. It looks only at the pedigrees the ledger has, so it is not the game\u2019s inbreeding figure.' +
+      (r.noPed ? ' ' + r.noPed + ' horse' + (r.noPed === 1 ? ' has' : 's have') + ' no saved pedigree yet and ' + (r.noPed === 1 ? 'is' : 'are') + ' left out.' : '') + '</p>';
+    html += '<div style="overflow-x:auto;"><table class="an-table"><thead><tr>' + sortHead('rel', 'name', 'Horse') + sortHead('rel', 'rel', 'Relatives', 'num', 'How many other horses in your herd share an ancestor with it') +
+      sortHead('rel', 'close', 'Close', 'num') + sortHead('rel', 'cousin', 'Cousin', 'num') + sortHead('rel', 'distant', 'Distant', 'num') + '<th>Mix against the herd</th>' + sortHead('rel', 'opp', 'Related to the other sex', 'num', 'Of the opposite sex in your herd, how many are related to it') + '</tr></thead><tbody>';
+    sortList('rel', r.rows, { name: function (x) { return String(x.name || ''); }, rel: function (x) { return x.rel; }, close: function (x) { return x.close; }, cousin: function (x) { return x.cousin; }, distant: function (x) { return x.distant; }, opp: function (x) { return x.oppAll ? x.oppRel / x.oppAll : null; } }).slice(0, 60).forEach(function (x) {
+      var tot = r.n - 1, out = Math.max(0, tot - x.rel);
+      var seg = function (n, col, label) { return n ? '<span title="' + label + ': ' + n + '" style="flex:' + n + ';background:' + col + ';"></span>' : ''; };
+      html += '<tr><td><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(x.life) + '">' + L.esc(x.name) + '</button></td>' +
+        '<td class="num mono">' + x.rel + '</td><td class="num mono">' + x.close + '</td><td class="num mono">' + x.cousin + '</td><td class="num mono">' + x.distant + '</td>' +
+        '<td><div class="mixbar">' + seg(x.close, 'var(--danger)', 'Close') + seg(x.cousin, 'var(--warn)', 'Cousin') + seg(x.distant, 'var(--near)', 'Distant') + seg(out, 'var(--border-strong)', 'Outcross') + '</div></td>' +
+        '<td class="num mono">' + (x.oppAll ? x.oppRel + ' of ' + x.oppAll : '\u2014') + '</td></tr>';
+    });
+    html += '</tbody></table></div>' + (r.rows.length > 60 ? '<p class="notes-line" style="margin:6px 0 0;">Showing 60 of ' + r.rows.length + ' horses; sort by a column to see the rest.</p>' : '');
+    if (r.common.length) {
+      html += '<h4 style="margin:16px 0 6px;font-size:14px;">Most common ancestors</h4><div style="overflow-x:auto;"><table class="an-table"><thead><tr><th>Ancestor</th><th class="num">In pedigrees</th><th class="num">Share of herd</th></tr></thead><tbody>' +
+        r.common.map(function (c) { return '<tr><td>' + L.esc(c.name) + ' <span class="mono sub">#' + L.esc(c.life) + '</span></td><td class="num mono">' + c.count + '</td><td class="num mono">' + Math.round(c.share * 100) + '%</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    return html + '</div>';
   }
   function renderAnalytics() {
     var html = topHeaderHtml();
@@ -1842,6 +1878,7 @@
     }
     html += '</div>';
 
+    html += relatednessCardHtml();
     html += sellIdeasHtml();
     html += improversCardHtml() + feeWatchHtml() + moneyCardHtml() + compareCardHtml();
     var fa = L.foalAccuracy(viewState());
@@ -4175,6 +4212,17 @@
         });
       }
       else if (action === 'herd-sub') { activeTab = 'herd'; herdSub = t.getAttribute('data-sub') === 'retired' ? 'retired' : ''; listFilterText = ''; selectedMareKey = null; selectedId = null; selectedPassportLife = null; suggestLife = null; saveUi(); render(); }
+      else if (action === 'copy-summary') {
+        var cl = t.getAttribute('data-life'), ctxt = L.horseSummaryText(state, cl);
+        var cdone = function () { var o = t.textContent; t.textContent = 'Copied \u2713'; setTimeout(function () { t.textContent = o; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ctxt).then(cdone, function () { window.prompt('Copy this summary:', ctxt); });
+        else window.prompt('Copy this summary:', ctxt);
+      }
+      else if (action === 'theme-cycle') {
+        var order = ['auto', 'light', 'dark'], cur = themeMode(), nx = order[(order.indexOf(cur) + 1) % 3];
+        try { localStorage.setItem('hrLedgerTheme', nx); } catch (e) {}
+        applyTheme(); render();
+      }
       else if (action === 'show-tab') {
         activeTab = t.getAttribute('data-tab');
         if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; } else if (activeTab === 'herd') herdSub = '';

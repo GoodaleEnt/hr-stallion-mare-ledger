@@ -1025,6 +1025,21 @@
     });
     return out;
   }
+  // ---------- backgrounds ----------
+  // Pictures of your own for the site's page background and the horse picture's backdrop: one web address per line, up to
+  // ten; one of them is picked at random each time a page loads. Only https addresses without quotes, brackets or spaces.
+  var BG_MAX = 10;
+  function bgParse(text) {
+    var urls = [], bad = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      if (line.length <= 500 && /^https:\/\/[^\s"'()<>\\]+$/i.test(line)) { if (urls.indexOf(line) < 0 && urls.length < BG_MAX) urls.push(line); }
+      else bad.push(line);
+    });
+    return { urls: urls, bad: bad };
+  }
+  function bgBlur(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.min(50, Math.round(n * 10) / 10) : 0; }
   // ---------- herd relatedness ----------
   // How closely the horses in your herd are related, from the pedigrees the ledger has saved (three generations).
   // Two horses' closeness is the smallest "generations A is below the shared ancestor + generations B is below it"
@@ -5142,6 +5157,9 @@
     herdRelatedness: herdRelatedness,
     shortcutList: shortcutList,
     shortcutsRaw: shortcutsRaw,
+    bgParse: bgParse,
+    bgBlur: bgBlur,
+    BG_MAX: BG_MAX,
     normalizeShortcutUrl: normalizeShortcutUrl,
     SHORTCUT_PRESETS: SHORTCUT_PRESETS,
     SHORTCUT_MAX: SHORTCUT_MAX,

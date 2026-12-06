@@ -3413,6 +3413,13 @@
     function group(title, intro, body) {
       return '<div class="card set-card"><h3>' + title + '</h3>' + (intro ? '<p class="notes-line" style="margin:0 0 8px;">' + intro + '</p>' : '') + body + '</div>';
     }
+    function bgBox(which, text) {
+      var p = L.bgParse(text);
+      var note = p.urls.length ? p.urls.length + ' picture' + (p.urls.length === 1 ? '' : 's') + (p.urls.length > 1 ? ', one picked at random on each page' : '') : 'No pictures yet.';
+      if (p.bad.length) note += '<br><span style="color:var(--danger);">' + p.bad.length + ' line' + (p.bad.length === 1 ? ' is' : 's are') + ' not a usable address (it must start with https:// and have no spaces or brackets).</span>';
+      return '<textarea rows="3" style="width:100%;max-width:640px;font-size:12px;margin:4px 0 0 22px;" data-action="update-bg-urls" data-which="' + which + '" placeholder="https://i.imgur.com/… (one address per line, up to ' + L.BG_MAX + ')" aria-label="Picture addresses">' + L.esc(text || '') + '</textarea>' +
+        '<div class="notes-line" style="margin:2px 0 8px 22px;">' + note + '</div>';
+    }
     return group('Horse pages and the ranch page', 'What the ledger adds to the horse pages and your ranch page.',
         tg('update-fit-banner', st.fitBanner !== false, 'Show a \u201cfits / doesn\u2019t fit my criteria\u201d summary on Horse Reality horse pages') +
         tg('update-ranch-advice', st.ranchAdvice !== false, 'Show Keep / Sell and the best stallion for each mare on the cards of my ranch page')) +
@@ -3426,6 +3433,13 @@
         tg('update-breed-colours', st.breedCoColours !== false, 'Give each ancestor that is in both pedigrees its own colour and a Co-ancestor tag, the same on both sides')) +
       group('Drop-down lists', 'Horse Reality’s long horse and breed lists (the Breed page mares, Fitting Room, Foal Pastures, Market and task forms).',
         tg('update-typeahead', st.typeahead !== false, 'Let me type to search in those lists (lists of 8 or more entries)')) +
+      group('Backgrounds', 'Pictures of your own instead of the game’s: direct links to .jpg, .png or .gif files. Horse Reality only shows pictures from some sites (imgur.com, giphy.com and tinymce.com are safe), and a picture that cannot be loaded is simply not used. Reload a Horse Reality page after changing them.',
+        tg('update-page-bg', !!st.pageBgOn, 'Use my own picture behind every Horse Reality page') +
+        bgBox('page', st.pageBgUrls) +
+        '<div style="margin:0 0 8px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;"><label class="sub" style="font-size:13px;">Blur <input type="number" min="0" max="50" step="1" style="width:64px;" data-action="update-page-bg-blur" value="' + L.esc(String(L.bgBlur(st.pageBgBlur))) + '"> px</label>' +
+        tg('update-page-bg-skip', st.pageBgSkipCustom !== false, 'Leave players’ own profile backgrounds alone') + '</div>' +
+        tg('update-horse-bg', !!st.horseBgOn, 'Use my own picture behind the horse on its page (replaces the game’s standard backdrop, not one a horse has equipped)') +
+        bgBox('horse', st.horseBgUrls)) +
       group('Saving and learning', 'Things the ledger does quietly while you browse.',
         tg('update-refresh-pictures', st.refreshPictures !== false, 'Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)', picturesStatusHtml()) +
         tg('update-learn', st.learn !== false, 'Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions')) +
@@ -4850,6 +4864,11 @@
         var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = L.shortcutsRaw(state).slice();
         if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
       }
+      else if (action === 'update-page-bg') { state.settings.pageBgOn = !!t.checked; persist(); }
+      else if (action === 'update-horse-bg') { state.settings.horseBgOn = !!t.checked; persist(); }
+      else if (action === 'update-page-bg-skip') { state.settings.pageBgSkipCustom = !!t.checked; persist(); }
+      else if (action === 'update-page-bg-blur') { state.settings.pageBgBlur = L.bgBlur(t.value); persist(); }
+      else if (action === 'update-bg-urls') { state.settings[t.getAttribute('data-which') === 'horse' ? 'horseBgUrls' : 'pageBgUrls'] = t.value; persist(); }
       else if (action === 'update-typeahead') { state.settings.typeahead = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-breed-colours') { state.settings.breedCoColours = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-show-warn') { state.settings.showEntryWarn = !!t.checked; notesOpen = true; persist(); }

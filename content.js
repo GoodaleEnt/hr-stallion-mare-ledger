@@ -2609,6 +2609,85 @@
       });
     });
   }
+  // ---- backgrounds: a picture of your own behind the site, and behind the horse on its page ----
+  // Each is a list of addresses (one picked at random per page load). A picture is only used once it has loaded here, so a
+  // blocked or broken address never leaves the page blank. Skipped while HR Tools' own page background is in place.
+  var bgState = {}, bgSlotPage = { sig: '', url: '' }, bgSlotHorse = { sig: '', url: '' };
+  function bgLoad(u) {
+    if (!bgState[u]) {
+      bgState[u] = 'wait';
+      try { var im = new Image(); im.onload = function () { bgState[u] = 'ok'; }; im.onerror = function () { bgState[u] = 'bad'; }; im.src = u; } catch (e) { bgState[u] = 'bad'; }
+    }
+    return bgState[u];
+  }
+  function bgChoose(slot, urls) {
+    var sig = urls.join('\n');
+    if (slot.sig !== sig) { slot.sig = sig; slot.url = ''; }
+    if (slot.url && bgState[slot.url] === 'bad') slot.url = '';
+    if (!slot.url) {
+      var ok = urls.filter(function (u) { return bgState[u] !== 'bad'; });
+      if (!ok.length) return '';
+      slot.url = ok[Math.floor(Math.random() * ok.length)];
+    }
+    return bgLoad(slot.url) === 'ok' ? slot.url : '';
+  }
+  function bgPageClear() {
+    var l = document.getElementById('hrl-page-bg');
+    if (l) l.remove();
+    if (document.body) document.body.removeAttribute('data-hrl-pagebg');
+  }
+  function bgPageApply(url, blur, skipCustom) {
+    var body = document.body;
+    if (!body) return;
+    if (document.getElementById('hrtoolkit-page-background-layer')) { bgPageClear(); return; } // HR Tools already does this
+    if (skipCustom && body.classList.contains('user-profile') && /background/.test(body.getAttribute('style') || '')) { bgPageClear(); return; } // a profile with its own
+    if (!document.getElementById('hrl-bg-style')) {
+      var st = document.createElement('style');
+      st.id = 'hrl-bg-style';
+      st.textContent = 'body[data-hrl-pagebg]{background:none !important;position:relative;isolation:isolate;}' +
+        '#hrl-page-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background-position:center;background-size:cover;background-repeat:no-repeat;transform-origin:center;}';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var layer = document.getElementById('hrl-page-bg');
+    if (!layer) { layer = document.createElement('div'); layer.id = 'hrl-page-bg'; body.appendChild(layer); }
+    var bg = 'url("' + url + '")';
+    if (layer.style.backgroundImage !== bg) layer.style.backgroundImage = bg;
+    layer.style.filter = blur > 0 ? 'blur(' + blur + 'px)' : 'none';
+    layer.style.transform = blur > 0 ? 'scale(1.06)' : 'none';
+    body.setAttribute('data-hrl-pagebg', '1');
+  }
+  // the default backdrop layers of the horse picture on a horse's page (the ones the game supplies, not an equipped background)
+  function bgHorseLayers() {
+    var host = document.querySelector('horsereality-horse'), root = host && host.shadowRoot;
+    if (!root) return [];
+    return Array.prototype.filter.call(root.querySelectorAll('hr-horse-image-layer'), function (l) {
+      return l.shadowRoot && l.shadowRoot.querySelector('img') && (l.hasAttribute('data-hrl-bg') || /\/images\/profilebg/.test(l.getAttribute('url') || ''));
+    });
+  }
+  function bgHorseApply(url) {
+    bgHorseLayers().forEach(function (l) {
+      var img = l.shadowRoot.querySelector('img');
+      if (!url) {
+        if (l.hasAttribute('data-hrl-bg')) { var was = l.getAttribute('data-hrl-bg'); if (was) img.setAttribute('src', was); l.removeAttribute('data-hrl-bg'); }
+        return;
+      }
+      if (!l.hasAttribute('data-hrl-bg')) l.setAttribute('data-hrl-bg', img.getAttribute('src') || '');
+      if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+      if (img.hasAttribute('srcset')) img.removeAttribute('srcset');
+    });
+  }
+  function watchBackgrounds() {
+    var onHorse = /^\/horses\/\d+/.test(location.pathname);
+    HRStorage.peekState(function (state) {
+      var s = state.settings || {}, L = HRLib;
+      var pageUrls = s.pageBgOn ? L.bgParse(s.pageBgUrls).urls : [], horseUrls = s.horseBgOn && onHorse ? L.bgParse(s.horseBgUrls).urls : [];
+      if (!pageUrls.length && !document.getElementById('hrl-page-bg') && !horseUrls.length && !(onHorse && document.querySelector('[data-hrl-bg], horsereality-horse'))) return;
+      var pu = pageUrls.length ? bgChoose(bgSlotPage, pageUrls) : '';
+      if (pu) bgPageApply(pu, L.bgBlur(s.pageBgBlur), s.pageBgSkipCustom !== false);
+      else if (!pageUrls.length) bgPageClear();
+      if (onHorse) bgHorseApply(horseUrls.length ? bgChoose(bgSlotHorse, horseUrls) : '');
+    });
+  }
   // ---- the conformation show entry page: who is ranged, and how far the others have to go ----
   // Each horse in the entry list gets its range (highest minus lowest score) out of the full range for its breed, and
   // "Ranged" once it is complete, so the horses that still need showing stand out. A button ticks the ones not ranged yet.
@@ -4598,6 +4677,7 @@
     injectShortcuts();
     watchShowEntryCare();
     watchTypeahead();
+    watchBackgrounds();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

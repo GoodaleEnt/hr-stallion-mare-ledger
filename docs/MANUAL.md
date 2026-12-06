@@ -45,13 +45,14 @@ A visual walkthrough of installing and using the extension. For a quick technica
 37. [Market end times in your time zone](#market-end-times-in-your-time-zone)
 38. [Warning before entering unprepared horses](#warning-before-entering-unprepared-horses)
 39. [Type to search in long drop-downs](#type-to-search-in-long-drop-downs)
-40. [Preferred genetics](#preferred-genetics)
-41. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-42. [Purchase criteria](#purchase-criteria)
-43. [Market board colours](#market-board-colours)
-44. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-45. [Card colours at a glance](#card-colours-at-a-glance)
-46. [Tags, partners and other tools](#tags-partners-and-other-tools)
+40. [Your own backgrounds](#your-own-backgrounds)
+41. [Preferred genetics](#preferred-genetics)
+42. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+43. [Purchase criteria](#purchase-criteria)
+44. [Market board colours](#market-board-colours)
+45. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+46. [Card colours at a glance](#card-colours-at-a-glance)
+47. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -492,6 +493,15 @@ On a conformation show's entry page the ledger looks at every horse in the list.
 ## Type to search in long drop-downs
 
 Horse Reality's horse and breed pickers are plain lists that can run to hundreds of horses. On the **Breed page** (the mare list), the **Fitting Room**, **Foal Pastures**, the **Market** and **Laboratory** forms, and the task pickers, a list of **8 or more** entries gets a box you can type in. Click it and the whole list opens; type to narrow it (every word you type must appear in the name, the life number or the label, so *dah 30* finds *Dahlia 30…*). Use the **arrow keys** and **Enter**, or click, to choose; **Esc** puts your old choice back, and the top *none / select* row clears it. On the Breed page the mares keep the ledger's labels (*IN FOAL*, *COVERED*, *BELOW GOALS*) and colours, so you still see them while you search. The site's own list stays on the page, hidden, and gets the same choice, so everything works as before. Shorter lists are left alone. If you also run HR Toolkit, whichever starts first takes the list and the other leaves it alone. Turn it off with **Let me type to search in those lists** in **Settings → On Horse Reality → Drop-down lists**.
+
+## Your own backgrounds
+
+Two optional switches under **Settings → On Horse Reality → Backgrounds** let you put pictures of your own behind Horse Reality.
+
+- **Behind every Horse Reality page** replaces the site's scenery with your picture, fixed in place so it does not scroll. Set a **Blur** (0 to 50 pixels) to soften it so the page stays easy to read. **Leave players' own profile backgrounds alone** (on by default) keeps a player's profile page looking the way they set it up.
+- **Behind the horse on its page** replaces the game's standard backdrop on a horse's picture. A background the horse has equipped is never replaced, and other pages are not touched.
+
+Each box takes **direct links to pictures** (ending in .jpg, .png or .gif), **one per line, up to 10**; one of them is picked at random each time a page loads. Only https:// addresses with no spaces or brackets are accepted; a line that is not usable is flagged under the box. Horse Reality only lets its pages show pictures from some sites, so keep yours on imgur.com, giphy.com or tinymce.com. A picture is only used once it has loaded, so a blocked or broken link never leaves the page blank. If HR Tools' own page background is also on, the ledger leaves the page alone, so use one or the other. Reload a Horse Reality page after changing these settings.
 
 ## Preferred genetics
 

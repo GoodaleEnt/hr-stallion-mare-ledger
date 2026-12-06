@@ -3271,6 +3271,20 @@
     }
     return true;
   }
+  // How many of the horses you keep (not sold, retired, deceased or companions) have a clean pedigree against your Horses to
+  // limit list: { listed, total, clean, dirty, partial } (partial = clean ones whose pedigree is not fully traced yet).
+  function cleanTotals(state) {
+    var out = { listed: limitList(state).length, total: 0, clean: 0, dirty: 0, partial: 0 };
+    ownedHorses(state).forEach(function (h) {
+      if (isSoldLife(state, h.lifeNumber) || isArchivedHorse(h) || h.meta.status === 'Companion') return;
+      out.total++;
+      if (!out.listed) return;
+      var lim = limitSummary(state, h.lifeNumber);
+      if (lim.rows.length || lim.self) out.dirty++;
+      else { out.clean++; if (!lim.complete) out.partial++; }
+    });
+    return out;
+  }
   // The genes the filter can ask about: every gene copy found among the horses whose genes are known, [{ value, label }].
   function geneFilterOptions(state) {
     var found = {};
@@ -4796,6 +4810,7 @@
     predicateList: predicateList,
     facetMatch: facetMatch,
     facetOn: facetOn,
+    cleanTotals: cleanTotals,
     facetGenes: facetGenes,
     geneFilterOptions: geneFilterOptions,
     ICON_DEFAULTS: ICON_DEFAULTS,

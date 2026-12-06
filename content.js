@@ -1970,20 +1970,23 @@
       fb.textContent = '';
       var ft = document.createElement('span'); ft.textContent = 'HR Ledger filter'; ft.style.fontWeight = '600'; fb.appendChild(ft);
       lstFacetControls(fb, state);
+      var ct2 = lstCleanText(state);
+      if (ct2) { var cs2 = document.createElement('span'); cs2.textContent = ct2; cs2.style.fontWeight = '600'; fb.appendChild(cs2); }
       var fc = document.createElement('span'); fc.id = 'hr-ranch-facet-count'; fb.appendChild(fc);
       fb.setAttribute('data-sig', fsig);
     }
     var shownN = 0, unknownN = 0;
     items.forEach(function (li) {
       var life = li.getAttribute('data-horse'), known = !!(state.horseInfo && state.horseInfo[life]), ok = true;
-      if (lstFacetOn()) { ok = known; if (known) { try { ok = HRLib.facetMatch(state, life, lstFacet); } catch (e) { ok = true; } } }
+      if (lstFacetOn() && known) { try { ok = HRLib.facetMatch(state, life, lstFacet); } catch (e) { ok = true; } }
       if (!known) unknownN++;
+      lstMarkUnknown(li, lstFacetOn() && !known);
       if (ok) shownN++;
       if (!ok) { li.setAttribute('data-hr-hid', '1'); li.style.display = 'none'; }
       else if (li.getAttribute('data-hr-hid')) { li.removeAttribute('data-hr-hid'); li.style.display = ''; }
     });
     var cnt = document.getElementById('hr-ranch-facet-count');
-    if (cnt) cnt.textContent = lstFacetOn() ? 'Showing ' + shownN + ' of ' + items.length + (unknownN ? ' \u00b7 ' + unknownN + ' not in the ledger yet are hidden' : '') : '';
+    if (cnt) cnt.textContent = lstFacetOn() ? 'Showing ' + shownN + ' of ' + items.length + (unknownN ? ' \u00b7 ' + unknownN + ' not in the ledger yet have a dashed outline: they cannot be filtered' : '') : '';
   }
   lstFacetListeners.push(function () { renderRanchAdvice(); });
   function renderRanchAdvice() {
@@ -3859,13 +3862,24 @@
     try { if (lstFacetOn()) sessionStorage.setItem(LST_FACET_KEY, JSON.stringify(lstFacet)); else sessionStorage.removeItem(LST_FACET_KEY); } catch (e) { /* no storage */ }
     lstFacetListeners.forEach(function (fn) { fn(); });
   }
+  // A horse the ledger does not know cannot be judged, so the filter never hides it: it gets a dashed amber outline instead.
+  function lstRowUnknown(state, r) { var l = lstLife(state, r); return !l || !(state.horseInfo && state.horseInfo[l]); }
   function lstRowShown(state, r) {
-    if (!lstFacetOn()) return true;
-    var l = lstLife(state, r);
-    if (!l || !(state.horseInfo && state.horseInfo[l])) return false;
-    try { return HRLib.facetMatch(state, l, lstFacet); } catch (e) { return true; }
+    if (!lstFacetOn() || lstRowUnknown(state, r)) return true;
+    try { return HRLib.facetMatch(state, lstLife(state, r), lstFacet); } catch (e) { return true; }
+  }
+  function lstMarkUnknown(el, on) {
+    if (on) { el.style.outline = '3px dashed #C28A1E'; el.style.outlineOffset = '-3px'; el.setAttribute('data-hr-unk', '1'); }
+    else if (el.getAttribute('data-hr-unk')) { el.style.outline = ''; el.style.outlineOffset = ''; el.removeAttribute('data-hr-unk'); }
   }
   // The filter controls, added to a bar (the Market / Horses / Sales bar and the ranch page's bar share them).
+  // "Clean pedigrees: 112 of 142 horses · not clean: 30" for all the horses you keep, or '' when there is no limit list
+  function lstCleanText(state) {
+    var t = null; try { t = HRLib.cleanTotals(state); } catch (e) { t = null; }
+    if (!t || !t.total) return '';
+    if (!t.listed) return 'Clean pedigrees: add horses to your Horses to limit list (in the ledger) to count them';
+    return 'Your ' + t.total + ' horses: ' + t.clean + ' clean pedigree' + (t.clean === 1 ? '' : 's') + ' · ' + t.dirty + ' not clean' + (t.partial ? ' (' + t.partial + ' of the clean ones not fully traced yet)' : '');
+  }
   function lstFacetControls(bar, state) {
     var styleSel = 'padding:1px 4px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:12.5px system-ui,sans-serif;max-width:200px;';
     function sel(cur, opts, title, onPick) {
@@ -3933,10 +3947,14 @@
     if (lstJob.running) { btn.textContent = 'Stop'; btn.addEventListener('click', function () { lstJob.stop = true; }); bar.appendChild(btn); }
     else if (known < rows.length) { btn.textContent = 'Load the rest'; btn.addEventListener('click', function () { lstLoadRest(); }); bar.appendChild(btn); }
     lstFacetControls(bar, state);
+    if (rows[0] && rows[0].kind === 'horses') {
+      var ct = lstCleanText(state);
+      if (ct) { var cs = document.createElement('span'); cs.textContent = ct; cs.style.cssText = 'font-weight:600;'; bar.appendChild(cs); }
+    }
     if (lstFacetOn()) {
-      var shown = rows.filter(function (r) { return lstRowShown(state, r); }).length, unk = rows.filter(function (r) { var l = lstLife(state, r); return !l || !(state.horseInfo && state.horseInfo[l]); }).length;
+      var shown = rows.filter(function (r) { return lstRowShown(state, r); }).length, unk = rows.filter(function (r) { return lstRowUnknown(state, r); }).length;
       var c = document.createElement('span');
-      c.textContent = 'Showing ' + shown + ' of ' + rows.length + (unk ? ' · ' + unk + ' not in the ledger yet are hidden' : '');
+      c.textContent = 'Showing ' + shown + ' of ' + rows.length + (unk ? ' · ' + unk + ' not in the ledger yet have a dashed outline: they cannot be filtered' : '');
       bar.appendChild(c);
     }
   }
@@ -3971,6 +3989,7 @@
           box.setAttribute(LST_BOX, '1');
           r.el.parentNode.insertBefore(box, r.el.nextSibling);
           var rowShown = lstRowShown(state, r);
+          lstMarkUnknown(r.el, lstFacetOn() && lstRowUnknown(state, r));
           if (!rowShown) { r.el.setAttribute('data-hr-hid', '1'); r.el.style.display = 'none'; box.style.display = 'none'; }
           else if (r.el.getAttribute('data-hr-hid')) { r.el.removeAttribute('data-hr-hid'); r.el.style.display = ''; }
           if (r.foal && r.kind === 'market') {

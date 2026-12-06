@@ -3815,25 +3815,50 @@
   }
   // The {tokens} a preset template can use, in groups
   var TOKEN_GROUPS = [
-    ['The horse', ['ln', 'id', 'name', 'breed', 'age', 'sire', 'dam', 'discipline']],
-    ['Scores and stats', ['gp', 'bt', 'bt1', 'conf', 'high', 'low', 'range', 'counts', 'tagline', 'health', 'fertility']],
+    ['The horse', ['ln', 'id', 'name', 'breed', 'age', 'sire', 'dam', 'discipline', 'sex_u', 'sex_l', 'sex_au', 'sex_al', 'bd', 'ht_cm', 'ht_hh', 'coi']],
+    ['Conformation scores', ['hs', 'ls', 'rng', 'at_hs', 'at_ls', 'at_rng', 'conf', 'high', 'low', 'range']],
+    ['Competition scores, genetic potential and Breed Total', ['chs', 'cls', 'at_chs', 'at_cls', 'gp', 'bt', 'bt1', 'at_bt']],
+    ['Rating counts', ['counts', 'tagline', 'vg', 'allvg', 'g+', 'g', 'allg', 'a', 'ba']],
+    ['Conformation ratings', ['wal', 'trt', 'can', 'gal', 'pos', 'hea', 'nck', 'bck', 'sld', 'flg', 'hdq', 'sck']],
+    ['Genetic potential stats', ['acc', 'agi', 'bal', 'bas', 'pul', 'spd', 'spr', 'sta', 'str', 'sft']],
+    ['Health', ['health', 'fertility', 'fer', 'col', 'hof', 'bpr', 'rsp', 'lam']],
     ['Earnings', ['earned', 'studearned', 'compearned']],
-    ['Colour and genes', ['genes', 'allgenes', 'ext', 'agouti', 'hidden', 'colour']],
+    ['Colour and genes', ['genes', 'allgenes', 'ext', 'agouti', 'hidden', 'colour', 'tested_colours']],
     ['Predicates and icons', ['predicates', 'preds', 'star', 'proven', 'clinical', 'clean', 'overused']]
   ];
-  function tokenListHtml() {
-    var by = {};
+  // The token legend: every {token} a template can use, each with what it gives for a horse you pick; click one to copy it
+  var legendLife = '', legendQuery = '', legendNote = '';
+  function legendHorse() {
+    if (legendLife && state.horseInfo && state.horseInfo[legendLife]) return legendLife;
+    var own = L.ownedHorses(state);
+    return own.length ? own[0].lifeNumber : '';
+  }
+  function legendLabel(life) { var i = state.horseInfo && state.horseInfo[life]; return i ? (i.name || 'Horse') + ' (' + life + ')' : ''; }
+  function tokenLegendHtml() {
+    var life = legendHorse(), vals = life ? L.presetTokens(state, life) : null, by = {};
     L.PRESET_TOKENS.forEach(function (t) { by[t[0]] = t[1]; });
-    var used = {};
-    var html = TOKEN_GROUPS.map(function (g) {
-      return '<div class="token-group"><h4>' + L.esc(g[0]) + '</h4>' + g[1].filter(function (k) { return by[k] != null; }).map(function (k) {
-        used[k] = true;
-        return '<div class="token-row"><code>{' + k + '}</code><span>' + L.esc(by[k]) + '</span></div>';
-      }).join('') + '</div>';
+    var q = legendQuery.trim().toLowerCase(), used = {};
+    function row(k) {
+      used[k] = true;
+      var v = vals ? vals[k] : null;
+      return '<div class="token-row legend-row"><button type="button" class="legend-copy" data-action="legend-copy" data-token="' + L.esc(k) + '" title="Copy {' + L.esc(k) + '}">{' + L.esc(k) + '}</button><span>' + L.esc(by[k]) + '</span>' +
+        (vals ? '<em class="legend-val' + (v ? '' : ' none') + '">' + (v ? L.esc(String(v).length > 40 ? String(v).slice(0, 40) + '\u2026' : v) : '\u2014') + '</em>' : '') + '</div>';
+    }
+    function match(k) { return !q || ('{' + k + '} ' + by[k]).toLowerCase().indexOf(q) > -1; }
+    var groups = TOKEN_GROUPS.map(function (g) {
+      var keys = g[1].filter(function (k) { return by[k] != null && match(k); });
+      return keys.length ? '<div class="token-group"><h4>' + L.esc(g[0]) + '</h4>' + keys.map(row).join('') + '</div>' : '';
     }).join('');
-    var rest = L.PRESET_TOKENS.filter(function (t) { return !used[t[0]]; });
-    if (rest.length) html += '<div class="token-group"><h4>Other</h4>' + rest.map(function (t) { return '<div class="token-row"><code>{' + t[0] + '}</code><span>' + L.esc(t[1]) + '</span></div>'; }).join('') + '</div>';
-    return html;
+    var rest = L.PRESET_TOKENS.filter(function (t) { return !used[t[0]] && match(t[0]) && !TOKEN_GROUPS.some(function (g) { return g[1].indexOf(t[0]) > -1; }); });
+    if (rest.length) groups += '<div class="token-group"><h4>Other</h4>' + rest.map(function (t) { return row(t[0]); }).join('') + '</div>';
+    var own = L.ownedHorses(state).slice(0, 400);
+    return '<div class="card set-card"><h3>Token legend</h3>' +
+      '<p class="notes-line" style="margin:0 0 10px;">Everything you can put in a preset\u2019s template, as <code>{token}</code>. Click a token to copy it. A number token takes <code>_r1</code>, <code>_r2</code> or <code>_r3</code> for that many decimals (<code>{hs_r1}</code>). Many are named the way HR Tools names them, so a template written for HR Tools mostly works; its tokens for single disciplines (like <code>{dr_est_hs}</code>) and colour groups are not here and are left as written. A blank value means the ledger does not know it for that horse yet.</p>' +
+      '<div class="legend-bar"><label class="sub" style="font-size:13px;">Values for <input type="text" list="legend-horses" data-action="legend-horse" value="' + L.esc(legendLabel(life)) + '" placeholder="A horse\u2019s name or life number" aria-label="Horse to show the values for"></label>' +
+      '<datalist id="legend-horses">' + own.map(function (h) { return '<option value="' + L.esc(legendLabel(h.lifeNumber)) + '"></option>'; }).join('') + '</datalist>' +
+      '<input type="search" data-action="legend-search" value="' + L.esc(legendQuery) + '" placeholder="Search tokens" aria-label="Search tokens"></div>' +
+      (legendNote ? '<p class="notes-line" style="margin:6px 0 0;">' + L.esc(legendNote) + '</p>' : '') +
+      (groups ? '<div class="token-grid legend-grid">' + groups + '</div>' : '<p class="notes-line" style="margin:12px 0 0;">No token matches.</p>') + '</div>';
   }
   // ---- Settings: presets for the Update horse form on Horse Reality ----
   function presetsPanelHtml() {
@@ -3847,11 +3872,12 @@
         '<button type="button" class="btn btn-sm" data-action="preset-del" data-id="' + L.esc(p.id) + '">Remove</button></div>';
     }).join('');
     return '<div class="card set-card"><h3>Presets for the Update horse form</h3>' +
-      '<p class="notes-line" style="margin:0 0 12px;">On a horse\u2019s <em>Update horse</em> page on Horse Reality, the Change name, Change tagline, Private notes and Public notes fields get a <em>Ledger preset</em> box. Pick one and the field is filled from its template, each <code>{token}</code> replaced by what the ledger knows about that horse (unknown tokens are left as written).</p>' +
+      '<p class="notes-line" style="margin:0 0 12px;">On a horse\u2019s <em>Update horse</em> page on Horse Reality, the Change name, Change tagline, Private notes and Public notes fields get a <em>Ledger preset</em> box. Pick one and the field is filled from its template, each <code>{token}</code> replaced by what the ledger knows about that horse (unknown tokens are left as written; the Token legend below lists them all).</p>' +
       '<div class="set-note"><strong>Limit:</strong> Horse Reality takes at most <strong>' + L.PRESET_MAX.name + ' characters</strong> in a horse\u2019s name and in its tagline. A preset that comes out longer is cut off at ' + L.PRESET_MAX.name + ' (you are told). The notes fields have no limit.</div>' +
       '<div class="preset-grid"><div class="preset-head"><span>Field</span><span>Name</span><span>Template</span><span></span></div>' + rows + '</div>' +
       '<p class="notes-line" style="margin:12px 0 0;"><button type="button" class="btn btn-sm btn-primary" data-action="preset-add">+ Add a preset</button> <button type="button" class="btn btn-sm" data-action="preset-reset">Back to the starting presets</button></p>' +
-      '<details class="token-details"><summary>Tokens you can use in a template (' + L.PRESET_TOKENS.length + ')</summary><div class="token-grid">' + tokenListHtml() + '</div></details></div>' +
+      '</div>' +
+      tokenLegendHtml() +
       iconsEditorHtml();
   }
   // The conformation stats (each trait's grade and the number range behind it) and the genetic potential stats (each stat's
@@ -4771,6 +4797,10 @@
       else if (action === 'toggle-import') { importingBreeding = !importingBreeding; importError = ''; render(); }
       else if (action === 'export-backup') { exportBackup(); }
       else if (action === 'sync-choose') { syncChoose(); }
+      else if (action === 'legend-copy') {
+        var ltk = '{' + t.getAttribute('data-token') + '}';
+        (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(ltk) : Promise.reject()).then(function () { legendNote = 'Copied ' + ltk + '.'; render(); }, function () { legendNote = 'Could not copy ' + ltk + '; type it in by hand.'; render(); });
+      }
       else if (action === 'bg-add') {
         var bu = document.getElementById('bg-add-url'), bn = document.getElementById('bg-add-name'), bp = L.bgParse(bu && bu.value), blib = bgLib();
         if (bp.urls.length !== 1) bgNote = 'That is not a usable address: it must be one link that starts with https:// and has no spaces or brackets.';
@@ -5080,6 +5110,14 @@
       else if (action === 'update-page-bg-blur') { state.settings.pageBgBlur = L.bgBlur(t.value); persist(); }
       else if (action === 'bg-name') { var bl = bgLib(), bi = Number(t.getAttribute('data-i')); if (bl[bi]) { bl[bi].name = String(t.value || '').trim().slice(0, 40) || L.bgNameFromUrl(bl[bi].url); bgSave(bl); } }
       else if (action === 'bg-search') { bgQuery = t.value; render(); }
+      else if (action === 'legend-search') { legendQuery = t.value; legendNote = ''; render(); }
+      else if (action === 'legend-horse') {
+        var lv = String(t.value || '').trim(), lm = /\((\d+)\)\s*$/.exec(lv) || /^(\d+)$/.exec(lv), ll = lm ? lm[1] : '';
+        if (!ll && lv) { var lq = lv.toLowerCase(); Object.keys(state.horseInfo || {}).some(function (k) { if (String(state.horseInfo[k].name || '').toLowerCase() === lq) { ll = k; return true; } return false; }); }
+        if (ll && state.horseInfo && state.horseInfo[ll]) { legendLife = ll; legendNote = ''; }
+        else if (lv) legendNote = 'No horse in the ledger matches that.';
+        render();
+      }
       else if (action === 'update-typeahead') { state.settings.typeahead = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-breed-colours') { state.settings.breedCoColours = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-show-warn') { state.settings.showEntryWarn = !!t.checked; notesOpen = true; persist(); }

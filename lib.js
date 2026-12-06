@@ -3285,7 +3285,17 @@
     ['genes', 'genes that show, with copy counts, like E¹ A¹ nd1¹'], ['allgenes', 'every known gene with copy counts, like E¹e¹ A¹a¹'], ['ext', 'Extension that shows, like E¹'], ['agouti', 'Agouti that shows, like A¹'], ['hidden', 'hidden colour genes, like STY?'], ['colour', 'tested colour genes'], ['breed', 'breed'], ['age', 'age'], ['sire', 'sire name'], ['dam', 'dam name'],
     ['predicates', 'predicates it has earned, like Star, Clinical Approved'], ['preds', 'an icon for every predicate it has, including ones the ledger does not know by name (set the icons below)'],
     ['star', 'the Star icon, if it has that predicate'], ['proven', 'the Proven icon, if it has that predicate'], ['clinical', 'the Clinical Approved icon, if it has that predicate'],
-    ['clean', 'the clean-pedigree icon, when none of the horses on your limit list are in its pedigree'], ['overused', 'the warning icon and the names on your limit list it carries, like Caesar\u00d72'], ['discipline', 'trained discipline']
+    ['clean', 'the clean-pedigree icon, when none of the horses on your limit list are in its pedigree'], ['overused', 'the warning icon and the names on your limit list it carries, like Caesar\u00d72'], ['discipline', 'trained discipline'],
+    // the same names HR Tools uses, so a template written for it mostly works here
+    ['hs', 'high conformation score of the latest shows (the all-time high when the latest shows are not known)'], ['ls', 'low conformation score of the latest shows'], ['rng', 'range of the latest shows (high minus low)'],
+    ['at_hs', 'all-time high conformation score'], ['at_ls', 'all-time low conformation score'], ['at_rng', 'all-time range'],
+    ['chs', 'high competition score'], ['cls', 'low competition score'], ['at_chs', 'all-time high competition score (same as chs here)'], ['at_cls', 'all-time low competition score (same as cls here)'], ['at_bt', 'all-time Breed Total, 3 decimals'],
+    ['vg', 'number of Very good ratings'], ['allvg', 'number of Very good ratings (the same as vg here)'], ['g+', 'number of Good+ ratings'], ['g', 'number of Good ratings'], ['allg', 'number of Good+ and Good ratings'], ['a', 'number of Average ratings'], ['ba', 'number of Below average ratings'],
+    ['wal', 'Walk rating'], ['trt', 'Trot rating'], ['can', 'Canter rating'], ['gal', 'Gallop rating'], ['pos', 'Posture rating'], ['hea', 'Head rating'], ['nck', 'Neck rating'], ['bck', 'Back rating'], ['sld', 'Shoulders rating'], ['flg', 'Front legs rating'], ['hdq', 'Hindquarters rating'], ['sck', 'Socks rating'],
+    ['acc', 'Acceleration'], ['agi', 'Agility'], ['bal', 'Balance'], ['bas', 'Bascule'], ['pul', 'Pulling Power'], ['spd', 'Speed'], ['spr', 'Sprint'], ['sta', 'Stamina'], ['str', 'Strength'], ['sft', 'Surefootedness'],
+    ['fer', 'Fertility letter'], ['col', 'Colic resistance letter'], ['hof', 'Hoof quality letter'], ['bpr', 'Back problems letter'], ['rsp', 'Respiratory disease letter'], ['lam', 'Resistance to lameness letter'],
+    ['sex_u', 'sex as a capital letter: F, C, S, M or G'], ['sex_l', 'sex as a small letter: f, c, s, m or g'], ['sex_au', 'adult sex as a capital letter: S, M or G'], ['sex_al', 'adult sex as a small letter: s, m or g'],
+    ['coi', 'inbreeding (COI), or n/a for a breed without one'], ['bd', 'date of birth, dd-mm-yyyy'], ['ht_cm', 'height in centimetres, number only'], ['ht_hh', 'height in hands, number only (15.2 is 15 hands 2 inches)'], ['tested_colours', 'tested colour genes (the same as colour)']
   ];
   function defaultPresets() {
     return [
@@ -3433,6 +3443,36 @@
       genes: genesText(state, life), allgenes: genesText(state, life, null, true), ext: genesText(state, life, ['E']), agouti: genesText(state, life, ['A']), hidden: hiddenGenesText(state, life), colour: info.testedColours || '', breed: info.breed || '', age: (function () { var m = effectiveAgeMonths(info); return m == null ? '' : formatAgeMonths(m); })(),
       sire: (info.sire && info.sire.name) || '', dam: (info.dam && info.dam.name) || '', discipline: String(info.training || '').split(',')[0].replace(/\s*-\s*Level.*$/i, '').trim()
     };
+    // HR Tools' names. The latest shows are the ones listed on the horse's page (showWindow); the all-time ones are kept for good.
+    var win = (Array.isArray(meta.showWindow) ? meta.showWindow : []).map(Number).filter(function (n) { return n > 0; });
+    var wHi = win.length ? Math.max.apply(null, win) : hi, wLo = win.length ? Math.min.apply(null, win) : lo;
+    var r3 = function (n) { return n > 0 ? String(Math.round(n * 1000) / 1000) : ''; };
+    var rngOf = function (h, l) { return h > 0 && l > 0 && l <= h ? String(Math.round((h - l) * 1000) / 1000) : ''; };
+    tokens.hs = r3(wHi); tokens.ls = r3(wLo); tokens.rng = rngOf(wHi, wLo); tokens.at_hs = r3(hi); tokens.at_ls = r3(lo); tokens.at_rng = rngOf(hi, lo);
+    var comp = compSummary(state, life);
+    tokens.chs = tokens.at_chs = comp ? r3(comp.high) : ''; tokens.cls = tokens.at_cls = comp && comp.low ? r3(comp.low) : '';
+    tokens.at_bt = r3(bt);
+    var tc = traitCounts(info), cn = function (n) { return tc ? String(n) : ''; };
+    tokens.vg = tokens.allvg = cn(tc && tc.VG); tokens['g+'] = cn(tc && tc.GP); tokens.g = cn(tc && tc.G); tokens.allg = cn(tc && (tc.GP + tc.G)); tokens.a = cn(tc && tc.A); tokens.ba = cn(tc && tc.BA);
+    var TR = { wal: 'Walk', trt: 'Trot', can: 'Canter', gal: 'Gallop', pos: 'Posture', hea: 'Head', nck: 'Neck', bck: 'Back', sld: 'Shoulders', flg: 'Frontlegs', hdq: 'Hindquarters', sck: 'Socks' };
+    Object.keys(TR).forEach(function (k) { tokens[k] = confGradeLetter(info.confTraits && info.confTraits[TR[k]]); });
+    var GS = { acc: 'Acceleration', agi: 'Agility', bal: 'Balance', bas: 'Bascule', pul: 'Pulling Power', spd: 'Speed', spr: 'Sprint', sta: 'Stamina', str: 'Strength', sft: 'Surefootedness' };
+    Object.keys(GS).forEach(function (k) { var v = info.geneStats && info.geneStats[GS[k]]; tokens[k] = v != null && v !== '' ? String(v) : ''; });
+    var VT = { col: 'Colic resistance', hof: 'Hoof quality', bpr: 'Back problems', rsp: 'Respiratory disease', lam: 'Resistance to lameness' }, hl = { excellent: 'E', good: 'G', average: 'A', fair: 'F', poor: 'P' };
+    tokens.fer = fert;
+    Object.keys(VT).forEach(function (k) { tokens[k] = (info.health && typeof info.health === 'object' && hl[String(info.health[VT[k]] || '').toLowerCase()]) || ''; });
+    var sx = String(info.sex || '').toLowerCase(), am = effectiveAgeMonths(info), young = am != null && am < 36;
+    var gel = /gelding/.test(sx), stal = /stallion|colt/.test(sx), mare = /mare|filly/.test(sx);
+    tokens.sex_au = gel ? 'G' : stal ? 'S' : mare ? 'M' : '';
+    tokens.sex_u = gel ? 'G' : stal ? (young ? 'C' : 'S') : mare ? (young ? 'F' : 'M') : '';
+    tokens.sex_al = tokens.sex_au.toLowerCase(); tokens.sex_l = tokens.sex_u.toLowerCase();
+    tokens.coi = info.coiRaw ? String(info.coiRaw) : (info.coi != null && info.coi !== '' ? String(info.coi) : 'n/a');
+    var bdm = /(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/.exec(String(info.dateOfBirth || '')), MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    tokens.bd = bdm && MON[bdm[2].toLowerCase()] ? ('0' + bdm[1]).slice(-2) + '-' + ('0' + MON[bdm[2].toLowerCase()]).slice(-2) + '-' + bdm[3] : '';
+    var htm = /(\d+(?:\.\d+)?)\s*cm/i.exec(String(info.height || '')), cm = htm ? Number(htm[1]) : 0;
+    tokens.ht_cm = cm ? String(Math.round(cm * 10) / 10) : '';
+    if (cm) { var inch = cm / 2.54, hh = Math.floor(inch / 4), rem = Math.round(inch - hh * 4); if (rem === 4) { hh++; rem = 0; } tokens.ht_hh = hh + '.' + rem; } else tokens.ht_hh = '';
+    tokens.tested_colours = info.testedColours || '';
     tokens.tagline = [counts, tokens.gp, tokens.bt, tokens.conf].filter(Boolean).join('|');
     var icons = presetIcons(state), preds = predicatesOf(info);
     PRED_DEFS.forEach(function (d) { tokens[d.id] = preds[d.id] ? icons[d.id] : ''; });
@@ -3454,8 +3494,14 @@
     var out = chars.slice(0, max).join('').replace(/[\s|,;:\-·•]+$/, '');
     return { text: out, cut: chars.length - max, len: chars.length };
   }
+  // {name} is replaced by its value; a number token takes _r1, _r2 or _r3 for that many decimals ({hs_r1}); an unknown token stays as written
   function presetRender(template, tokens) {
-    return String(template || '').replace(/\{(\w+)\}/g, function (m, k) { return tokens[k] != null ? tokens[k] : m; });
+    return String(template || '').replace(/\{([\w+\-]+)\}/g, function (m, k) {
+      if (tokens[k] != null) return tokens[k];
+      var sf = /^(.+)_r([1-3])$/.exec(k);
+      if (sf && tokens[sf[1]] != null) { var v = tokens[sf[1]], n = Number(v); return v !== '' && isFinite(n) ? n.toFixed(Number(sf[2])) : v; }
+      return m;
+    });
   }
   // The "Latest 25 show results" summary (what HRToolkit draws): high, low, the highest score the horse could ever reach (its
   // lowest score plus the full range for its breed) and how far its high is from that, for conformation and for Breed Total.

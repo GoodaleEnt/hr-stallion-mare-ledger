@@ -3328,7 +3328,7 @@
   function iconsEditorHtml() {
     var cur = L.presetIcons(state);
     return '<div style="margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;"><strong style="font-size:13px;">Icons for names</strong>' +
-      '<p class="notes-line" style="margin:4px 0 8px;">Used by <code>{star}</code> <code>{proven}</code> <code>{clinical}</code> <code>{preds}</code> (the predicates on the horse\'s page: Star, Proven, Clinical Approved), <code>{clean}</code> (none of the horses on your limit list in its pedigree) and <code>{overused}</code> (it carries one). Change them to any symbol, up to 4 characters. Symbols already used in horse names on Horse Reality include \u2605 \u2606 \u2661 \u2654 \u2726 \u2727 \u2740 \u2757 \u22c6 \u263e.</p>' +
+      '<p class="notes-line" style="margin:4px 0 8px;">Used by <code>{star}</code> <code>{proven}</code> <code>{clinical}</code> <code>{preds}</code> (every predicate on the horse\'s page, one symbol each; Star, Proven and Clinical Approved have their own, any other predicate uses <em>Any other predicate</em>), <code>{clean}</code> (none of the horses on your limit list in its pedigree) and <code>{overused}</code> (it carries one). Change them to any symbol, up to 4 characters. Symbols already used in horse names on Horse Reality include \u2605 \u2606 \u2661 \u2654 \u2726 \u2727 \u2740 \u2757 \u22c6 \u263e.</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:10px;">' + L.ICON_LABELS.map(function (x) {
         return '<label style="font-size:12.5px;">' + L.esc(x[1]) + '<br><input type="text" data-action="preset-icon" data-key="' + x[0] + '" value="' + L.esc(cur[x[0]]) + '" maxlength="8" style="width:80px;font-size:16px;text-align:center;"></label>';
       }).join('') + '<div style="align-self:end;"><button type="button" class="btn btn-sm" data-action="preset-icons-reset">Back to the starting icons</button></div></div></div>';
@@ -3347,6 +3347,7 @@
     return '<details class="card" style="padding:14px 16px;margin-bottom:14px;"><summary style="cursor:pointer;font-weight:600;">Presets for the Update horse form on Horse Reality (' + list.length + ')</summary>' +
       '<p class="notes-line" style="margin:8px 0;">On a horse\'s Update horse page, the Change name, Change tagline, Private notes and Public notes fields get a <em>Ledger preset</em> box. Choosing one fills the field from the template, with each <code>{token}</code> replaced by what the ledger knows about that horse. Unknown tokens are left as written.</p>' +
       '<p class="notes-line" style="margin:0 0 8px;">Tokens: ' + L.PRESET_TOKENS.map(function (t) { return '<code>{' + t[0] + '}</code> ' + L.esc(t[1]); }).join(' \u00b7 ') + '</p>' +
+      '<p class="notes-line" style="margin:0 0 8px;"><strong>Limit:</strong> Horse Reality takes at most <strong>' + L.PRESET_MAX.name + ' characters</strong> in a horse’s name and in its tagline. A preset that renders longer is cut off at ' + L.PRESET_MAX.name + ' when it fills the field (and you are told). The notes fields have no limit.</p>' +
       iconsEditorHtml() +
       rows + '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-primary" data-action="preset-add">+ Add a preset</button> <button type="button" class="btn btn-sm" data-action="preset-reset">Back to the starting presets</button></div></details>';
   }

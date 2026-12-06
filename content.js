@@ -2568,7 +2568,10 @@
           sel.value = '';
           if (!p) return;
           HRStorage.peekState(function (st2) {
-            field.value = HRLib.presetRender(p.template, HRLib.presetTokens(st2, life));
+            var fit = HRLib.presetFit(HRLib.presetRender(p.template, HRLib.presetTokens(st2, life)), p.kind, field.maxLength > 0 ? field.maxLength : 0);
+            field.value = fit.text;
+            sel.title = fit.cut ? 'HR Ledger: this was ' + fit.len + ' characters and Horse Reality allows ' + (fit.len - fit.cut) + ' here, so the last ' + fit.cut + ' were cut off. Shorten the preset in the ledger’s Settings.' : 'HR Ledger: fill this field from a preset (edit the presets in the ledger' + String.fromCharCode(39) + 's Settings)';
+            if (fit.cut) showToast('HR Ledger: the ' + (p.kind === 'name' ? 'name' : 'tagline') + ' was ' + fit.len + ' characters; Horse Reality takes ' + (fit.len - fit.cut) + ', so it was cut to fit.');
             field.dispatchEvent(new Event('input', { bubbles: true }));
             field.dispatchEvent(new Event('change', { bubbles: true }));
           });

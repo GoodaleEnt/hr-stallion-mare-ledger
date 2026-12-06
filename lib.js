@@ -2948,7 +2948,7 @@
     ['low', 'lowest score, 2 decimals'], ['range', 'high minus low'], ['health', 'five health letters, like GEGGG'], ['fertility', 'fertility letter'],
     ['earned', 'total earned (stud fees + competition winnings), like 12,500 HRC'], ['studearned', 'stud fees earned'], ['compearned', 'competition winnings you entered'],
     ['genes', 'genes that show, with copy counts, like E¹ A¹ nd1¹'], ['allgenes', 'every known gene with copy counts, like E¹e¹ A¹a¹'], ['ext', 'Extension that shows, like E¹'], ['agouti', 'Agouti that shows, like A¹'], ['hidden', 'hidden colour genes, like STY?'], ['colour', 'tested colour genes'], ['breed', 'breed'], ['age', 'age'], ['sire', 'sire name'], ['dam', 'dam name'],
-    ['predicates', 'predicates it has earned, like Star, Clinical Approved'], ['preds', 'an icon for each predicate it has (set the icons below)'],
+    ['predicates', 'predicates it has earned, like Star, Clinical Approved'], ['preds', 'an icon for every predicate it has, including ones the ledger does not know by name (set the icons below)'],
     ['star', 'the Star icon, if it has that predicate'], ['proven', 'the Proven icon, if it has that predicate'], ['clinical', 'the Clinical Approved icon, if it has that predicate'],
     ['clean', 'the clean-pedigree icon, when none of the horses on your limit list are in its pedigree'], ['overused', 'the warning icon and the names on your limit list it carries, like Caesar\u00d72'], ['discipline', 'trained discipline']
   ];
@@ -3050,8 +3050,8 @@
     { id: 'proven', label: 'Proven', re: /proven/ },
     { id: 'clinical', label: 'Clinical Approved', re: /clinical/ }
   ];
-  var ICON_DEFAULTS = { star: '\u2605', proven: '\u2654', clinical: '\u2727', clean: '\u2726', overused: '\u2757' };
-  var ICON_LABELS = [['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['clean', 'Clean pedigree'], ['overused', 'Overused horse']];
+  var ICON_DEFAULTS = { star: '\u2605', proven: '\u2654', clinical: '\u2727', otherpred: '\u25c6', clean: '\u2726', overused: '\u2757' };
+  var ICON_LABELS = [['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate'], ['clean', 'Clean pedigree'], ['overused', 'Overused horse']];
   function presetIcons(state) {
     var mine = (state && state.settings && state.settings.presetIcons) || {}, out = {};
     Object.keys(ICON_DEFAULTS).forEach(function (k) { var v = mine[k]; out[k] = typeof v === 'string' && v.length && Array.from(v).length <= 4 ? v : ICON_DEFAULTS[k]; });
@@ -3060,6 +3060,20 @@
   function predicatesOf(info) {
     var text = String((info && info.predicates) || '').toLowerCase().replace(/[^a-z]/g, ''), out = {};
     PRED_DEFS.forEach(function (d) { out[d.id] = d.re.test(text); });
+    return out;
+  }
+  // Every predicate the horse has, as Horse Reality lists them, not only the three the ledger knows by name: [{ id, label }].
+  // id is star / proven / clinical for those three and 'otherpred' for any other (its label is the name as the site gives it).
+  function predicateList(info) {
+    var raw = String((info && info.predicates) || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), out = [], seen = {};
+    raw.forEach(function (r) {
+      var key = r.toLowerCase().replace(/[^a-z]/g, ''), def = null;
+      PRED_DEFS.forEach(function (d) { if (!def && d.re.test(key)) def = d; });
+      var id = def ? def.id : 'otherpred', label = def ? def.label : r.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); });
+      if (seen[id + ':' + label]) return;
+      seen[id + ':' + label] = true;
+      out.push({ id: id, label: label });
+    });
     return out;
   }
   function presetTokens(state, life) {
@@ -3079,12 +3093,23 @@
     tokens.tagline = [counts, tokens.gp, tokens.bt, tokens.conf].filter(Boolean).join('|');
     var icons = presetIcons(state), preds = predicatesOf(info);
     PRED_DEFS.forEach(function (d) { tokens[d.id] = preds[d.id] ? icons[d.id] : ''; });
-    tokens.preds = PRED_DEFS.filter(function (d) { return preds[d.id]; }).map(function (d) { return icons[d.id]; }).join('');
-    tokens.predicates = PRED_DEFS.filter(function (d) { return preds[d.id]; }).map(function (d) { return d.label; }).join(', ');
+    var plist = predicateList(info);
+    tokens.preds = plist.map(function (x) { return icons[x.id]; }).join('');
+    tokens.predicates = plist.map(function (x) { return x.label; }).join(', ');
     var lim = limitSummary(state, life);
     tokens.clean = lim.listed && !lim.rows.length && !lim.self ? icons.clean : '';
     tokens.overused = lim.rows.length ? icons.overused + lim.rows.map(function (r) { return r.ref + '\u00d7' + r.n; }).join(' ') : '';
     return tokens;
+  }
+  // Horse Reality takes at most 25 characters in a horse's name and in its tagline; the other fields have no such limit.
+  var PRESET_MAX = { name: 25, tagline: 25 };
+  // Cuts a rendered preset to what its field accepts (maxLen from the field itself when it has one). Counts characters the way
+  // a person does (an emoji is one), and does not leave a dangling separator or space at the end. Returns { text, cut, len }.
+  function presetFit(text, kind, maxLen) {
+    var chars = Array.from(String(text == null ? '' : text)), max = Number(maxLen) > 0 ? Number(maxLen) : (PRESET_MAX[kind] || 0);
+    if (!max || chars.length <= max) return { text: chars.join(''), cut: 0, len: chars.length };
+    var out = chars.slice(0, max).join('').replace(/[\s|,;:\-·•]+$/, '');
+    return { text: out, cut: chars.length - max, len: chars.length };
   }
   function presetRender(template, tokens) {
     return String(template || '').replace(/\{(\w+)\}/g, function (m, k) { return tokens[k] != null ? tokens[k] : m; });
@@ -4707,9 +4732,12 @@
     presetTokens: presetTokens,
     presetIcons: presetIcons,
     predicatesOf: predicatesOf,
+    predicateList: predicateList,
     ICON_DEFAULTS: ICON_DEFAULTS,
     ICON_LABELS: ICON_LABELS,
     presetRender: presetRender,
+    presetFit: presetFit,
+    PRESET_MAX: PRESET_MAX,
     toolkitCounts: toolkitCounts,
     showSummary: showSummary,
     starsOf: starsOf,

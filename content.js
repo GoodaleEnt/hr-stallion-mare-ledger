@@ -1902,6 +1902,7 @@
   // ---- sorting the ranch page by what the ledger knows ----
   // A small "Sort" box above the horse grid orders the cards by a conformation score recorded in the ledger (top, lowest, range),
   // Breed Total, genetic potential or the keep/sell rank. Horses with no value for it go last; ties keep the site's own order.
+  var lstFacetListeners = []; // called when a list filter changes (the Market / Horses / Sales lists and the ranch page)
   var RANCH_SORTS = [
     ['', 'Site order'], ['conf', 'Conformation score: high to low'], ['conf:asc', 'Conformation score: low to high'],
     ['stats', 'Conformation stats: better first'], ['stats:asc', 'Conformation stats: weaker first'],
@@ -1957,7 +1958,34 @@
     });
     var disp = getComputedStyle(grid).display, useOrder = /flex|grid/.test(disp);
     rows.forEach(function (r, i) { if (useOrder) r.li.style.order = String(i); else if (grid.children[i] !== r.li) grid.insertBefore(r.li, grid.children[i] || null); });
+    // the filters (clean pedigree, predicates, tested genes), the same as on the Market and Horses pages
+    var fb = document.getElementById('hr-ranch-facet');
+    if (!fb) {
+      fb = document.createElement('div'); fb.id = 'hr-ranch-facet';
+      fb.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:6px 10px;border-radius:6px;background:#46592C;color:#fff;font:13px/1.5 system-ui,sans-serif;';
+      bar.parentNode.insertBefore(fb, bar.nextSibling);
+    }
+    var fsig = JSON.stringify(lstFacet) + '#' + HRLib.limitList(state).length + '#' + Object.keys(state.horseInfo || {}).length;
+    if (fb.getAttribute('data-sig') !== fsig) {
+      fb.textContent = '';
+      var ft = document.createElement('span'); ft.textContent = 'HR Ledger filter'; ft.style.fontWeight = '600'; fb.appendChild(ft);
+      lstFacetControls(fb, state);
+      var fc = document.createElement('span'); fc.id = 'hr-ranch-facet-count'; fb.appendChild(fc);
+      fb.setAttribute('data-sig', fsig);
+    }
+    var shownN = 0, unknownN = 0;
+    items.forEach(function (li) {
+      var life = li.getAttribute('data-horse'), known = !!(state.horseInfo && state.horseInfo[life]), ok = true;
+      if (lstFacetOn()) { ok = known; if (known) { try { ok = HRLib.facetMatch(state, life, lstFacet); } catch (e) { ok = true; } } }
+      if (!known) unknownN++;
+      if (ok) shownN++;
+      if (!ok) { li.setAttribute('data-hr-hid', '1'); li.style.display = 'none'; }
+      else if (li.getAttribute('data-hr-hid')) { li.removeAttribute('data-hr-hid'); li.style.display = ''; }
+    });
+    var cnt = document.getElementById('hr-ranch-facet-count');
+    if (cnt) cnt.textContent = lstFacetOn() ? 'Showing ' + shownN + ' of ' + items.length + (unknownN ? ' \u00b7 ' + unknownN + ' not in the ledger yet are hidden' : '') : '';
   }
+  lstFacetListeners.push(function () { renderRanchAdvice(); });
   function renderRanchAdvice() {
     var items = document.querySelectorAll('li.horse-item[data-horse]');
     if (!items.length) return;
@@ -3817,16 +3845,19 @@
   // Filters in the bar above the list (the same ones as the dashboard lists): clean pedigree, predicates, tested genes. A row is
   // hidden unless the ledger knows the horse and it matches, so "Load the rest" also fills in horses the filter cannot judge yet.
   var LST_FACET_KEY = 'hrLstFacet';
+  function lstFacetBlank() { return { clean: '', pred: '', genes: [], match: 'all' }; }
   var lstFacet = (function () {
-    try { var o = JSON.parse(sessionStorage.getItem(LST_FACET_KEY) || 'null'); if (o && typeof o === 'object') return { clean: o.clean || '', pred: o.pred || '', gene: o.gene || '', mode: o.mode || 'has' }; } catch (e) { /* no storage */ }
-    return { clean: '', pred: '', gene: '', mode: 'has' };
+    try {
+      var o = JSON.parse(sessionStorage.getItem(LST_FACET_KEY) || 'null');
+      if (o && typeof o === 'object') return { clean: o.clean || '', pred: o.pred || '', genes: HRLib.facetGenes(o), match: o.match === 'any' ? 'any' : 'all' };
+    } catch (e) { /* no storage */ }
+    return lstFacetBlank();
   })();
-  function lstFacetOn() { return !!(lstFacet.clean || lstFacet.pred || lstFacet.gene); }
-  function lstFacetSet(key, value) {
-    lstFacet[key] = value;
-    if (key === 'gene') lstFacet.mode = 'has';
-    try { sessionStorage.setItem(LST_FACET_KEY, JSON.stringify(lstFacet)); } catch (e) { /* no storage */ }
-    lstSig = ''; lstRender(true);
+  function lstFacetOn() { return HRLib.facetOn(lstFacet); }
+  // after a change: remember it for this tab and draw again (the Market / Horses / Sales lists and the ranch page both listen)
+  function lstFacetChanged() {
+    try { if (lstFacetOn()) sessionStorage.setItem(LST_FACET_KEY, JSON.stringify(lstFacet)); else sessionStorage.removeItem(LST_FACET_KEY); } catch (e) { /* no storage */ }
+    lstFacetListeners.forEach(function (fn) { fn(); });
   }
   function lstRowShown(state, r) {
     if (!lstFacetOn()) return true;
@@ -3834,28 +3865,47 @@
     if (!l || !(state.horseInfo && state.horseInfo[l])) return false;
     try { return HRLib.facetMatch(state, l, lstFacet); } catch (e) { return true; }
   }
+  // The filter controls, added to a bar (the Market / Horses / Sales bar and the ranch page's bar share them).
   function lstFacetControls(bar, state) {
-    function sel(key, cur, opts, title) {
+    var styleSel = 'padding:1px 4px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:12.5px system-ui,sans-serif;max-width:200px;';
+    function sel(cur, opts, title, onPick) {
       var el = document.createElement('select');
-      el.title = title;
-      el.style.cssText = 'padding:1px 4px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:12.5px system-ui,sans-serif;max-width:200px;';
+      el.title = title; el.style.cssText = styleSel;
       opts.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[2]) op.disabled = true; if (o[0] === cur) op.selected = true; el.appendChild(op); });
-      el.addEventListener('change', function () { lstFacetSet(key, el.value); });
-      bar.appendChild(el);
+      el.addEventListener('change', function () { onPick(el.value); });
+      return el;
     }
     var hasList = HRLib.limitList(state).length > 0, genes = [];
     try { genes = HRLib.geneFilterOptions(state); } catch (e) { genes = []; }
-    sel('clean', lstFacet.clean, [['', 'Pedigree: any'], ['yes', 'Clean pedigree', !hasList], ['no', 'Not clean', !hasList]], hasList ? 'Clean = none of the horses on your Horses to limit list are in its pedigree' : 'Add horses to your Horses to limit list (in the ledger) to use this');
-    sel('pred', lstFacet.pred, [['', 'Predicate: any'], ['any', 'Has any predicate'], ['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate']], 'Predicates the horse has earned');
-    sel('gene', lstFacet.gene, [['', 'Gene: any']].concat(genes.map(function (g) { return [g.value, g.label]; })), 'Genes from the horse’s colour test');
-    if (lstFacet.gene) sel('mode', lstFacet.mode, [['has', 'has at least one copy'], ['two', 'has two copies'], ['without', 'tested, does not have it'], ['untested', 'not tested for it']], 'What to look for');
+    var chosen = lstFacet.genes;
+    function glabel(v) { var g = genes.find(function (x) { return x.value === v; }); return g ? g.label : v; }
+    bar.appendChild(sel(lstFacet.clean, [['', 'Pedigree: any'], ['yes', 'Clean pedigree', !hasList], ['no', 'Not clean', !hasList]], hasList ? 'Clean = none of the horses on your Horses to limit list are in its pedigree' : 'Add horses to your Horses to limit list (in the ledger) to use this', function (v) { lstFacet.clean = v; lstFacetChanged(); }));
+    bar.appendChild(sel(lstFacet.pred, [['', 'Predicate: any'], ['any', 'Has any predicate'], ['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate']], 'Predicates the horse has earned', function (v) { lstFacet.pred = v; lstFacetChanged(); }));
+    bar.appendChild(sel('', [['', chosen.length ? '+ Add another gene\u2026' : 'Gene: any']].concat(genes.map(function (g) { return [g.value, g.label]; })), 'Pick a gene copy to filter by; pick more to combine them', function (v) {
+      if (v && !chosen.some(function (c) { return c.gene === v; })) { lstFacet.genes = chosen.concat([{ gene: v, mode: 'has' }]); lstFacetChanged(); }
+    }));
+    chosen.forEach(function (c, i) {
+      var chip = document.createElement('span');
+      chip.style.cssText = 'display:inline-flex;gap:4px;align-items:center;padding:1px 6px;border-radius:9px;background:rgba(255,255,255,.18);';
+      chip.appendChild(document.createTextNode(glabel(c.gene)));
+      chip.appendChild(sel(c.mode || 'has', [['has', 'has at least one copy'], ['two', 'has two copies'], ['without', 'tested, does not have it'], ['untested', 'not tested for it']], 'What to look for', function (v) {
+        lstFacet.genes = chosen.map(function (x, k) { return k === i ? { gene: x.gene, mode: v } : x; }); lstFacetChanged();
+      }));
+      var del = document.createElement('button'); del.type = 'button'; del.textContent = '\u2715'; del.title = 'Remove this gene from the filter';
+      del.style.cssText = 'border:0;background:transparent;color:#fff;cursor:pointer;font:600 13px system-ui,sans-serif;padding:0 2px;';
+      del.addEventListener('click', function () { lstFacet.genes = chosen.filter(function (x, k) { return k !== i; }); lstFacetChanged(); });
+      chip.appendChild(del);
+      bar.appendChild(chip);
+    });
+    if (chosen.length > 1) bar.appendChild(sel(lstFacet.match, [['all', 'must match all genes'], ['any', 'match any gene']], 'With several genes: a horse must have all of them, or just one', function (v) { lstFacet.match = v; lstFacetChanged(); }));
     if (lstFacetOn()) {
       var clr = document.createElement('button'); clr.type = 'button'; clr.textContent = 'Clear filters';
       clr.style.cssText = 'padding:2px 10px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:600 12.5px system-ui,sans-serif;cursor:pointer;';
-      clr.addEventListener('click', function () { lstFacet = { clean: '', pred: '', gene: '', mode: 'has' }; try { sessionStorage.removeItem(LST_FACET_KEY); } catch (e) { /* no storage */ } lstSig = ''; lstRender(true); });
+      clr.addEventListener('click', function () { lstFacet = lstFacetBlank(); lstFacetChanged(); });
       bar.appendChild(clr);
     }
   }
+  lstFacetListeners.push(function () { lstSig = ''; lstRender(true); });
   function lstBar(rows, state) {
     var bar = document.getElementById(LST_BAR);
     var known = rows.filter(function (r) {

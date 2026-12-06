@@ -32,7 +32,7 @@
   var calcMare = '';
   var calcStallion = '';
   var listFilterText = '';
-  var facet = { clean: '', pred: '', gene: '', mode: 'has' }; // the clean / predicate / gene filters above the lists
+  var facet = { clean: '', pred: '', genes: [], match: 'all' }; // the clean / predicate / gene filters above the lists
   var bulkMode = false, bulkSel = {}; // My Herd: choose several horses, then add or remove a tag on all of them
   var compareA = '', compareB = '';
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
@@ -700,12 +700,18 @@
         return '<option value="' + L.esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + (o[2] ? ' disabled' : '') + '>' + L.esc(o[1]) + '</option>';
       }).join('') + '</select>';
     }
-    var genes = L.geneFilterOptions(state);
+    var genes = L.geneFilterOptions(state), chosen = L.facetGenes(facet);
+    function label(v) { var g = genes.find(function (x) { return x.value === v; }); return g ? g.label : v; }
     var h = sel('clean', facet.clean, [['', 'Pedigree: any'], ['yes', 'Clean pedigree', !hasList], ['no', 'Not clean', !hasList]], hasList ? 'Clean = none of the horses on your Horses to limit list are in its pedigree' : 'Add horses to your Horses to limit list to use this filter') +
       sel('pred', facet.pred, [['', 'Predicate: any'], ['any', 'Has any predicate'], ['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate']], 'Predicates the horse has earned') +
-      sel('gene', facet.gene, [['', 'Gene: any']].concat(genes.map(function (g) { return [g.value, g.label]; })), 'Genes from the horse’s colour test (and genes you entered)');
-    if (facet.gene) h += sel('mode', facet.mode, [['has', 'has at least one copy'], ['two', 'has two copies'], ['without', 'tested, does not have it'], ['untested', 'not tested for it']], 'What to look for');
-    if (facet.clean || facet.pred || facet.gene) h += '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-clear">Clear filters</button>';
+      '<select data-action="facet-gene-add" aria-label="Add a gene to the filter" title="Pick a gene copy to filter by; pick more to combine them">' + [['', chosen.length ? '+ Add another gene…' : 'Gene: any']].concat(genes.map(function (g) { return [g.value, g.label]; })).map(function (o) { return '<option value="' + L.esc(o[0]) + '">' + L.esc(o[1]) + '</option>'; }).join('') + '</select>';
+    chosen.forEach(function (c, i) {
+      h += '<span class="tag" style="margin:0;display:inline-flex;gap:4px;align-items:center;">' + L.esc(label(c.gene)) +
+        '<select data-action="facet-gene-mode" data-i="' + i + '" aria-label="What to look for">' + [['has', 'has at least one copy'], ['two', 'has two copies'], ['without', 'tested, does not have it'], ['untested', 'not tested for it']].map(function (o) { return '<option value="' + o[0] + '"' + ((c.mode || 'has') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-gene-del" data-i="' + i + '" title="Remove this gene from the filter" aria-label="Remove this gene from the filter">✕</button></span>';
+    });
+    if (chosen.length > 1) h += sel('match', facet.match, [['all', 'must match all genes'], ['any', 'match any gene']], 'With several genes: a horse must have all of them, or just one');
+    if (L.facetOn(facet)) h += '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-clear">Clear filters</button>';
     return h;
   }
   function applyListFilter() {
@@ -723,7 +729,7 @@
       var textOk = !q || ((el.textContent || '') + ' ' + note).toLowerCase().indexOf(q) > -1;
       var tagOk = !tagTerms.length || (life && L.tagQueryMatch(state, life, tagTerms));
       var breedShown = !life || lifeBreedOk(life);
-      var facetOk = !(facet.clean || facet.pred || facet.gene) || (life && L.facetMatch(state, life, facet));
+      var facetOk = !L.facetOn(facet) || (life && L.facetMatch(state, life, facet));
       el.style.display = textOk && tagOk && breedShown && facetOk ? '' : 'none';
     });
   }
@@ -4075,6 +4081,8 @@
         if (isFinite(nv)) { oo[ok] = nv; state.settings.overuse = oo; }
         notesOpen = true; persist();
       }
+      else if (action === 'facet-gene-del') { var fl2 = L.facetGenes(facet).slice(); fl2.splice(Number(t.getAttribute('data-i')), 1); facet.genes = fl2; render(); }
+      else if (action === 'facet-clear') { facet = { clean: '', pred: '', genes: [], match: 'all' }; render(); }
       else if (action === 'limit-quick') {
         var lq = L.addLimitHorse(state, t.getAttribute('data-life'), t.getAttribute('data-name'));
         if (lq === 'full') window.alert('Your Horses to limit list is full (' + L.MAX_LIMIT_HORSES + ' horses), so this one was not added. Remove one from the list in the Foal Calculator first.');
@@ -4473,12 +4481,12 @@
         if (pp && (pf === 'kind' || pf === 'title' || pf === 'template')) { pp[pf] = t.value; state.settings.presets = plist; persist(); }
       }
       else if (action === 'calc-show-all') { calcShowAll = !!t.checked; render(); }
-      else if (action === 'facet') {
-        facet[t.getAttribute('data-key')] = t.value;
-        if (t.getAttribute('data-key') === 'gene') facet.mode = 'has';
+      else if (action === 'facet') { facet[t.getAttribute('data-key')] = t.value; render(); }
+      else if (action === 'facet-gene-add') {
+        if (t.value && !L.facetGenes(facet).some(function (c) { return c.gene === t.value; })) facet.genes = L.facetGenes(facet).concat([{ gene: t.value, mode: 'has' }]);
         render();
       }
-      else if (action === 'facet-clear') { facet = { clean: '', pred: '', gene: '', mode: 'has' }; render(); }
+      else if (action === 'facet-gene-mode') { var fl = L.facetGenes(facet).slice(), fi = Number(t.getAttribute('data-i')); if (fl[fi]) { fl[fi] = Object.assign({}, fl[fi], { mode: t.value }); facet.genes = fl; } render(); }
       else if (action === 'list-sort') { listSort[activeTab] = t.value; saveUi(); render(); }
       else if (action === 'calc-mare') { calcMare = t.value; saveUi(); render(); }
       else if (action === 'calc-stallion') { calcStallion = t.value; saveUi(); render(); }

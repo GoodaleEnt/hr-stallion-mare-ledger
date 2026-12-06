@@ -3235,8 +3235,14 @@
   }
   // Does a horse match every #tag term of a search (a part of a tag matches)? terms are tags without the #.
   // ---------- list filters: clean pedigree, predicates, tested genes ----------
-  // f = { clean: '' | 'yes' | 'no', pred: '' | 'any' | 'star' | 'proven' | 'clinical' | 'otherpred', gene: '' | 'LOCUS:allele',
-  //       mode: 'has' | 'two' | 'without' | 'untested' }. A blank part matches every horse.
+  // f = { clean: '' | 'yes' | 'no', pred: '' | 'any' | 'star' | 'proven' | 'clinical' | 'otherpred',
+  //       genes: [{ gene: 'LOCUS:allele', mode: 'has' | 'two' | 'without' | 'untested' }], match: 'all' | 'any' }.
+  // A blank part matches every horse. With several genes, match says whether a horse must satisfy all of them or any one.
+  function facetGenes(f) {
+    var list = Array.isArray(f && f.genes) ? f.genes : (f && f.gene ? [{ gene: f.gene, mode: f.mode }] : []);
+    return list.filter(function (g) { return g && g.gene; });
+  }
+  function facetOn(f) { return !!(f && (f.clean || f.pred || facetGenes(f).length)); }
   function facetMatch(state, life, f) {
     if (!f) return true;
     life = String(life || '');
@@ -3248,14 +3254,20 @@
       var list = predicateList(state.horseInfo && state.horseInfo[life]);
       if (f.pred === 'any' ? !list.length : !list.some(function (x) { return x.id === f.pred; })) return false;
     }
-    if (f.gene) {
-      var parts = String(f.gene).split(':'), pair = horseGenotype(state, life)[parts[0]], n = pair ? pair.filter(function (x) { return x === parts[1]; }).length : 0;
-      var mode = f.mode || 'has';
-      if (mode === 'untested') return !pair;
-      if (!pair) return false;
-      if (mode === 'has') return n >= 1;
-      if (mode === 'two') return n === 2;
-      if (mode === 'without') return n === 0;
+    var genes = facetGenes(f);
+    if (genes.length) {
+      var geno = horseGenotype(state, life);
+      var results = genes.map(function (c) {
+        var parts = String(c.gene).split(':'), pair = geno[parts[0]], n = pair ? pair.filter(function (x) { return x === parts[1]; }).length : 0, mode = c.mode || 'has';
+        if (mode === 'untested') return !pair;
+        if (!pair) return false;
+        if (mode === 'has') return n >= 1;
+        if (mode === 'two') return n === 2;
+        if (mode === 'without') return n === 0;
+        return true;
+      });
+      var ok = f.match === 'any' ? results.some(Boolean) : results.every(Boolean);
+      if (!ok) return false;
     }
     return true;
   }
@@ -4783,6 +4795,8 @@
     predicatesOf: predicatesOf,
     predicateList: predicateList,
     facetMatch: facetMatch,
+    facetOn: facetOn,
+    facetGenes: facetGenes,
     geneFilterOptions: geneFilterOptions,
     ICON_DEFAULTS: ICON_DEFAULTS,
     ICON_LABELS: ICON_LABELS,

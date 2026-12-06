@@ -41,6 +41,7 @@
   function themeMode() { try { var m = localStorage.getItem('hrLedgerTheme'); return m === 'light' || m === 'dark' ? m : 'auto'; } catch (e) { return 'auto'; } }
   function applyTheme() { var m = themeMode(); if (m === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', m); }
   applyTheme();
+  var tableScope = 'mine', tableSort = { key: 'name', dir: 1 }, tableCols = null; // the Table tab: which horses, how sorted, which columns
   var lastHorseTab = 'stallions'; // the horse list the Horses tab returns to
   var activeBreed = ''; // the breed picked at the top of every page ('' = all breeds)
   function breedOk(breed) { return !activeBreed || L.breedKeyOf(breed) === L.breedKeyOf(activeBreed); }
@@ -66,7 +67,7 @@
   function defaultCalcFilter() { return { adult: true, young: true, mine: true, other: true, sugg: false }; }
   var calcFilter = { mare: defaultCalcFilter(), stallion: defaultCalcFilter() };
   function saveUi() {
-    try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, sort: listSort, an: anOpen })); } catch (e) {}
+    try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, tableScope: tableScope, tableSort: tableSort, tableCols: tableCols, sort: listSort, an: anOpen })); } catch (e) {}
   }
   try {
     var savedUi = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
@@ -79,6 +80,9 @@
     if (savedUi.tab === 'young') activeTab = 'colts';
     if (savedUi.sort && typeof savedUi.sort === 'object') listSort = savedUi.sort;
     if (savedUi.an && typeof savedUi.an === 'object') anOpen = savedUi.an;
+    if (savedUi.tableScope) tableScope = String(savedUi.tableScope);
+    if (savedUi.tableSort && savedUi.tableSort.key) tableSort = { key: String(savedUi.tableSort.key), dir: savedUi.tableSort.dir < 0 ? -1 : 1 };
+    if (Array.isArray(savedUi.tableCols)) tableCols = savedUi.tableCols.map(String);
   } catch (e) {}
 
   // ---------- where you are: kept across a refresh ----------
@@ -434,6 +438,7 @@
     else if (activeTab === 'others') html = renderOthersList();
     else if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; html = renderRetiredList(); }
     else if (activeTab === 'analytics') html = renderAnalytics();
+    else if (activeTab === 'table') html = renderTable();
     else if (activeTab === 'calc') html = renderCalculator();
     else if (activeTab === 'settings') html = renderSettings();
     else html = renderStallionsList();
@@ -597,7 +602,7 @@
 
     html += backupReminderHtml();
     // Four main tabs; the horse lists sit under "Horses" as a second row (like HRToolkit's Estate Data).
-    var HORSE_TABS = [['stallions', 'Stallions'], ['mares', 'Mares'], ['colts', 'Colts'], ['fillies', 'Fillies'], ['herd', 'My Herd'], ['others', 'Other Horses']];
+    var HORSE_TABS = [['stallions', 'Stallions'], ['mares', 'Mares'], ['colts', 'Colts'], ['fillies', 'Fillies'], ['herd', 'My Herd'], ['others', 'Other Horses'], ['table', 'Table']];
     var inHorses = HORSE_TABS.some(function (x) { return x[0] === activeTab; }) || activeTab === 'retired';
     if (inHorses) lastHorseTab = activeTab === 'retired' ? 'herd' : activeTab;
     html += '<div class="tabs">' +
@@ -618,14 +623,14 @@
       if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(b); }
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
-    var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'others'].indexOf(activeTab) > -1;
+    var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'others', 'table'].indexOf(activeTab) > -1;
     if (activeTab !== 'settings' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
         html += '<label for="global-breed" style="font-weight:600;font-size:13px;">Breed</label><select id="global-breed" data-action="global-breed"><option value="">All breeds</option>' +
           breedNames.sort().map(function (b) { return '<option value="' + L.esc(b) + '"' + (L.breedKeyOf(b) === L.breedKeyOf(activeBreed) ? ' selected' : '') + '>' + L.esc(b) + '</option>'; }).join('') + '</select>';
       }
-      if (isListTab && activeTab !== 'others') html += sortSelectHtml();
+      if (isListTab && activeTab !== 'others' && activeTab !== 'table') html += sortSelectHtml();
       if (isListTab) html += '<input id="list-filter" type="search" data-action="list-filter" placeholder="Filter by name, breed, status or #tag\u2026" value="' + L.esc(listFilterText) + '" style="flex:1 1 240px;max-width:380px;">' + facetFiltersHtml();
       html += '</div>';
     }
@@ -731,7 +736,7 @@
     var q = q0.replace(/#[a-z0-9-]+/g, ' ').replace(/\s+/g, ' ').trim();
     var app = document.getElementById('app');
     if (!app) return;
-    app.querySelectorAll('.stallion-card[data-action], .herd-row').forEach(function (el) {
+    app.querySelectorAll('.stallion-card[data-action], .herd-row, tr.hr-trow').forEach(function (el) {
       var life = el.getAttribute('data-life') || (el.querySelector('[data-life]') && el.querySelector('[data-life]').getAttribute('data-life')) || '';
       if (!life && el.getAttribute('data-key')) { var mrec = maresIndex.find(function (x) { return x.key === el.getAttribute('data-key'); }); life = mrec && mrec.mareLifeNumber || ''; }
       if (!life && el.getAttribute('data-id')) { var srec = state.stallions.find(function (x) { return x.id === el.getAttribute('data-id'); }); life = srec && srec.lifeNumber || ''; }
@@ -742,6 +747,12 @@
       var facetOk = !L.facetOn(facet) || (life && L.facetMatch(state, life, facet));
       el.style.display = textOk && tagOk && breedShown && facetOk ? '' : 'none';
     });
+    var tc = document.getElementById('table-count');
+    if (tc) {
+      var trs = app.querySelectorAll('tr.hr-trow'), tshown = 0;
+      trs.forEach(function (r) { if (r.style.display !== 'none') tshown++; });
+      tc.textContent = tshown === trs.length ? trs.length + ' horses' : tshown + ' of ' + trs.length + ' shown';
+    }
     var oc = document.getElementById('others-count');
     if (oc) {
       var rows = app.querySelectorAll('.other-row'), shown = 0;
@@ -2220,6 +2231,96 @@
       return html + '<div class="empty"><h3>No retired horses</h3><p>Set a horse\'s Status to Retired (on My Herd, its page, or a stallion\'s Stallions card) and it moves here. Set it back to Active to return it.</p></div>';
     }
     return html + herdListHtml(horses);
+  }
+
+  // ---------- Table: every horse in one sortable grid, with a spreadsheet (CSV) export ----------
+  function tableAgeText(info) { var m = L.effectiveAgeMonths(info); return info.ageText || (m != null ? L.formatAgeMonths(m) : ''); }
+  var TABLE_COLS = [
+    { key: 'name', label: 'Name', get: function (c) { return c.info.name || 'Unnamed horse'; } },
+    { key: 'life', label: 'Life number', num: true, get: function (c) { return c.life; } },
+    { key: 'sex', label: 'Sex', get: function (c) { var x = c.info.sex || ''; return x.charAt(0).toUpperCase() + x.slice(1); } },
+    { key: 'breed', label: 'Breed', get: function (c) { return c.info.breed || ''; } },
+    { key: 'age', label: 'Age', num: true, get: function (c) { return tableAgeText(c.info); }, sort: function (c) { return L.effectiveAgeMonths(c.info); } },
+    { key: 'owner', label: 'Owner', get: function (c) { return c.info.ownerName || ''; } },
+    { key: 'status', label: 'Status', get: function (c) { return lifeStatus(c.life); } },
+    { key: 'gp', label: 'Genetic potential', num: true, get: function (c) { return c.info.geneticPotential != null ? c.info.geneticPotential : ''; }, sort: function (c) { return c.info.geneticPotential != null ? Number(c.info.geneticPotential) : null; } },
+    { key: 'conf', label: 'Top conformation', num: true, get: function (c) { var b = L.bestConformation(c.meta).best; return b > 0 ? Math.round(b * 1000) / 1000 : ''; }, sort: function (c) { var b = L.bestConformation(c.meta).best; return b > 0 ? b : null; } },
+    { key: 'bt', label: 'Breed Total', num: true, get: function (c) { var b = Math.max(Number(c.meta.btBest) || 0, L.breedTotal(c.info.geneticPotential, L.bestConformation(c.meta).best)); return b > 0 ? Math.round(b * 1000) / 1000 : ''; }, sort: function (c) { var b = Math.max(Number(c.meta.btBest) || 0, L.breedTotal(c.info.geneticPotential, L.bestConformation(c.meta).best)); return b > 0 ? b : null; } },
+    { key: 'height', label: 'Height', num: true, get: function (c) { return c.info.height || ''; }, sort: function (c) { var n = parseFloat(c.info.height); return isNaN(n) ? null : n; } },
+    { key: 'fertility', label: 'Fertility', get: function (c) { return c.info.fertility || ''; } },
+    { key: 'coi', label: 'Inbreeding (COI)', num: true, get: function (c) { return c.info.coiRaw || ''; }, sort: function (c) { return typeof c.info.coi === 'number' ? c.info.coi : null; } },
+    { key: 'preds', label: 'Predicates', get: function (c) { return L.predicateList(c.info).map(function (p) { return p.label; }).join(', '); } },
+    { key: 'clean', label: 'Clean pedigree', get: function (c) { if (!L.limitList(state).length) return ''; var l = L.limitSummary(state, c.life); return l.listed && !l.rows.length && !l.self ? 'Yes' : 'No'; } },
+    { key: 'genes', label: 'Tested genes', get: function (c) { return c.info.testedColours || ''; } },
+    { key: 'sire', label: 'Sire', get: function (c) { var ix = L.pedIndex(state), p = ix.parents[c.life]; return p && p.s ? (ix.names[p.s] || '#' + p.s) : ''; } },
+    { key: 'dam', label: 'Dam', get: function (c) { var ix = L.pedIndex(state), p = ix.parents[c.life]; return p && p.d ? (ix.names[p.d] || '#' + p.d) : ''; } },
+    { key: 'tags', label: 'Tags', get: function (c) { return L.tagsOf(state, c.life).join(', '); } },
+    { key: 'role', label: 'Role', get: function (c) { return c.meta.role || ''; } },
+    { key: 'project', label: 'Project', get: function (c) { return c.meta.project || ''; } },
+    { key: 'notes', label: 'Notes', get: function (c) { return (state.horseMeta[c.life] && state.horseMeta[c.life].notes) || ''; } }
+  ];
+  var TABLE_DEFAULT_COLS = ['name', 'life', 'sex', 'breed', 'age', 'status', 'gp', 'conf', 'bt', 'preds', 'clean'];
+  function tableColsOn() {
+    var on = (tableCols && tableCols.length ? tableCols : TABLE_DEFAULT_COLS);
+    return TABLE_COLS.filter(function (c) { return on.indexOf(c.key) > -1; });
+  }
+  var TABLE_SCOPES = [['mine', 'My horses'], ['former', 'My horses incl. retired and sold'], ['others', 'Other players\u2019 horses'], ['all', 'Every horse saved']];
+  function tableHorses() {
+    var out = [], me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+    var seen = {};
+    function add(life) { if (seen[life] || !state.horseInfo[life]) return; seen[life] = true; out.push({ life: String(life), info: state.horseInfo[life], meta: state.horseMeta[life] || {} }); }
+    if (tableScope === 'all') Object.keys(state.horseInfo || {}).forEach(add);
+    else if (tableScope === 'others') Object.keys(state.horseInfo || {}).forEach(function (l) { var i = state.horseInfo[l]; if (i && String(i.ownerName || '').trim().toLowerCase() !== me) add(l); });
+    else {
+      L.ownedHorses(state).forEach(function (h) { if (tableScope === 'former' || !(movedOut(h.lifeNumber) || lifeStatus(h.lifeNumber) === 'Deceased')) add(h.lifeNumber); });
+    }
+    return out;
+  }
+  function tableSorted(list) {
+    var col = TABLE_COLS.filter(function (c) { return c.key === tableSort.key; })[0] || TABLE_COLS[0];
+    var sv = function (c) { return col.sort ? col.sort(c) : col.get(c); };
+    return list.slice().sort(function (a, b) {
+      var x = sv(a), y = sv(b), xe = x == null || x === '', ye = y == null || y === '';
+      if (xe && ye) return 0; if (xe) return 1; if (ye) return -1;
+      if (typeof x === 'number' && typeof y === 'number') return tableSort.dir * (x - y);
+      return tableSort.dir * String(x).localeCompare(String(y), undefined, { numeric: true });
+    });
+  }
+  function renderTable() {
+    var html = topHeaderHtml();
+    var cols = tableColsOn();
+    var horses = tableSorted(tableHorses().filter(function (c) { return lifeBreedOk(c.life); }));
+    html += '<div class="section-head"><h2>Table</h2><span class="sub" id="table-count" style="margin-left:10px;"></span></div>';
+    html += '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;">' +
+      '<label for="table-scope" style="font-weight:600;font-size:13px;">Show</label><select id="table-scope" data-action="table-scope">' + TABLE_SCOPES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === tableScope ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<details class="calc-cols" style="position:relative;"><summary class="btn btn-sm" style="cursor:pointer;list-style:none;">Columns</summary><div class="card" style="position:absolute;z-index:5;padding:10px 14px;min-width:230px;max-height:320px;overflow:auto;">' +
+        TABLE_COLS.map(function (c) { return '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0;cursor:pointer;"><input type="checkbox" data-action="table-col" data-key="' + c.key + '"' + (cols.indexOf(c) > -1 ? ' checked' : '') + '> ' + L.esc(c.label) + '</label>'; }).join('') +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="table-cols-reset" style="margin-top:6px;">Default columns</button></div></details>' +
+      '<button type="button" class="btn btn-sm btn-primary" data-action="table-csv" title="Download the horses shown, with these columns, as a spreadsheet file">Export CSV</button></div>';
+    if (!horses.length) return html + '<div class="empty"><h3>No horses here yet</h3><p>' + (tableScope === 'mine' || tableScope === 'former' ? 'Set your Horse Reality username in Settings and open your horses\u2019 pages, or choose a different list above.' : 'Open horses\u2019 pages on Horse Reality and they are saved here.') + '</p></div>';
+    html += '<div style="overflow-x:auto;"><table class="an-table table-view"><thead><tr>' + cols.map(function (c) {
+      var on = tableSort.key === c.key;
+      return '<th class="' + (c.num ? 'num ' : '') + 'sortable" data-action="table-sort" data-key="' + c.key + '" title="Sort by ' + L.esc(c.label) + '">' + L.esc(c.label) + (on ? (tableSort.dir > 0 ? ' \u25b2' : ' \u25bc') : '') + '</th>';
+    }).join('') + '</tr></thead><tbody>' + horses.map(function (c) {
+      return '<tr class="hr-trow" data-life="' + L.esc(c.life) + '">' + cols.map(function (col) {
+        var v = col.get(c);
+        if (col.key === 'name') return '<td><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(c.life) + '">' + L.esc(v) + '</button></td>';
+        return '<td' + (col.num ? ' class="num mono"' : '') + '>' + (v === '' || v == null ? '\u2014' : L.esc(v)) + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+    return html;
+  }
+  // the horses currently shown (after the filter box, breed and gene filters) in the table's order, as spreadsheet rows
+  function tableCsv() {
+    var cols = tableColsOn(), byLife = {};
+    tableHorses().forEach(function (c) { byLife[c.life] = c; });
+    var rows = [cols.map(function (c) { return c.label; })];
+    Array.prototype.slice.call(document.querySelectorAll('tr.hr-trow')).forEach(function (tr) {
+      if (tr.style.display === 'none') return;
+      var c = byLife[tr.getAttribute('data-life')];
+      if (c) rows.push(cols.map(function (col) { var v = col.get(c); return v == null ? '' : v; }));
+    });
+    return rows;
   }
 
   // ---------- Other Horses ----------
@@ -4100,6 +4201,9 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(adTxt).then(done, function () { window.prompt('Copy this ad:', adTxt); });
         else window.prompt('Copy this ad:', adTxt);
       }
+      else if (action === 'table-sort') { var tk = t.getAttribute('data-key'); tableSort = tableSort.key === tk ? { key: tk, dir: -tableSort.dir } : { key: tk, dir: 1 }; saveUi(); render(); }
+      else if (action === 'table-cols-reset') { tableCols = null; saveUi(); render(); }
+      else if (action === 'table-csv') { csvDownload('hr-ledger-table', tableCsv()); }
       else if (action === 'csv-export') { csvDownload('hr-ledger-' + t.getAttribute('data-kind'), csvRows(t.getAttribute('data-kind'))); }
       else if (action === 'goal-apply') {
         var gaKey = t.getAttribute('data-set') || 'goals';
@@ -4719,6 +4823,17 @@
         state.settings.plan = pt;
         persist();
       }
+      else if (action === 'table-scope') { tableScope = t.value; saveUi(); render(); }
+      else if (action === 'table-col') {
+        var cur = (tableCols && tableCols.length ? tableCols : TABLE_DEFAULT_COLS).slice(), ck = t.getAttribute('data-key'), ci = cur.indexOf(ck);
+        if (t.checked && ci < 0) cur.push(ck); else if (!t.checked && ci > -1) cur.splice(ci, 1);
+        if (!cur.length) cur = ['name'];
+        tableCols = TABLE_COLS.map(function (c) { return c.key; }).filter(function (k) { return cur.indexOf(k) > -1; });
+        saveUi();
+        var keep = document.querySelector('details.calc-cols'); var wasOpen = keep && keep.open;
+        render();
+        var nd = document.querySelector('details.calc-cols'); if (nd && wasOpen) nd.open = true;
+      }
       else if (action === 'an-former') { anShowFormer = t.checked; render(); }
       else if (action === 'hide-relatives') {
         state.settings.hideRelatives = parseInt(t.value, 10) || 0;
@@ -4805,7 +4920,7 @@
     function consumeHash() { restoredView = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
     if (m) { consumeHash(); window.HRLedgerOpenProfile(m[1]); return; }
     var t = /tab=(\w+)/.exec(location.hash || '');
-    var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'analytics', 'calc', 'settings'];
+    var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table', 'analytics', 'calc', 'settings'];
     if (t && tabs.indexOf(t[1]) > -1) {
       activeTab = t[1]; herdSub = '';
       if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; } selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null;

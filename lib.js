@@ -5107,6 +5107,7 @@
     overuseSettings: overuseSettings,
     herdOveruse: herdOveruse,
     herdRelatedness: herdRelatedness,
+    pedIndex: pedIndex,
     hideRelativesLevel: hideRelativesLevel,
     horseSummaryText: horseSummaryText,
     overuseIn: overuseIn,

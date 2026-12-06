@@ -27,26 +27,27 @@ A visual walkthrough of installing and using the extension. For a quick technica
 19. [Show results](#show-results)
 20. [Removing a horse](#removing-a-horse)
 21. [Other Horses](#other-horses)
-22. [Herd relatedness, Copy summary and the colour theme](#herd-relatedness-copy-summary-and-the-colour-theme)
-23. [Analytics](#analytics)
-24. [Sell ideas](#sell-ideas)
-25. [Breeding suggestions](#breeding-suggestions)
-26. [Foal Calculator](#foal-calculator)
-27. [Foals, covered mares and breeding dates](#foals)
-28. [Understanding breeding statuses](#understanding-breeding-statuses)
-29. [Reviewing coverings before they auto-fail](#reviewing-coverings-before-they-auto-fail)
-30. [Updating](#updating)
-31. [Privacy](#privacy)
-32. [Troubleshooting](#troubleshooting)
-33. [Notes the suggestions use](#notes-the-suggestions-use)
-34. [Mares that out-produce themselves](#mares-that-out-produce-themselves)
-35. [Preferred genetics](#preferred-genetics)
-36. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-37. [Purchase criteria](#purchase-criteria)
-38. [Market board colours](#market-board-colours)
-39. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-40. [Card colours at a glance](#card-colours-at-a-glance)
-41. [Tags, partners and other tools](#tags-partners-and-other-tools)
+22. [The Table tab and CSV export](#the-table-tab-and-csv-export)
+23. [Herd relatedness, Copy summary and the colour theme](#herd-relatedness-copy-summary-and-the-colour-theme)
+24. [Analytics](#analytics)
+25. [Sell ideas](#sell-ideas)
+26. [Breeding suggestions](#breeding-suggestions)
+27. [Foal Calculator](#foal-calculator)
+28. [Foals, covered mares and breeding dates](#foals)
+29. [Understanding breeding statuses](#understanding-breeding-statuses)
+30. [Reviewing coverings before they auto-fail](#reviewing-coverings-before-they-auto-fail)
+31. [Updating](#updating)
+32. [Privacy](#privacy)
+33. [Troubleshooting](#troubleshooting)
+34. [Notes the suggestions use](#notes-the-suggestions-use)
+35. [Mares that out-produce themselves](#mares-that-out-produce-themselves)
+36. [Preferred genetics](#preferred-genetics)
+37. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+38. [Purchase criteria](#purchase-criteria)
+39. [Market board colours](#market-board-colours)
+40. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+41. [Card colours at a glance](#card-colours-at-a-glance)
+42. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -73,7 +74,7 @@ This is the dashboard's home view. As you browse Horse Reality, stallions you ow
 
 ![Stallions overview: roster, fees, earnings, and the search box](images/01-stallions-overview.png)
 
-The row of tiles at the top counts your **Active stallions, Active mares, Active colts and Active fillies** (retired and sold horses are left out), with **Breedings logged** and **Total earned**. Under each of the four counts, if you have set highlight goals, are three lines: how many **fit your goals**, how many are **off by one** goal box and how many are **off by more**. The ledger has four main tabs: **Horses**, **Analytics**, **Foal Calculator** and **⚙ Settings**. Under **Horses** a second row holds the horse lists: **Stallions, Mares, Colts, Fillies, My Herd** (with its Retired submenu) and **Other Horses**; **Horses** reopens the list you were last on. The **Breed** picker under the tabs limits everything to one breed, and the **Filter** box hides cards that do not match what you type.
+The row of tiles at the top counts your **Active stallions, Active mares, Active colts and Active fillies** (retired and sold horses are left out), with **Breedings logged** and **Total earned**. Under each of the four counts, if you have set highlight goals, are three lines: how many **fit your goals**, how many are **off by one** goal box and how many are **off by more**. The ledger has four main tabs: **Horses**, **Analytics**, **Foal Calculator** and **⚙ Settings**. Under **Horses** a second row holds the horse lists: **Stallions, Mares, Colts, Fillies, My Herd** (with its Retired submenu), **Other Horses** and **Table**; **Horses** reopens the list you were last on. The **Breed** picker under the tabs limits everything to one breed, and the **Filter** box hides cards that do not match what you type.
 
 Each stallion card shows his public/private stud fee, how many breedings are logged, and total earnings. A stat bar across the top rolls all of this up across your whole roster.
 
@@ -369,6 +370,16 @@ A horse already Sold or Retired is never put back to For Sale by an old listing.
 **Sort.** The Stallions, Mares, Colts, Fillies and My Herd tabs each have a **Sort** box beside the filter box: **Order as listed**, **Name** A–Z or Z–A, **Age** (oldest or youngest first), **Breed Total**, **Genetic potential** or **Conformation** (high to low), **Goals: met first**, or **Keep / sell rank: best first** (the same rank the ranch cards use). Each tab remembers its own order.
 
 **Retired.** Retired horses are no longer a tab of their own: **My Herd** has a small menu at the top, **Herd** and **Retired**.
+
+## The Table tab and CSV export
+
+**Horses → Table** lists horses in one sortable grid, like a spreadsheet.
+
+- **Show** picks the horses: **My horses** (the default), **My horses incl. retired and sold**, **Other players' horses** or **Every horse saved**.
+- **Columns** opens a list of tick boxes: name, life number, sex, breed, age, owner, status, genetic potential, top conformation, Breed Total, height, fertility, inbreeding, predicates, clean pedigree, tested genes, sire, dam, tags, role, project and notes. **Default columns** puts the standard set back. Your choice is remembered.
+- Click a column heading to sort by it (click again to reverse). Click a name to open the horse's page.
+- The **Breed** menu, the filter box (name, breed, status or `#tag`) and the clean pedigree, predicate and gene filters above the table all narrow it, and the heading says how many horses are shown.
+- **Export CSV** downloads the horses currently shown, in the table's order and with the columns you chose, as a file that opens in Excel or Google Sheets.
 
 ## Herd relatedness, Copy summary and the colour theme
 

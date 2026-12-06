@@ -2516,6 +2516,44 @@
       link.parentNode.appendChild(b);
     }
   }
+  // ---------- shortcuts in Horse Reality's side menu ----------
+  // A "Shortcuts" group (the same markup as the site's own groups) is put above "My Estate" in the side menu and the
+  // phone menu, from the links chosen in the ledger's Settings.
+  function injectShortcuts() {
+    var menus = Array.prototype.slice.call(document.querySelectorAll('li.special')).filter(function (li) {
+      var sub = li.querySelector(':scope > .subtitle');
+      return sub && /my estate/i.test(sub.textContent || '') && !li.hasAttribute('data-hrl-shortcuts');
+    });
+    var existing = document.querySelectorAll('li[data-hrl-shortcuts]');
+    if (!menus.length && !existing.length) return;
+    HRStorage.peekState(function (state) {
+      var list = HRLib.shortcutList(state), sig = JSON.stringify(list);
+      if (!list.length) { existing.forEach(function (e) { e.remove(); }); return; }
+      // rebuild when the links changed or the site dropped our group
+      existing.forEach(function (e) { if (e.getAttribute('data-hrl-shortcuts') !== sig || !e.parentNode) e.remove(); });
+      Array.prototype.slice.call(document.querySelectorAll('li.special')).forEach(function (li) {
+        var sub = li.querySelector(':scope > .subtitle');
+        if (!sub || !/my estate/i.test(sub.textContent || '')) return;
+        var prev = li.previousElementSibling;
+        if (prev && prev.hasAttribute('data-hrl-shortcuts')) return;
+        var grp = document.createElement('li');
+        grp.className = 'special';
+        grp.setAttribute('data-hrl-shortcuts', sig);
+        var title = document.createElement('div');
+        title.className = 'subtitle';
+        var ic = document.createElement('i'); ic.className = 'fa-solid fa-star';
+        title.appendChild(ic); title.appendChild(document.createTextNode(' Shortcuts'));
+        var ul = document.createElement('ul');
+        list.forEach(function (x) {
+          var item = document.createElement('li'), a = document.createElement('a');
+          a.href = x.url; a.textContent = x.label;
+          item.appendChild(a); ul.appendChild(item);
+        });
+        grp.appendChild(title); grp.appendChild(ul);
+        li.parentNode.insertBefore(grp, li);
+      });
+    });
+  }
   // ---------- market listings: when each one ends, in your own time ----------
   // Horse Reality only counts a listing down ("0d 03:12:40"; "This trade will expire in 2 hours from now"). Next to it we write
   // the clock time it ends at in the computer's own time zone. The end moment is worked out once, from the count when the
@@ -4287,6 +4325,7 @@
     paintCompetitionResults();
     paintCompetitionStatsRows();
     paintMarketEndTimes();
+    injectShortcuts();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

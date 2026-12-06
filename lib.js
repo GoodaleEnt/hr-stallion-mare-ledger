@@ -992,6 +992,35 @@
   // { listed: horses on the list, rows: [{ life, ref, name, n, hits }] (n = times it is among his ancestors), total: all those
   // times added up, self: he is on the list himself, gaps: ancestors not traced back yet, complete: every line reaches a
   // Foundation horse }. listed is 0 when nothing is on the list (no pill is shown then).
+  // ---------- side menu shortcuts ----------
+  // Up to five links of your own, added to Horse Reality's side menu. Only pages on horsereality.com are allowed.
+  var SHORTCUT_MAX = 5;
+  var SHORTCUT_PRESETS = [
+    ['Market', 'https://v2.horsereality.com/market/explore'], ['Studs & semen', 'https://v2.horsereality.com/market/explore/studs-and-semen'],
+    ['My sales', 'https://v2.horsereality.com/market/office/my-sales'], ['My studs', 'https://v2.horsereality.com/market/office/my-studs'],
+    ['My offers', 'https://v2.horsereality.com/market/office/my-offers'], ['Horses', 'https://v2.horsereality.com/horses'],
+    ['Foal Calendar', 'https://v2.horsereality.com/foal-calendar'], ['Foal Pastures', 'https://v2.horsereality.com/foal-pastures'],
+    ['Competitions', 'https://v2.horsereality.com/competitions'], ['Conformation Shows', 'https://v2.horsereality.com/conformation-shows'],
+    ['Riding School', 'https://v2.horsereality.com/ridingschool'], ['Bank', 'https://v2.horsereality.com/bank'], ['Bookmarks', 'https://v2.horsereality.com/bookmarks']
+  ];
+  function normalizeShortcutUrl(raw) {
+    var u = String(raw || '').trim();
+    if (!u) return '';
+    if (u.charAt(0) === '/') u = 'https://v2.horsereality.com' + u;
+    else if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    var m = /^https:\/\/((?:[a-z0-9-]+\.)*horsereality\.com)(\/[^\s]*)?$/i.exec(u);
+    return m ? 'https://' + m[1].toLowerCase() + (m[2] || '/') : '';
+  }
+  // the shortcuts that are complete and allowed, in order
+  function shortcutList(state) {
+    var raw = (state && state.settings && Array.isArray(state.settings.shortcuts)) ? state.settings.shortcuts : [];
+    var out = [];
+    raw.slice(0, SHORTCUT_MAX).forEach(function (x) {
+      var url = normalizeShortcutUrl(x && x.url), label = String((x && x.label) || '').trim().slice(0, 24);
+      if (url && label) out.push({ label: label, url: url });
+    });
+    return out;
+  }
   // ---------- herd relatedness ----------
   // How closely the horses in your herd are related, from the pedigrees the ledger has saved (three generations).
   // Two horses' closeness is the smallest "generations A is below the shared ancestor + generations B is below it"
@@ -5107,6 +5136,10 @@
     overuseSettings: overuseSettings,
     herdOveruse: herdOveruse,
     herdRelatedness: herdRelatedness,
+    shortcutList: shortcutList,
+    normalizeShortcutUrl: normalizeShortcutUrl,
+    SHORTCUT_PRESETS: SHORTCUT_PRESETS,
+    SHORTCUT_MAX: SHORTCUT_MAX,
     pedIndex: pedIndex,
     hideRelativesLevel: hideRelativesLevel,
     horseSummaryText: horseSummaryText,

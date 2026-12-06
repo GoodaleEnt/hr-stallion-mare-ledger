@@ -41,14 +41,15 @@ A visual walkthrough of installing and using the extension. For a quick technica
 33. [Troubleshooting](#troubleshooting)
 34. [Notes the suggestions use](#notes-the-suggestions-use)
 35. [Mares that out-produce themselves](#mares-that-out-produce-themselves)
-36. [Market end times in your time zone](#market-end-times-in-your-time-zone)
-37. [Preferred genetics](#preferred-genetics)
-38. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-39. [Purchase criteria](#purchase-criteria)
-40. [Market board colours](#market-board-colours)
-41. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-42. [Card colours at a glance](#card-colours-at-a-glance)
-43. [Tags, partners and other tools](#tags-partners-and-other-tools)
+36. [Side menu shortcuts](#side-menu-shortcuts)
+37. [Market end times in your time zone](#market-end-times-in-your-time-zone)
+38. [Preferred genetics](#preferred-genetics)
+39. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+40. [Purchase criteria](#purchase-criteria)
+41. [Market board colours](#market-board-colours)
+42. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+43. [Card colours at a glance](#card-colours-at-a-glance)
+44. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -466,6 +467,10 @@ Each row also gets a line of small badges under the horse's name: **GP**, **Conf
 **Lost and won bids from notifications.** When you open your notifications, the ledger looks for ones saying you lost or were outbid on an auction (red X) or won it (green $), matches them to the listing or horse they link to, and shows a message. It also keeps the highest bid it saw on a listing you bid on. Both feed the **sale price numbers**: a lost bid counts as a price the horse went for (at least the highest bid) and a won bid as what you paid, next to your own past sales, when Sell ideas and the market badges work out what a horse of a given Breed Total is worth. (The notification wording is matched loosely; if a notification is not picked up, open the listing page to refresh it.)
 
 The market page doesn't give a horse's life number, so the ledger finds the horse in three ways: a listing you have opened before (the ledger remembers which horse it was), a life number written in the horse's name, or an exact name, breed and sex that only one saved horse has (a name followed by "/score" or "| tags" is matched on the part before it). Horses that are yours are not coloured. A checkbox at the bottom of the **My notes** panel turns the colours off.
+
+## Side menu shortcuts
+
+Your own links can sit in Horse Reality's side menu. In **Settings → Side menu shortcuts** add up to five: pick a page from **Add a page…** (Market, Studs & semen, My sales, Foal Calendar, Competitions, Bank and more) or press **Add my own link** and type a name (up to 24 letters) and the address of any page on horsereality.com. The arrows move a shortcut up or down and **Remove** deletes it. A **Shortcuts** group then appears above **My Estate** in the side menu (and the phone menu) on Horse Reality; reload the page after changing the list. Links to any other site are ignored, and a shortcut needs both a name and a valid address to show.
 
 ## Market end times in your time zone
 

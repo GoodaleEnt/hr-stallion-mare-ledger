@@ -379,6 +379,28 @@
       '<div style="display:flex;flex-wrap:wrap;gap:14px;">' + pick('conf') + pick('gp') + pick('bt') + '</div>' +
       '<p class="notes-line" style="margin:8px 0 0;">The conformation star reads the trait ratings of the horse (the 2G 8A 2BA you see on its card): it needs the ratings to be known, and with Average chosen any horse with no Below average trait gets it.</p></div>';
   }
+  // Links of your own for Horse Reality's side menu (up to five).
+  function shortcutsPanelHtml() {
+    var list = (state.settings && Array.isArray(state.settings.shortcuts)) ? state.settings.shortcuts : [];
+    var full = list.length >= L.SHORTCUT_MAX;
+    var html = '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Side menu shortcuts</strong>' +
+      '<p class="notes-line" style="margin:6px 0 10px;">Up to ' + L.SHORTCUT_MAX + ' links of your own, added as a <em>Shortcuts</em> group above My Estate in Horse Reality\u2019s side menu. Only pages on horsereality.com work. Reload a Horse Reality page after changing them.</p>';
+    list.forEach(function (x, i) {
+      var ok = !!L.normalizeShortcutUrl(x.url) && String(x.label || '').trim();
+      html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px;">' +
+        '<input type="text" maxlength="24" style="width:150px;" data-action="shortcut-field" data-i="' + i + '" data-field="label" value="' + L.esc(x.label || '') + '" placeholder="Name" aria-label="Shortcut name">' +
+        '<input type="text" style="flex:1 1 260px;min-width:180px;' + (ok ? '' : 'border-color:var(--danger);') + '" data-action="shortcut-field" data-i="' + i + '" data-field="url" value="' + L.esc(x.url || '') + '" placeholder="https://v2.horsereality.com/\u2026" aria-label="Shortcut address">' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="shortcut-move" data-i="' + i + '" data-dir="-1"' + (i === 0 ? ' disabled' : '') + ' title="Move up" aria-label="Move up">\u2191</button>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="shortcut-move" data-i="' + i + '" data-dir="1"' + (i === list.length - 1 ? ' disabled' : '') + ' title="Move down" aria-label="Move down">\u2193</button>' +
+        '<button type="button" class="btn btn-sm" data-action="shortcut-del" data-i="' + i + '">Remove</button>' +
+        (ok ? '' : '<span class="sub" style="color:var(--danger);font-size:12px;flex-basis:100%;">Needs a name and a horsereality.com address to show up.</span>') + '</div>';
+    });
+    html += '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">' +
+      '<select data-action="shortcut-preset"' + (full ? ' disabled' : '') + ' aria-label="Add a page"><option value="">Add a page\u2026</option>' + L.SHORTCUT_PRESETS.map(function (p, i) { return '<option value="' + i + '">' + L.esc(p[0]) + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="btn btn-sm" data-action="shortcut-add"' + (full ? ' disabled' : '') + '>Add my own link</button>' +
+      (full ? '<span class="sub" style="font-size:12px;">That is the most (' + L.SHORTCUT_MAX + ').</span>' : '') + '</div></div>';
+    return html;
+  }
   function renderSettings() {
     // the panels start open the first time this page is shown
     if (!settingsSeen) { settingsSeen = true; goalsOpen = true; notesOpen = true; buyOpen = true; }
@@ -401,6 +423,7 @@
     html += breedCleanupHtml();
     html += starsPanelHtml();
     html += presetsPanelHtml();
+    html += shortcutsPanelHtml();
     html += goalsPanelHtml();
     html += notesPanelHtml();
     html += purchasePanelHtml();
@@ -4202,6 +4225,12 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(adTxt).then(done, function () { window.prompt('Copy this ad:', adTxt); });
         else window.prompt('Copy this ad:', adTxt);
       }
+      else if (action === 'shortcut-add') { var sa = (state.settings.shortcuts || []).slice(); if (sa.length < L.SHORTCUT_MAX) { sa.push({ label: '', url: '' }); state.settings.shortcuts = sa; persist(); } }
+      else if (action === 'shortcut-del') { var sd = (state.settings.shortcuts || []).slice(); sd.splice(Number(t.getAttribute('data-i')), 1); state.settings.shortcuts = sd; persist(); }
+      else if (action === 'shortcut-move') {
+        var sm = (state.settings.shortcuts || []).slice(), mi = Number(t.getAttribute('data-i')), mj = mi + Number(t.getAttribute('data-dir'));
+        if (sm[mi] && sm[mj]) { var tmp = sm[mi]; sm[mi] = sm[mj]; sm[mj] = tmp; state.settings.shortcuts = sm; persist(); }
+      }
       else if (action === 'table-sort') { var tk = t.getAttribute('data-key'); tableSort = tableSort.key === tk ? { key: tk, dir: -tableSort.dir } : { key: tk, dir: 1 }; saveUi(); render(); }
       else if (action === 'table-cols-reset') { tableCols = null; saveUi(); render(); }
       else if (action === 'table-csv') { csvDownload('hr-ledger-table', tableCsv()); }
@@ -4742,6 +4771,14 @@
       else if (action === 'update-ranch-advice') { state.settings.ranchAdvice = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-learn') { state.settings.learn = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-market-highlight') { state.settings.marketHighlight = !!t.checked; notesOpen = true; persist(); }
+      else if (action === 'shortcut-field') {
+        var sc = (state.settings.shortcuts || []).slice(), si = Number(t.getAttribute('data-i'));
+        if (sc[si]) { sc[si] = Object.assign({}, sc[si]); sc[si][t.getAttribute('data-field')] = t.value; if (t.getAttribute('data-field') === 'url') { var nu = L.normalizeShortcutUrl(t.value); if (nu) sc[si].url = nu; } state.settings.shortcuts = sc; persist(); }
+      }
+      else if (action === 'shortcut-preset') {
+        var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = (state.settings.shortcuts || []).slice();
+        if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
+      }
       else if (action === 'update-market-end') { state.settings.marketEndTimes = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-fit-banner') { state.settings.fitBanner = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'pref-scope') { prefScope = t.value; notesOpen = true; render(); }

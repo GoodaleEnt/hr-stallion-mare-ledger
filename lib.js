@@ -3653,10 +3653,88 @@
     var list = Array.isArray(f && f.genes) ? f.genes : (f && f.gene ? [{ gene: f.gene, mode: f.mode }] : []);
     return list.filter(function (g) { return g && g.gene; });
   }
-  function facetOn(f) { return !!(f && (f.clean || f.pred || facetGenes(f).length)); }
+  // The more detailed filters (like HRToolkit's filter panel), all optional and all combined with "and":
+  //   sex: '' | 'stallion' | 'mare'; r: { age|gp|bt|score|gap|coi: { min, max } } (a number, or null / missing for no limit);
+  //   sire, dam: a part of the parent's name; grades: { Walk: ['VG', 'G+'] } (the trait's grade must be one of these);
+  //   gps: { Speed: { min, max } } (a genetic potential stat in a range).
+  // A horse whose number is not known never passes a limit on that number.
+  var FACET_RANGES = [
+    { key: 'age', label: 'Age (years)', step: 0.5, title: 'Age in years, from the birth date or the age the game shows' },
+    { key: 'gp', label: 'Genetic potential', step: 1, title: 'The genetic potential total' },
+    { key: 'bt', label: 'Breed Total', step: 0.1, title: 'The best Breed Total the horse has had (or the one worked out from its genetic potential and top score)' },
+    { key: 'score', label: 'Top conformation', step: 0.1, title: 'The highest conformation show score' },
+    { key: 'gap', label: 'Ranging gap', step: 0.1, title: 'How far the highest score can still climb: the breed’s full range minus the horse’s range so far' },
+    { key: 'coi', label: 'COI (%)', step: 0.1, title: 'The inbreeding figure Horse Reality shows on the horse’s page' }
+  ];
+  var FACET_GRADES = ['VG', 'G+', 'G', 'A', 'BA', 'P'];
+  function facetBlank() { return { clean: '', pred: '', genes: [], match: 'all', sex: '', r: {}, sire: '', dam: '', grades: {}, gps: {} }; }
+  function facetNum(v) {
+    if (v == null || v === '') return null;
+    var n = parseFloat(String(v).replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+  function facetRangeValue(state, life, key) {
+    var info = (state.horseInfo && state.horseInfo[life]) || {}, meta = (state.horseMeta && state.horseMeta[life]) || {};
+    if (key === 'age') { var m = effectiveAgeMonths(info); return m == null ? null : m / 12; }
+    if (key === 'gp') { var g = Number(info.geneticPotential); return g > 0 ? g : null; }
+    if (key === 'bt') { var b = horseBT(state, life); return b > 0 ? b : null; }
+    if (key === 'score') { var s = bestConformation(meta).best; return s > 0 ? s : null; }
+    if (key === 'gap') { var rs = rangeStatus(state, life); return rs && rs.full ? Math.max(0, Math.round((rs.full - rs.range) * 1000) / 1000) : null; }
+    if (key === 'coi') return hpCoi(info);
+    return null;
+  }
+  function facetInRange(v, lim) {
+    var lo = facetNum(lim && lim.min), hi = facetNum(lim && lim.max);
+    if (lo == null && hi == null) return true;
+    if (v == null) return false;
+    return (lo == null || v >= lo - 1e-9) && (hi == null || v <= hi + 1e-9);
+  }
+  function facetRangeKeys(f) {
+    return FACET_RANGES.filter(function (d) { var x = f && f.r && f.r[d.key]; return x && (facetNum(x.min) != null || facetNum(x.max) != null); });
+  }
+  function facetGradeKeys(f) { return Object.keys((f && f.grades) || {}).filter(function (t) { return f.grades[t] && f.grades[t].length; }); }
+  function facetGpKeys(f) { return Object.keys((f && f.gps) || {}).filter(function (k) { var x = f.gps[k]; return x && (facetNum(x.min) != null || facetNum(x.max) != null); }); }
+  // How many of the detailed filters are set (shown on the "More filters" heading)
+  function facetAdvCount(f) {
+    if (!f) return 0;
+    return (f.sex ? 1 : 0) + facetRangeKeys(f).length + (String(f.sire || '').trim() ? 1 : 0) + (String(f.dam || '').trim() ? 1 : 0) + facetGradeKeys(f).length + facetGpKeys(f).length;
+  }
+  function facetOn(f) { return !!(f && (f.clean || f.pred || facetGenes(f).length || facetAdvCount(f))); }
+  // The names of the genetic potential stats found among the saved horses, for the filter's stat picker
+  function facetGpStatNames(state) {
+    var seen = {};
+    Object.keys(state.horseInfo || {}).forEach(function (l) { var s = state.horseInfo[l] && state.horseInfo[l].geneStats; if (s && typeof s === 'object') Object.keys(s).forEach(function (k) { seen[k] = true; }); });
+    return Object.keys(seen).sort();
+  }
+  function facetAdvMatch(state, life, f) {
+    var info = (state.horseInfo && state.horseInfo[life]) || {};
+    if (f.sex && String(info.sex || '').toLowerCase() !== f.sex) return false;
+    var rk = facetRangeKeys(f);
+    for (var i = 0; i < rk.length; i++) if (!facetInRange(facetRangeValue(state, life, rk[i].key), f.r[rk[i].key])) return false;
+    var sire = String(f.sire || '').trim().toLowerCase(), dam = String(f.dam || '').trim().toLowerCase();
+    if (sire || dam) {
+      var ped = pedIndex(state), pp = ped.parents[life] || {};
+      var sName = ped.names[pp.s] || (info.sire && info.sire.name) || '', dName = ped.names[pp.d] || (info.dam && info.dam.name) || '';
+      if (sire && String(sName).toLowerCase().indexOf(sire) === -1) return false;
+      if (dam && String(dName).toLowerCase().indexOf(dam) === -1) return false;
+    }
+    var gk = facetGradeKeys(f);
+    if (gk.length) {
+      var ct = info.confTraits || {}, byKey = {};
+      Object.keys(ct).forEach(function (k) { byKey[k.toLowerCase()] = ct[k]; });
+      for (var j = 0; j < gk.length; j++) if (f.grades[gk[j]].indexOf(confGradeLetter(byKey[gk[j].toLowerCase()])) === -1) return false;
+    }
+    var sk = facetGpKeys(f);
+    if (sk.length) {
+      var gs = info.geneStats || {};
+      for (var k = 0; k < sk.length; k++) { var sv = Number(gs[sk[k]]); if (!facetInRange(sv > 0 ? sv : null, f.gps[sk[k]])) return false; }
+    }
+    return true;
+  }
   function facetMatch(state, life, f) {
     if (!f) return true;
     life = String(life || '');
+    if (facetAdvCount(f) && !facetAdvMatch(state, life, f)) return false;
     if (f.clean) {
       var lim = limitSummary(state, life), isClean = !!(lim.listed && !lim.rows.length && !lim.self);
       if ((f.clean === 'yes') !== isClean) return false;
@@ -5528,6 +5606,13 @@
     showVerdict: showVerdict,
     facetMatch: facetMatch,
     facetOn: facetOn,
+    facetBlank: facetBlank,
+    facetNum: facetNum,
+    facetAdvCount: facetAdvCount,
+    facetGpStatNames: facetGpStatNames,
+    FACET_RANGES: FACET_RANGES,
+    FACET_GRADES: FACET_GRADES,
+    HP_TRAITS: HP_TRAITS,
     cleanTotals: cleanTotals,
     facetGenes: facetGenes,
     geneFilterOptions: geneFilterOptions,

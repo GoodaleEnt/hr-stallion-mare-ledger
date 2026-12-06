@@ -32,7 +32,8 @@
   var calcMare = '';
   var calcStallion = '';
   var listFilterText = '';
-  var facet = { clean: '', pred: '', genes: [], match: 'all' }; // the clean / predicate / gene filters above the lists
+  var facet = L.facetBlank(); // the clean / predicate / gene filters above the lists, and the "More filters" panel
+  var facetAdvOpen = false;
   var bulkMode = false, bulkSel = {}, bulkNote = '', bulkKey = ''; // My Herd, Table and Other Horses: choose several horses, then add or remove a tag on all of them
   var compareA = '', compareB = '';
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
@@ -921,7 +922,43 @@
         '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-gene-del" data-i="' + i + '" title="Remove this gene from the filter" aria-label="Remove this gene from the filter">✕</button></span>';
     });
     if (chosen.length > 1) h += sel('match', facet.match, [['all', 'must match all genes'], ['any', 'match any gene']], 'With several genes: a horse must have all of them, or just one');
+    var nAdv = L.facetAdvCount(facet);
+    h += '<button type="button" class="btn btn-sm' + (nAdv ? ' btn-primary' : '') + '" data-action="facet-adv-toggle" aria-expanded="' + (facetAdvOpen || nAdv ? 'true' : 'false') + '" title="Age, genetic potential, Breed Total, scores, COI, parents, trait grades and more">More filters' + (nAdv ? ' (' + nAdv + ')' : '') + ' ' + (facetAdvOpen ? '▴' : '▾') + '</button>';
     if (L.facetOn(facet)) h += '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-clear">Clear filters</button>';
+    if (facetAdvOpen) h += facetAdvHtml();
+    return h;
+  }
+  // The "More filters" panel: sex, number ranges, parents, trait grades and genetic potential stats
+  function facetAdvHtml() {
+    var lab = 'font-size:12px;color:var(--text-muted);';
+    function num(action, attrs, val, ph, label) {
+      return '<input type="number" inputmode="decimal" step="any" class="fa-num" data-action="' + action + '" ' + attrs + ' value="' + (val == null || val === '' ? '' : L.esc(String(val))) + '" placeholder="' + ph + '" aria-label="' + L.esc(label) + '">';
+    }
+    var h = '<div class="facet-adv" style="flex:1 1 100%;">';
+    h += '<div class="fa-row"><label style="' + lab + '">Sex</label><select data-action="facet" data-key="sex" aria-label="Sex"><option value="">Any</option><option value="stallion"' + (facet.sex === 'stallion' ? ' selected' : '') + '>Stallions and colts</option><option value="mare"' + (facet.sex === 'mare' ? ' selected' : '') + '>Mares and fillies</option></select>' +
+      '<label style="' + lab + '">Sire</label><input type="text" class="fa-text" data-action="facet-text" data-key="sire" value="' + L.esc(facet.sire || '') + '" placeholder="part of his name" aria-label="Sire name contains">' +
+      '<label style="' + lab + '">Dam</label><input type="text" class="fa-text" data-action="facet-text" data-key="dam" value="' + L.esc(facet.dam || '') + '" placeholder="part of her name" aria-label="Dam name contains"></div>';
+    h += '<div class="fa-ranges">' + L.FACET_RANGES.map(function (d) {
+      var x = (facet.r && facet.r[d.key]) || {};
+      return '<div class="fa-range" title="' + L.esc(d.title) + '"><span style="' + lab + '">' + L.esc(d.label) + '</span><span class="fa-pair">' +
+        num('facet-range', 'data-key="' + d.key + '" data-end="min"', x.min, 'min', d.label + ' minimum') + '<span style="' + lab + '">to</span>' +
+        num('facet-range', 'data-key="' + d.key + '" data-end="max"', x.max, 'max', d.label + ' maximum') + '</span></div>';
+    }).join('') + '</div>';
+    var gradeKeys = Object.keys(facet.grades || {});
+    h += '<div class="fa-row"><select data-action="facet-grade-add" aria-label="Add a trait grade filter">' + [['', gradeKeys.length ? '+ Add another trait…' : 'Trait grade…']].concat(L.HP_TRAITS.filter(function (t) { return gradeKeys.indexOf(t) === -1; }).map(function (t) { return [t, t]; })).map(function (o) { return '<option value="' + L.esc(o[0]) + '">' + L.esc(o[1]) + '</option>'; }).join('') + '</select>' +
+      '<select data-action="facet-gps-add" aria-label="Add a genetic potential stat filter">' + [['', 'Genetic potential stat…']].concat(L.facetGpStatNames(state).filter(function (k) { return !(facet.gps && facet.gps[k]); }).map(function (k) { return [k, k]; })).map(function (o) { return '<option value="' + L.esc(o[0]) + '">' + L.esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+    gradeKeys.forEach(function (t) {
+      var on = facet.grades[t] || [];
+      h += '<div class="fa-chip"><strong>' + L.esc(t) + '</strong> is ' + L.FACET_GRADES.map(function (g) {
+        return '<label class="fa-g"><input type="checkbox" data-action="facet-grade" data-trait="' + L.esc(t) + '" data-g="' + L.esc(g) + '"' + (on.indexOf(g) > -1 ? ' checked' : '') + '> ' + L.esc(g) + '</label>';
+      }).join('') + '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-grade-del" data-trait="' + L.esc(t) + '" aria-label="Remove the ' + L.esc(t) + ' filter" title="Remove this filter">✕</button></div>';
+    });
+    Object.keys(facet.gps || {}).forEach(function (k) {
+      var x = facet.gps[k] || {};
+      h += '<div class="fa-chip"><strong>' + L.esc(k) + '</strong> genetic potential ' + num('facet-gps', 'data-stat="' + L.esc(k) + '" data-end="min"', x.min, 'min', k + ' minimum') + ' to ' + num('facet-gps', 'data-stat="' + L.esc(k) + '" data-end="max"', x.max, 'max', k + ' maximum') +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-gps-del" data-stat="' + L.esc(k) + '" aria-label="Remove the ' + L.esc(k) + ' filter" title="Remove this filter">✕</button></div>';
+    });
+    h += '<p class="sub" style="margin:6px 0 0;font-size:12px;">A horse whose number is not saved yet is left out while a limit is set on that number. Everything here combines with the filters above.</p></div>';
     return h;
   }
   function applyListFilter() {
@@ -4857,7 +4894,10 @@
         notesOpen = true; persist();
       }
       else if (action === 'facet-gene-del') { var fl2 = L.facetGenes(facet).slice(); fl2.splice(Number(t.getAttribute('data-i')), 1); facet.genes = fl2; render(); }
-      else if (action === 'facet-clear') { facet = { clean: '', pred: '', genes: [], match: 'all' }; render(); }
+      else if (action === 'facet-clear') { facet = L.facetBlank(); render(); }
+      else if (action === 'facet-adv-toggle') { facetAdvOpen = !facetAdvOpen; render(); }
+      else if (action === 'facet-grade-del') { var gd = Object.assign({}, facet.grades); delete gd[t.getAttribute('data-trait')]; facet.grades = gd; render(); }
+      else if (action === 'facet-gps-del') { var sd = Object.assign({}, facet.gps); delete sd[t.getAttribute('data-stat')]; facet.gps = sd; render(); }
       else if (action === 'limit-quick') {
         var lq = L.addLimitHorse(state, t.getAttribute('data-life'), t.getAttribute('data-name'));
         if (lq === 'full') window.alert('Your Horses to limit list is full (' + L.MAX_LIMIT_HORSES + ' horses), so this one was not added. Remove one from the list in the Foal Calculator first.');
@@ -5301,6 +5341,22 @@
       }
       else if (action === 'calc-show-all') { calcShowAll = !!t.checked; render(); }
       else if (action === 'facet') { facet[t.getAttribute('data-key')] = t.value; render(); }
+      else if (action === 'facet-text') { facet[t.getAttribute('data-key')] = t.value; render(); }
+      else if (action === 'facet-range') {
+        var rk = t.getAttribute('data-key'), re = t.getAttribute('data-end'), rr = Object.assign({}, facet.r), rx = Object.assign({}, rr[rk]);
+        rx[re] = t.value === '' ? null : t.value; rr[rk] = rx; facet.r = rr; render();
+      }
+      else if (action === 'facet-gps') {
+        var sk = t.getAttribute('data-stat'), se = t.getAttribute('data-end'), sg = Object.assign({}, facet.gps), sx = Object.assign({}, sg[sk]);
+        sx[se] = t.value === '' ? null : t.value; sg[sk] = sx; facet.gps = sg; render();
+      }
+      else if (action === 'facet-grade-add') { if (t.value) { var ga = Object.assign({}, facet.grades); ga[t.value] = []; facet.grades = ga; } render(); }
+      else if (action === 'facet-gps-add') { if (t.value) { var sa = Object.assign({}, facet.gps); sa[t.value] = { min: null, max: null }; facet.gps = sa; } render(); }
+      else if (action === 'facet-grade') {
+        var gt = t.getAttribute('data-trait'), gg = t.getAttribute('data-g'), gl = (facet.grades[gt] || []).filter(function (x) { return x !== gg; });
+        if (t.checked) gl.push(gg);
+        facet.grades = Object.assign({}, facet.grades); facet.grades[gt] = gl; render();
+      }
       else if (action === 'facet-gene-add') {
         if (t.value && !L.facetGenes(facet).some(function (c) { return c.gene === t.value; })) facet.genes = L.facetGenes(facet).concat([{ gene: t.value, mode: 'has' }]);
         render();

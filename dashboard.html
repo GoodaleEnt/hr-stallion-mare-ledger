@@ -99,6 +99,17 @@
   .sb-actions .btn, .sb-actions .link-btn{ white-space:nowrap; }
   .sb-actions{ flex-wrap:wrap; align-items:center; }
   .sb-preview{ margin:0; padding:12px 14px; max-height:340px; overflow:auto; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-size:13px; line-height:1.55; }
+  /* ---- more filters (list tabs) ---- */
+  .facet-adv { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface-2, transparent); display: flex; flex-direction: column; gap: 10px; }
+  .facet-adv .fa-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .facet-adv .fa-ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; }
+  .facet-adv .fa-range { display: flex; flex-direction: column; gap: 3px; }
+  .facet-adv .fa-pair { display: flex; gap: 6px; align-items: center; }
+  .facet-adv input[type=number], .facet-adv input[type=text], .facet-adv select, select[data-action=facet], select[data-action=facet-gene-add], select[data-action=facet-gene-mode] { background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: 12.5px; color: var(--text); font-family: inherit; }
+  .facet-adv .fa-num { width: 84px; }
+  .facet-adv .fa-text { width: 170px; }
+  .facet-adv .fa-chip { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; }
+  .facet-adv .fa-g { display: inline-flex; gap: 3px; align-items: center; font-size: 12.5px; font-weight: 400; cursor: pointer; }
   /* ---- herd profile (analytics) ---- */
   .hp-row{ display:flex; align-items:center; gap:10px; margin:5px 0; font-size:13px; }
   .hp-l{ flex:0 0 120px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

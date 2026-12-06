@@ -640,7 +640,7 @@ On the **Market** pages (the trade lists and Studs & Semen), and on another play
 
 A bar above the list says how many of the page's horses the ledger already knows. Horses it has not seen get a short note, and the bar's **Load the rest** button fetches them one at a time (about one a second, up to 200 at a time; **Stop** ends it) and fills the boxes in as they arrive. On the Sales page each horse's number is read from its sale page first. Nothing is requested until you press the button.
 
-**A mare sold with her foal.** On the Market, a listing with a foal at foot gets a second box, indented, right under the mare's box, with the same information for the foal (it is judged by its crosses once grown). The foal's horse number is only on the sale page, so **Load the rest** reads it (one extra page per mare-and-foal listing) and remembers it; until then the foal's box says so.
+**A mare sold with her foal.** On the Market, a listing with a foal at foot gets a second box, indented, right under the mare's box, with the same information for the foal (it is judged by its crosses once grown). A bar down the left of the foal's box shows its sex: **blue** for a colt or stallion, **pink** for a filly or mare, **black** for a gelding, **grey** while it is not known. The foal's horse number is only on the sale page, so **Load the rest** reads it (one extra page per mare-and-foal listing) and remembers it; until then the foal's box says so.
 
 **Back button.** If the Market redraws its rows (for example when you come back to the page with the Back button), the ledger notices the unmarked rows within a second or two and colours and boxes them again, so a refresh is no longer needed.
 

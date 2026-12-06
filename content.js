@@ -3718,6 +3718,14 @@
       return { mare: mare ? mare[1] : '', foal: foal ? foal[1] : '' };
     }).catch(function () { return { mare: '', foal: '' }; });
   }
+  // the bar down the left of a foal's box: blue colt/stallion, pink filly/mare, black gelding, grey when not known yet
+  function lstSexColour(state, life) {
+    var info = life && state.horseInfo && state.horseInfo[life], sx = String((info && info.sex) || '').toLowerCase();
+    if (/gelding/.test(sx)) return '#1A1A1A';
+    if (/stallion|colt|male/.test(sx) && !/fe/.test(sx)) return '#2F7BD0';
+    if (/mare|filly|female/.test(sx)) return '#E0679A';
+    return '#9A9A9A';
+  }
   function lstLife(state, row) {
     if (row.life) return row.life;
     var t = state.marketTrades && state.marketTrades[row.trade];
@@ -3856,6 +3864,7 @@
               fin.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
               fin.textContent = 'HR Ledger: sold with her foal. Use “Load the rest” in the bar above to read the foal’s details.';
             }
+            fin.style.borderLeft = '7px solid ' + lstSexColour(state, fl);
             fin.style.marginLeft = '18px';
             fin.style.width = 'calc(100% - 18px)';
             fbox.style.cssText = 'clear:both;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;';

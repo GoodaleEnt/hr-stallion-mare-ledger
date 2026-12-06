@@ -5692,7 +5692,119 @@
     return { price: price, currency: p.currency || 'HRC', shipping: shipping, shippingCurrency: p.shippingCurrency || 'HRC' };
   }
 
+  // ---------- settings file and debug info ----------
+  // A settings file holds how the ledger is set up (state.settings: username, switches, goals, buying criteria, notes, partners,
+  // stars, presets, shortcuts, backgrounds ...) and how the pages look (colour theme, Table columns, planner choices), but none
+  // of the horses. It moves a set-up to another browser or back after a reinstall.
+  var SETTINGS_KIND = 'hr-ledger-settings', DEBUG_KIND = 'hr-ledger-debug';
+  var SETTINGS_LOCAL = { lastBackupAt: 1 }; // belongs to the browser it was made in
+  function settingsClean(v, depth) {
+    if (depth > 14) return undefined;
+    if (Array.isArray(v)) return v.map(function (x) { var c = settingsClean(x, depth + 1); return c === undefined ? null : c; });
+    if (v && typeof v === 'object') {
+      var o = {};
+      Object.keys(v).forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        var c = settingsClean(v[k], depth + 1);
+        if (c !== undefined) o[k] = c;
+      });
+      return o;
+    }
+    if (v === undefined || typeof v === 'function' || typeof v === 'symbol') return undefined;
+    if (typeof v === 'number' && !isFinite(v)) return null;
+    return v;
+  }
+  function settingsExport(state, extras) {
+    extras = extras || {};
+    var s = {};
+    var cur = (state && state.settings) || {};
+    Object.keys(cur).forEach(function (k) { if (!SETTINGS_LOCAL[k]) s[k] = cur[k]; });
+    var theme = extras.theme === 'light' || extras.theme === 'dark' ? extras.theme : 'auto';
+    return {
+      kind: SETTINGS_KIND, version: String(extras.version || ''), exportedAt: new Date(extras.now || Date.now()).toISOString(),
+      theme: theme, settings: settingsClean(s, 0) || {}, ui: settingsClean(extras.ui || {}, 0) || {}
+    };
+  }
+  // Reads a settings file. { error } when it cannot be used, else { settings, ui, theme, version, exportedAt, count }.
+  function settingsParse(text) {
+    var o;
+    if (typeof text !== 'string' || !text.trim()) return { error: 'That file is empty.' };
+    if (text.length > 3000000) return { error: 'That file is too big to be a settings file.' };
+    try { o = JSON.parse(text); } catch (e) { return { error: 'That file is not valid JSON.' }; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return { error: 'That does not look like a settings file.' };
+    if (o.kind !== SETTINGS_KIND) {
+      if (Array.isArray(o.stallions) && o.breedings && typeof o.breedings === 'object') return { error: 'That is a full backup, not a settings file. Use Restore backup for it.' };
+      return { error: 'That does not look like a settings file made by this ledger.' };
+    }
+    if (!o.settings || typeof o.settings !== 'object' || Array.isArray(o.settings)) return { error: 'That settings file has no settings in it.' };
+    var settings = settingsClean(o.settings, 0) || {};
+    Object.keys(SETTINGS_LOCAL).forEach(function (k) { delete settings[k]; });
+    var count = Object.keys(settings).length;
+    if (!count) return { error: 'That settings file has no settings in it.' };
+    var ui = o.ui && typeof o.ui === 'object' && !Array.isArray(o.ui) ? (settingsClean(o.ui, 0) || {}) : {};
+    var theme = o.theme === 'light' || o.theme === 'dark' ? o.theme : 'auto';
+    var when = o.exportedAt && !isNaN(Date.parse(o.exportedAt)) ? String(o.exportedAt) : '';
+    return { settings: settings, ui: ui, theme: theme, version: String(o.version || ''), exportedAt: when, count: count };
+  }
+  // The settings to keep after importing: the file's, plus what belongs to this browser (last backup time), and this browser's
+  // username when the file has none.
+  function settingsMerge(current, imported) {
+    var out = settingsClean(imported, 0) || {};
+    current = current || {};
+    Object.keys(SETTINGS_LOCAL).forEach(function (k) { if (current[k] !== undefined) out[k] = current[k]; });
+    if (!String(out.myUsername || '').trim() && current.myUsername) out.myUsername = current.myUsername;
+    if (out.autoDeleteRetired === undefined && current.autoDeleteRetired !== undefined) out.autoDeleteRetired = current.autoDeleteRetired;
+    return out;
+  }
+  // What to send along when asking for help: version, browser, how much is stored, which switches are on and the last
+  // problems the ledger noticed. No names, notes, prices or pictures.
+  function debugInfo(state, env) {
+    env = env || {};
+    state = state || {};
+    var st = state.settings || {};
+    var switches = {}, sizes = {};
+    Object.keys(st).forEach(function (k) {
+      var v = st[k];
+      if (typeof v === 'boolean' || (typeof v === 'number' && k.slice(-2) !== 'At')) switches[k] = v;
+      else if (v && typeof v === 'object') sizes[k] = Array.isArray(v) ? v.length + ' item' + (v.length === 1 ? '' : 's') : Object.keys(v).length + ' entr' + (Object.keys(v).length === 1 ? 'y' : 'ies');
+      else if (typeof v === 'string') sizes[k] = v ? 'text, ' + v.length + ' characters' : 'empty';
+    });
+    var breedingList = 0, breedingGroups = 0;
+    var br = state.breedings || {};
+    Object.keys(br).forEach(function (k) { breedingGroups++; breedingList += Array.isArray(br[k]) ? br[k].length : 1; });
+    var diag = state.apiDiagnostics || null;
+    var info = state.horseInfo || {}, meta = state.horseMeta || {};
+    var withScore = 0, withPicture = 0;
+    Object.keys(info).forEach(function (k) { var h = info[k] || {}; if (h.image) withPicture++; });
+    Object.keys(meta).forEach(function (k) { var m = meta[k] || {}; if (Number(m.confBest) > 0) withScore++; });
+    return {
+      kind: DEBUG_KIND, version: String(env.version || ''), exportedAt: new Date(env.now || Date.now()).toISOString(),
+      browser: { userAgent: String(env.userAgent || ''), platform: String(env.platform || ''), language: String(env.language || '') },
+      storage: { bytesInUse: env.bytesInUse == null ? null : env.bytesInUse },
+      counts: {
+        stallions: (state.stallions || []).length, breedingGroups: breedingGroups, breedingRecords: breedingList,
+        horsesKnown: Object.keys(info).length, horsesWithPicture: withPicture, horsesWithConformationScore: withScore,
+        horseNotesAndScores: Object.keys(meta).length, trash: (state.trash || []).length,
+        marketBids: Object.keys(state.marketBids || {}).length, marketTrades: Object.keys(state.marketTrades || {}).length
+      },
+      usernameSet: !!String(st.myUsername || '').trim(),
+      switches: switches, otherSettings: sizes,
+      colourTheme: env.theme === 'light' || env.theme === 'dark' ? env.theme : 'auto',
+      lastBackup: st.lastBackupAt ? new Date(st.lastBackupAt).toISOString() : null,
+      sync: env.sync || null,
+      pageCheck: diag ? {
+        ok: !!diag.ok, csrfTokenFound: !!diag.csrfTokenFound,
+        lastCheckedAt: diag.lastCheckedAt ? new Date(diag.lastCheckedAt).toISOString() : null,
+        errors: (Array.isArray(diag.errors) ? diag.errors : []).slice(-10).map(function (x) { return String(typeof x === 'string' ? x : (x && x.message) || JSON.stringify(x)).slice(0, 300); })
+      } : null
+    };
+  }
+
   global.HRLib = {
+    settingsExport: settingsExport,
+    settingsParse: settingsParse,
+    settingsMerge: settingsMerge,
+    debugInfo: debugInfo,
     purchaseOf: purchaseOf,
     sellIdeas: sellIdeas,
     pairIdeas: pairIdeas,

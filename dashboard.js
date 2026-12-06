@@ -70,7 +70,9 @@
   var calcFilter = { mare: defaultCalcFilter(), stallion: defaultCalcFilter() };
   // The breeding planner controls above the ranked partner lists: what to rank by, hide relatives, only improvements, hide covered mares
   var calcPlanOpt = { by: 'fit', depth: 0, improves: false, hideCovered: true, colours: [] };
+  var reloadingForImport = false; // a settings file is being applied: the page is about to reload, so it must not write its old view choices
   function saveUi() {
+    if (reloadingForImport) return;
     try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, settingsSub: settingsSub, tableScope: tableScope, tableSort: tableSort, tableCols: tableCols, sort: listSort, an: anOpen, calcPlan: calcPlanOpt })); } catch (e) {}
   }
   try {
@@ -289,8 +291,8 @@
   }
 
   // ---------- confirm dialog ----------
-  function askConfirm(message, onYes) {
-    pendingConfirm = { message: message, onYes: onYes };
+  function askConfirm(message, onYes, yesLabel) {
+    pendingConfirm = { message: message, onYes: onYes, yes: yesLabel || 'Delete' };
     render();
   }
 
@@ -337,6 +339,63 @@
       });
     };
     reader.readAsText(file);
+  }
+
+  // ---------- settings file and debug info ----------
+  // The settings file holds how the ledger is set up and how its pages look, without any horses (see lib.js settingsExport).
+  var UI_SHARED = ['tableCols', 'tableSort', 'tableScope', 'sort', 'calcPlan', 'calcFilter', 'calcBreed', 'activeBreed', 'an'];
+  var fileNote = { text: '', bad: false };
+  function readStoredUi() { try { var o = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function saveJsonFile(name, obj) {
+    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  }
+  function appVersion() { try { return (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || ''; } catch (e) { return ''; } }
+  function exportSettingsFile() {
+    saveUi();
+    var stored = readStoredUi(), ui = {};
+    UI_SHARED.forEach(function (k) { if (stored[k] !== undefined) ui[k] = stored[k]; });
+    var data = L.settingsExport(state, { version: appVersion(), ui: ui, theme: themeMode() });
+    saveJsonFile('hr-ledger-settings-' + L.todayStr() + '.json', data);
+    fileNote = { text: 'Settings saved (' + Object.keys(data.settings).length + ' settings, no horses).', bad: false };
+    render();
+  }
+  function handleSettingsFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed = L.settingsParse(String(reader.result || ''));
+      if (parsed.error) { fileNote = { text: parsed.error, bad: true }; render(); return; }
+      var when = parsed.exportedAt ? ' saved ' + L.fmtDate(parsed.exportedAt.slice(0, 10)) : '';
+      askConfirm('Replace your settings with the ' + parsed.count + ' in this file' + when + '? Your username, goals, buying criteria, notes, shortcuts and switches become the file\u2019s. Your horses, breedings and pictures are not touched. The page reloads afterwards.', function () {
+        reloadingForImport = true;
+        state.settings = L.settingsMerge(state.settings, parsed.settings);
+        try {
+          var ui = readStoredUi();
+          UI_SHARED.forEach(function (k) { delete ui[k]; if (parsed.ui[k] !== undefined) ui[k] = parsed.ui[k]; });
+          localStorage.setItem(UI_KEY, JSON.stringify(ui));
+          if (parsed.theme === 'auto') localStorage.removeItem('hrLedgerTheme'); else localStorage.setItem('hrLedgerTheme', parsed.theme);
+        } catch (e) {}
+        HRStorage.setState(state, function () { location.reload(); });
+      }, 'Replace settings');
+    };
+    reader.onerror = function () { fileNote = { text: 'That file could not be read.', bad: true }; render(); };
+    reader.readAsText(file);
+  }
+  function exportDebugInfo() {
+    var send = function (bytes) {
+      var data = L.debugInfo(state, {
+        version: appVersion(), userAgent: navigator.userAgent, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '',
+        language: navigator.language || '', bytesInUse: bytes, theme: themeMode(),
+        sync: syncMeta && syncMeta.folder ? { folderChosen: true, automatic: syncMeta.auto !== false, lastSyncedAt: syncMeta.lastAt ? new Date(syncMeta.lastAt).toISOString() : null, lastNote: String(syncMeta.lastNote || '').slice(0, 200) } : { folderChosen: false }
+      });
+      saveJsonFile('hr-ledger-debug-' + L.todayStr() + '.json', data);
+      fileNote = { text: 'Debug info saved. It holds counts, switches and the last problems noticed, with no horse names, notes or pictures.', bad: false };
+      render();
+    };
+    try { chrome.storage.local.getBytesInUse(null, function (b) { send(typeof b === 'number' ? b : null); }); } catch (e) { send(null); }
   }
 
   // ---------- sync between computers ----------
@@ -595,6 +654,7 @@
         '<button class="btn btn-sm" data-action="restore-backup" title="Replace your ledger with a previously exported backup">Restore backup</button>' +
         '<input type="file" id="restore-file-input" accept="application/json" style="display:none;">' +
       '</div></div>';
+      html += settingsFileCardHtml();
       html += syncCardHtml();
       html += breedCleanupHtml();
     }
@@ -667,7 +727,7 @@
         '<p>' + L.esc(pendingConfirm.message) + '</p>' +
         '<div class="row">' +
           '<button class="btn btn-sm" data-action="confirm-no">Cancel</button>' +
-          '<button class="btn btn-sm btn-primary" style="background:var(--danger);border-color:var(--danger)" data-action="confirm-yes">Delete</button>' +
+          '<button class="btn btn-sm btn-primary" style="background:var(--danger);border-color:var(--danger)" data-action="confirm-yes">' + L.esc(pendingConfirm.yes || 'Delete') + '</button>' +
         '</div>' +
       '</div></div>';
   }
@@ -4007,6 +4067,17 @@
     return html + '</div>';
   }
   // The on / off switches for what the ledger does on Horse Reality's pages and in the background, grouped by where they act.
+  function settingsFileCardHtml() {
+    return '<div class="card set-card"><h3>Settings file and debug info</h3>' +
+      '<p class="notes-line" style="margin:0 0 10px;">A settings file holds how the ledger is set up (username, switches, goals, buying criteria, notes, shortcuts, backgrounds, the Table\u2019s columns), without any horses, so you can set up another browser or recover after a reinstall. Debug info is a small file to send when you ask for help: counts, switches and the last problems noticed, with no horse names, notes or pictures.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+        '<button class="btn btn-sm" data-action="export-settings" title="Save your settings, without horses, as a JSON file">Export settings</button>' +
+        '<button class="btn btn-sm" data-action="import-settings" title="Load the settings from a file made by Export settings">Import settings</button>' +
+        '<button class="btn btn-sm" data-action="export-debug" title="Save a small file about this ledger to send when asking for help">Save debug info</button>' +
+        '<input type="file" id="settings-file-input" accept="application/json,.json" style="display:none;">' +
+      '</div>' +
+      (fileNote.text ? '<p class="notes-line" style="margin:8px 0 0;' + (fileNote.bad ? 'color:var(--danger);' : '') + '" role="status">' + L.esc(fileNote.text) + '</p>' : '') + '</div>';
+  }
   function pageSwitchesHtml() {
     var st = state.settings || {};
     function tg(action, on, label, after) {
@@ -5267,6 +5338,12 @@
         var scf = syncUi.conflicts[Number(t.getAttribute('data-i'))];
         if (scf) { L.syncSetValue(state, scf, scf.remote); syncUi.conflicts.splice(Number(t.getAttribute('data-i')), 1); persist(function () { syncRun(true); }); }
       }
+      else if (action === 'export-settings') { exportSettingsFile(); }
+      else if (action === 'export-debug') { exportDebugInfo(); }
+      else if (action === 'import-settings') {
+        var sfi = document.getElementById('settings-file-input');
+        if (sfi) { fileNote = { text: '', bad: false }; sfi.click(); }
+      }
       else if (action === 'restore-backup') {
         var fileInput = document.getElementById('restore-file-input');
         if (fileInput) fileInput.click();
@@ -5449,6 +5526,12 @@
     app.onchange = function (e) {
       if (e.target.id === 'restore-file-input') {
         handleRestoreFile(e.target.files && e.target.files[0]);
+        return;
+      }
+      if (e.target.id === 'settings-file-input') {
+        var sf = e.target.files && e.target.files[0];
+        e.target.value = '';
+        handleSettingsFile(sf);
         return;
       }
       var t = e.target.closest('[data-action]');

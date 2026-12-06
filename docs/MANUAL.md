@@ -93,6 +93,12 @@ Studs that show up here only because they were needed to track one of *your mare
 
 **Export backup / Restore backup** (on the **Settings** tab) save or reload your *entire* ledger as a single JSON file — every stallion, mare, breeding record, and cached horse passport. Use it before doing anything risky (switching computers, clearing browser data), or just periodically for peace of mind. Restoring a backup replaces everything currently stored, so you'll be asked to confirm first.
 
+**Settings file and debug info** (on the **Settings** tab, General, under Backup) are for moving or fixing a set-up without touching the horses.
+
+- **Export settings** saves how the ledger is set up as a small JSON file: your username, every switch, goals, buying criteria, notes, breeder focus, shortcuts, partners, stars, presets, backgrounds, the colour theme and the Table's column and sort choices. No horses, breedings or pictures are in it.
+- **Import settings** loads such a file. You are asked to confirm, because the file's settings replace yours (your horses are not touched), and the page reloads afterwards. Your own username stays if the file has none, and the time of your last backup stays yours. A full backup file is refused here with a note to use Restore backup instead.
+- **Save debug info** writes a small file to attach when you ask for help: the version, your browser, how much is stored, counts of horses and breedings, which switches are on and off, the sync state and the last problems the ledger noticed on Horse Reality's pages. It holds no horse names, notes, prices, username or pictures.
+
 ## The Open in Ledger button
 
 On every horse's page on Horse Reality there is a white **Open in Ledger** pill inside the horse's picture, in the top-left corner. When the horse has status pills such as *Covered* or *Stud or semen* it sits beside them; when it doesn't, it sits in the same corner on its own. Click it to jump straight to that horse in the ledger: your stallions open on their stallion page, any other horse on its profile (your mares open on their mare page). If the dashboard is already open it is brought to the front instead of opening a second copy. If the ledger hasn't saved that horse yet, the dashboard opens with its life number in the search box. On mobile, the button opens the Ledger overlay on the same horse.

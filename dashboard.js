@@ -33,7 +33,7 @@
   var calcStallion = '';
   var listFilterText = '';
   var facet = { clean: '', pred: '', genes: [], match: 'all' }; // the clean / predicate / gene filters above the lists
-  var bulkMode = false, bulkSel = {}; // My Herd: choose several horses, then add or remove a tag on all of them
+  var bulkMode = false, bulkSel = {}, bulkNote = '', bulkKey = ''; // My Herd, Table and Other Horses: choose several horses, then add or remove a tag on all of them
   var compareA = '', compareB = '';
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
   var calcBreed = '', compareBreed = '';
@@ -465,6 +465,9 @@
   function render() {
     var app = document.getElementById('app');
     var html;
+    // a selection belongs to the list it was made in: leaving that list (or switching the Table's scope) clears it
+    var bk = (suggestLife || selectedPassportLife || selectedId || selectedMareKey ? 'detail' : activeTab) + '|' + herdSub + '|' + tableScope;
+    if (bk !== bulkKey) { bulkKey = bk; bulkMode = false; bulkSel = {}; bulkNote = ''; }
     if (suggestLife) html = renderSuggestions();
     else if (selectedPassportLife) html = renderPassportDetail();
     else if (selectedId) html = renderDetail();
@@ -1598,18 +1601,26 @@
       '<button type="button" class="btn btn-sm" data-action="bulk-all">Select all shown</button><button type="button" class="btn btn-sm" data-action="bulk-none">Clear</button>' +
       '<input id="bulk-tag" type="text" list="hr-tags-list" maxlength="30" placeholder="tag" autocomplete="off" style="max-width:180px;">' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="bulk-add">Add tag</button><button type="button" class="btn btn-sm" data-action="bulk-remove">Remove tag</button>' +
-      '<button type="button" class="btn btn-sm" data-action="bulk-toggle">Done</button>' + tagsDatalistHtml() + '</div>';
+      '<button type="button" class="btn btn-sm" data-action="bulk-toggle">Done</button>' + tagsDatalistHtml() +
+      '<div id="bulk-note" class="sub" style="flex-basis:100%;font-size:12.5px;' + (bulkNote ? '' : 'display:none;') + '" role="status">' + L.esc(bulkNote) + '</div></div>';
+  }
+  function bulkCount() { return Object.keys(bulkSel).filter(function (k) { return bulkSel[k]; }).length; }
+  function bulkBoxHtml(life, name) {
+    return bulkMode ? '<input type="checkbox" data-action="bulk-pick" data-life="' + L.esc(life) + '" aria-label="Select ' + L.esc(name || 'horse') + '"' + (bulkSel[life] ? ' checked' : '') + ' style="margin-right:6px;"> ' : '';
   }
   // the horse the "select" boxes belong to is the first life number found in a row
   function bulkApply(add) {
     var tag = L.normalizeTag(document.getElementById('bulk-tag') && document.getElementById('bulk-tag').value);
-    if (!tag) { alert('Type a tag of 2 to 24 letters, numbers or hyphens.'); return; }
     var lives = Object.keys(bulkSel).filter(function (k) { return bulkSel[k]; }), changed = 0, full = 0;
+    if (!tag) { bulkNote = 'Type a tag of 2 to 24 letters, numbers or hyphens.'; render(); return; }
+    if (!lives.length) { bulkNote = 'Tick the horses first, then add or remove #' + tag + '.'; render(); return; }
     lives.forEach(function (life) {
       if (add) { var r = L.addTagTo(state, life, tag); if (r === 'added') changed++; else if (r === 'full') full++; }
       else if (L.removeTagFrom(state, life, tag)) changed++;
     });
-    if (full) alert(full + ' horse' + (full === 1 ? ' is' : 's are') + ' already at the limit of ' + L.MAX_TAGS + ' tags.');
+    var left = lives.length - changed;
+    bulkNote = (add ? 'Added' : 'Removed') + ' #' + tag + ' on ' + changed + ' of ' + lives.length + ' horse' + (lives.length === 1 ? '' : 's') +
+      (left > 0 ? ' (' + (full ? full + ' already at the limit of ' + L.MAX_TAGS + ' tags' + (left > full ? ', ' : '') : '') + (left > full ? (left - full) + (add ? ' already had it' : ' did not have it') : '') + ')' : '') + '.';
     if (changed) persist(); else render();
   }
   function herdListHtml(horses) {
@@ -2335,12 +2346,13 @@
         TABLE_COLS.map(function (c) { return '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0;cursor:pointer;"><input type="checkbox" data-action="table-col" data-key="' + c.key + '"' + (cols.indexOf(c) > -1 ? ' checked' : '') + '> ' + L.esc(c.label) + '</label>'; }).join('') +
         '<button type="button" class="btn btn-sm btn-ghost" data-action="table-cols-reset" style="margin-top:6px;">Default columns</button></div></details>' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="table-csv" title="Download the horses shown, with these columns, as a spreadsheet file">Export CSV</button></div>';
+    if (horses.length || bulkMode) html += bulkBarHtml();
     if (!horses.length) return html + '<div class="empty"><h3>No horses here yet</h3><p>' + (tableScope === 'mine' || tableScope === 'former' ? 'Set your Horse Reality username in Settings and open your horses\u2019 pages, or choose a different list above.' : 'Open horses\u2019 pages on Horse Reality and they are saved here.') + '</p></div>';
-    html += '<div style="overflow-x:auto;"><table class="an-table table-view"><thead><tr>' + cols.map(function (c) {
+    html += '<div style="overflow-x:auto;"><table class="an-table table-view"><thead><tr>' + (bulkMode ? '<th aria-label="Select"></th>' : '') + cols.map(function (c) {
       var on = tableSort.key === c.key;
       return '<th class="' + (c.num ? 'num ' : '') + 'sortable" data-action="table-sort" data-key="' + c.key + '" title="Sort by ' + L.esc(c.label) + '">' + L.esc(c.label) + (on ? (tableSort.dir > 0 ? ' \u25b2' : ' \u25bc') : '') + '</th>';
     }).join('') + '</tr></thead><tbody>' + horses.map(function (c) {
-      return '<tr class="hr-trow" data-life="' + L.esc(c.life) + '">' + cols.map(function (col) {
+      return '<tr class="hr-trow" data-life="' + L.esc(c.life) + '">' + (bulkMode ? '<td>' + bulkBoxHtml(c.life, c.info.name) + '</td>' : '') + cols.map(function (col) {
         var v = col.get(c);
         if (col.key === 'name') return '<td><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(c.life) + '">' + L.esc(v) + '</button></td>';
         return '<td' + (col.num ? ' class="num mono"' : '') + '>' + (v === '' || v == null ? '\u2014' : L.esc(v)) + '</td>';
@@ -2375,14 +2387,14 @@
     if (!horses.length) {
       return html + removedHorsesHtml() + '<div class="empty"><h3>No other horses yet</h3><p>Open a horse that isn\'t yours on Horse Reality and choose "Add to ledger" in the box that appears.</p></div>';
     }
-    html += '<div class="card">';
+    html += bulkBarHtml() + '<div class="card">';
     horses.forEach(function (info) {
       var life = L.esc(info.lifeNumber);
       var pic = horsePictureUrl(info.lifeNumber);
       var detail = [info.breed, info.sex ? info.sex.charAt(0).toUpperCase() + info.sex.slice(1) : '', info.ownerName ? 'Owner: ' + info.ownerName : ''].filter(Boolean).join(' · ');
       html += '<div class="herd-row other-row' + goalClass(info.lifeNumber) + '">' +
         goalStripHtml(info.lifeNumber) + '<div class="herd-pic">' + (pic ? '<img src="' + L.esc(pic) + '" alt="" width="200" height="200" loading="lazy" referrerpolicy="no-referrer">' : '<div class="nopic">No picture yet</div>') + picStarsHtml(info.lifeNumber) + '</div>' +
-        '<div class="name" data-label="Horse"><span><button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span></span>' + (info.sold ? '<div class="name-tags"><span class="tag">Sold</span>' + saleTagsHtml(info.lifeNumber) + '</div>' : '') + '</div>' +
+        '<div class="name" data-label="Horse"><span>' + bulkBoxHtml(info.lifeNumber, info.name) + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span></span>' + (L.tagsOf(state, info.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(info.lifeNumber, false) + '</div>' : '') + (info.sold ? '<div class="name-tags"><span class="tag">Sold</span>' + saleTagsHtml(info.lifeNumber) + '</div>' : '') + '</div>' +
         '<div data-label="Details"><span>' + L.esc(detail || '—') + '</span>' + (info.sex === 'stallion' ? studFeeCompactHtml(info.lifeNumber) : '') + '</div>' +
         '<div>' + (info.sold ? '<button class="btn btn-sm" data-action="restore-horse" data-life="' + life + '" title="Set back to Active and return it to your lists">Restore</button>' : '<button class="btn btn-sm" data-action="untrack-horse" data-life="' + life + '">Remove</button>') + '</div>' +
       '</div>';
@@ -4460,12 +4472,12 @@
       }
       else if (action === 'bulk-toggle') { bulkMode = !bulkMode; if (!bulkMode) bulkSel = {}; render(); }
       else if (action === 'bulk-all') {
-        document.querySelectorAll('.herd-row').forEach(function (row) {
+        document.querySelectorAll('.herd-row, tr.hr-trow').forEach(function (row) {
           if (row.style.display === 'none') return;
           var cb = row.querySelector('input[data-action="bulk-pick"]');
           if (cb) { cb.checked = true; bulkSel[cb.getAttribute('data-life')] = true; }
         });
-        var bc = document.getElementById('bulk-count'); if (bc) bc.textContent = Object.keys(bulkSel).filter(function (k) { return bulkSel[k]; }).length + ' selected';
+        var bc = document.getElementById('bulk-count'); if (bc) bc.textContent = bulkCount() + ' selected';
       }
       else if (action === 'bulk-none') { bulkSel = {}; render(); }
       else if (action === 'bulk-add') { bulkApply(true); }
@@ -4782,7 +4794,7 @@
       else if (action === 'calc-stallion') { calcStallion = t.value; saveUi(); render(); }
       else if (action === 'bulk-pick') {
         bulkSel[t.getAttribute('data-life')] = !!t.checked;
-        var bc2 = document.getElementById('bulk-count'); if (bc2) bc2.textContent = Object.keys(bulkSel).filter(function (k) { return bulkSel[k]; }).length + ' selected';
+        var bc2 = document.getElementById('bulk-count'); if (bc2) bc2.textContent = bulkCount() + ' selected';
       }
       else if (action === 'calc-mare-text' || action === 'calc-stallion-text') {
         var isM = action === 'calc-mare-text', picked = calcResolveText(isM ? 'mare' : 'stallion', t.value);

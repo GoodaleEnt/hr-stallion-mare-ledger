@@ -3735,14 +3735,16 @@
   // considered (3 and older, not sold/retired, genetic potential known). Mares that are covered or in foal are left
   // out. Each result says whether the foal might fit your minimum Breed Total / conformation goals, judged from the
   // average of the two parents' genetic potential and top conformation. Split into your horses and other players'.
-  function pairIdeas(state, life, limit) {
+  // opts.young: a horse under 3 is judged as the breeder it will become, not turned away (for a horse being bought)
+  function pairIdeas(state, life, limit, opts) {
     life = String(life || '');
     var info = state.horseInfo && state.horseInfo[life];
     var out = { life: life, name: (info && info.name) || ('#' + life), kind: '', mine: [], other: [], error: '', hasGoal: false, notAvailable: 0, byNotes: 0 };
     var overallRules = overallNoteRules(state);
     if (horseNoteRules(state, life).noBreed) { out.error = 'no-breed'; return out; }
     if (!info || (info.sex !== 'mare' && info.sex !== 'stallion')) { out.error = 'unknown'; return out; }
-    if (isYoungInfo(info)) { out.error = 'young'; return out; }
+    out.young = isYoungInfo(info);
+    if (out.young && !(opts && opts.young)) { out.error = 'young'; return out; }
     var isMare = info.sex === 'mare';
     out.kind = isMare ? 'stallions' : 'mares';
     var goalSets = [goalsOf(state, 'mare'), goalsOf(state, 'stallion')];

@@ -3726,15 +3726,14 @@
     if (spec) { var pill = limitPillEl(spec, life, false); pill.style.marginLeft = '8px'; l1.appendChild(pill); }
     // the best crosses with your own horses
     var l2 = line(inner), ideas = null;
-    try { ideas = HRLib.pairIdeas(state, life, 3); } catch (e) { ideas = null; }
+    try { ideas = HRLib.pairIdeas(state, life, 3, { young: true }); } catch (e) { ideas = null; }
     var label = document.createElement('span'); label.style.cssText = 'font-weight:600;white-space:nowrap;';
     l2.appendChild(label);
     if (!ideas || ideas.error === 'unknown') { label.textContent = 'Crosses: not enough known about this horse yet.'; }
-    else if (ideas.error === 'young') { label.textContent = 'Crosses: too young to breed.'; }
     else if (ideas.error === 'no-breed') { label.textContent = 'Crosses: your notes say not to breed this horse.'; }
-    else if (!ideas.mine.length) { label.textContent = 'Crosses: no good partner found among your ' + ideas.kind + '.'; }
+    else if (!ideas.mine.length) { label.textContent = ideas.young ? 'Crosses once grown: not enough known about it yet to judge it as a future breeder (its genetic potential is needed).' : 'Crosses: no good partner found among your ' + ideas.kind + '.'; }
     else {
-      label.textContent = 'Best crosses with your ' + ideas.kind + ':';
+      label.textContent = (ideas.young ? 'Best crosses once grown, with your ' : 'Best crosses with your ') + ideas.kind + ':';
       ideas.mine.slice(0, 3).forEach(function (s, i) {
         var a = document.createElement('span');
         a.style.cssText = 'margin-left:8px;white-space:nowrap;cursor:help;';

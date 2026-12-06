@@ -1039,6 +1039,40 @@
     });
     return { urls: urls, bad: bad };
   }
+  // The gallery: every picture you have saved, each marked for the page background, the horse backdrop, both or neither.
+  // Older settings kept the two plain lists; they become the first gallery the first time it is read.
+  var BG_LIB_MAX = 30;
+  function bgNameFromUrl(u) {
+    var m = /\/([^\/?#]+)(?:[?#].*)?$/.exec(String(u || '').replace(/^https:\/\/[^\/]+/i, '')), n = m ? m[1] : '';
+    try { n = decodeURIComponent(n); } catch (e) { /* keep as it is */ }
+    n = n.replace(/\.(jpe?g|png|gif|webp)$/i, '').replace(/[-_]+/g, ' ').trim();
+    if (!n) { var h = /^https:\/\/([^\/]+)/i.exec(String(u || '')); n = h ? h[1] : 'Picture'; }
+    return n.slice(0, 40);
+  }
+  function bgLibraryOf(st) {
+    st = st || {};
+    if (Array.isArray(st.bgLibrary)) {
+      var seen = {};
+      return st.bgLibrary.filter(function (x) {
+        if (!x || !bgParse(x.url).urls.length || seen[x.url]) return false;
+        seen[x.url] = 1; return true;
+      }).slice(0, BG_LIB_MAX).map(function (x) { return { url: x.url, name: String(x.name || bgNameFromUrl(x.url)).slice(0, 40), page: !!x.page, horse: !!x.horse }; });
+    }
+    var out = [], by = {};
+    [['page', 'pageBgUrls'], ['horse', 'horseBgUrls']].forEach(function (w) {
+      bgParse(st[w[1]]).urls.forEach(function (u) {
+        var it = by[u];
+        if (!it) { it = by[u] = { url: u, name: bgNameFromUrl(u), page: false, horse: false }; out.push(it); }
+        it[w[0]] = true;
+      });
+    });
+    return out.slice(0, BG_LIB_MAX);
+  }
+  // the two lists the pages use, in text form (one address per line, up to ten each)
+  function bgListsOf(lib) {
+    function pick(k) { return lib.filter(function (x) { return x[k]; }).slice(0, BG_MAX).map(function (x) { return x.url; }).join('\n'); }
+    return { page: pick('page'), horse: pick('horse') };
+  }
   function bgBlur(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.min(50, Math.round(n * 10) / 10) : 0; }
   // ---------- sync between computers ----------
   // The ledger can keep a copy of itself (without the pictures) in a folder that Google Drive, OneDrive or Dropbox already
@@ -5308,6 +5342,10 @@
     syncBuild: syncBuild,
     syncSetValue: syncSetValue,
     syncCanon: syncCanon,
+    bgLibraryOf: bgLibraryOf,
+    bgListsOf: bgListsOf,
+    bgNameFromUrl: bgNameFromUrl,
+    BG_LIB_MAX: BG_LIB_MAX,
     bgParse: bgParse,
     bgBlur: bgBlur,
     BG_MAX: BG_MAX,

@@ -3556,6 +3556,45 @@
     html += preferredGenesHtml();
     return html + '</details>';
   }
+  // The background gallery: every picture saved, with a thumbnail, a name, and two buttons that put it behind the pages and / or the horses
+  var bgFilter = 'all', bgQuery = '', bgNote = '';
+  function bgLib() { return L.bgLibraryOf(state.settings || {}); }
+  function bgSave(lib) {
+    var lists = L.bgListsOf(lib);
+    state.settings.bgLibrary = lib; state.settings.pageBgUrls = lists.page; state.settings.horseBgUrls = lists.horse;
+    persist();
+  }
+  function bgGalleryHtml() {
+    var lib = bgLib(), np = lib.filter(function (x) { return x.page; }).length, nh = lib.filter(function (x) { return x.horse; }).length;
+    var html = '<div class="bg-gallery"><div class="bg-head"><strong>Gallery</strong><span class="notes-line" style="margin:0;">' + lib.length + ' of ' + L.BG_LIB_MAX + ' saved \u00b7 ' + np + ' for pages \u00b7 ' + nh + ' behind horses' + (np > 1 || nh > 1 ? ' \u00b7 where there are several, one is picked at random each time' : '') + '</span></div>' +
+      '<div class="bg-add"><input type="text" id="bg-add-url" placeholder="https://i.imgur.com/\u2026 (link to a picture)" aria-label="Picture address"><input type="text" id="bg-add-name" maxlength="40" placeholder="Name (optional)" aria-label="Picture name"><button type="button" class="btn btn-sm btn-primary" data-action="bg-add">Add to gallery</button></div>' +
+      (bgNote ? '<p class="notes-line" style="margin:6px 0 0;color:var(--danger);">' + L.esc(bgNote) + '</p>' : '');
+    if (lib.length > 3) {
+      html += '<div class="bg-filters">' + [['all', 'All'], ['page', 'On pages'], ['horse', 'Behind horses'], ['unused', 'Not used']].map(function (f) {
+        return '<button type="button" class="bg-chip' + (bgFilter === f[0] ? ' on' : '') + '" data-action="bg-filter" data-f="' + f[0] + '" aria-pressed="' + (bgFilter === f[0]) + '">' + f[1] + '</button>';
+      }).join('') + '<input type="search" data-action="bg-search" value="' + L.esc(bgQuery) + '" placeholder="Search names" aria-label="Search the gallery"></div>';
+    }
+    var q = bgQuery.trim().toLowerCase();
+    var shown = [];
+    lib.forEach(function (x, i) {
+      if (bgFilter === 'page' && !x.page) return;
+      if (bgFilter === 'horse' && !x.horse) return;
+      if (bgFilter === 'unused' && (x.page || x.horse)) return;
+      if (q && (x.name + ' ' + x.url).toLowerCase().indexOf(q) < 0) return;
+      shown.push({ x: x, i: i });
+    });
+    if (!lib.length) return html + '<p class="notes-line" style="margin:10px 0 0;">Nothing here yet. Paste the link of a picture above and add it, then press <em>Page</em> or <em>Horse</em> on it to use it.</p></div>';
+    if (!shown.length) return html + '<p class="notes-line" style="margin:10px 0 0;">No pictures match.</p></div>';
+    html += '<div class="bg-grid">' + shown.map(function (it) {
+      var x = it.x, i = it.i;
+      return '<div class="bg-card"><a class="bg-thumb" href="' + L.esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="Open the picture in a new tab"><img class="bg-img" src="' + L.esc(x.url) + '" loading="lazy" referrerpolicy="no-referrer" alt=""></a>' +
+        '<input type="text" class="bg-name" maxlength="40" data-action="bg-name" data-i="' + i + '" value="' + L.esc(x.name) + '" aria-label="Name">' +
+        '<div class="bg-acts"><button type="button" class="bg-chip' + (x.page ? ' on' : '') + '" data-action="bg-toggle" data-which="page" data-i="' + i + '" aria-pressed="' + !!x.page + '" title="Behind every Horse Reality page">Page</button>' +
+        '<button type="button" class="bg-chip' + (x.horse ? ' on' : '') + '" data-action="bg-toggle" data-which="horse" data-i="' + i + '" aria-pressed="' + !!x.horse + '" title="Behind the horse on its page">Horse</button>' +
+        '<button type="button" class="bg-chip bg-del" data-action="bg-remove" data-i="' + i + '" title="Remove from the gallery">Remove</button></div></div>';
+    }).join('') + '</div>';
+    return html + '</div>';
+  }
   // The on / off switches for what the ledger does on Horse Reality's pages and in the background, grouped by where they act.
   function pageSwitchesHtml() {
     var st = state.settings || {};
@@ -3564,13 +3603,6 @@
     }
     function group(title, intro, body) {
       return '<div class="card set-card"><h3>' + title + '</h3>' + (intro ? '<p class="notes-line" style="margin:0 0 8px;">' + intro + '</p>' : '') + body + '</div>';
-    }
-    function bgBox(which, text) {
-      var p = L.bgParse(text);
-      var note = p.urls.length ? p.urls.length + ' picture' + (p.urls.length === 1 ? '' : 's') + (p.urls.length > 1 ? ', one picked at random on each page' : '') : 'No pictures yet.';
-      if (p.bad.length) note += '<br><span style="color:var(--danger);">' + p.bad.length + ' line' + (p.bad.length === 1 ? ' is' : 's are') + ' not a usable address (it must start with https:// and have no spaces or brackets).</span>';
-      return '<textarea rows="3" style="width:100%;max-width:640px;font-size:12px;margin:4px 0 0 22px;" data-action="update-bg-urls" data-which="' + which + '" placeholder="https://i.imgur.com/… (one address per line, up to ' + L.BG_MAX + ')" aria-label="Picture addresses">' + L.esc(text || '') + '</textarea>' +
-        '<div class="notes-line" style="margin:2px 0 8px 22px;">' + note + '</div>';
     }
     return group('Horse pages and the ranch page', 'What the ledger adds to the horse pages and your ranch page.',
         tg('update-fit-banner', st.fitBanner !== false, 'Show a \u201cfits / doesn\u2019t fit my criteria\u201d summary on Horse Reality horse pages') +
@@ -3585,13 +3617,12 @@
         tg('update-breed-colours', st.breedCoColours !== false, 'Give each ancestor that is in both pedigrees its own colour and a Co-ancestor tag, the same on both sides')) +
       group('Drop-down lists', 'Horse Reality’s long horse and breed lists (the Breed page mares, Fitting Room, Foal Pastures, Market and task forms).',
         tg('update-typeahead', st.typeahead !== false, 'Let me type to search in those lists (lists of 8 or more entries)')) +
-      group('Backgrounds', 'Pictures of your own instead of the game’s: direct links to .jpg, .png or .gif files. Horse Reality only shows pictures from some sites (imgur.com, giphy.com and tinymce.com are safe), and a picture that cannot be loaded is simply not used. Reload a Horse Reality page after changing them.',
+      group('Backgrounds', 'Pictures of your own instead of the game\u2019s, kept in a gallery below: direct links to .jpg, .png or .gif files. Horse Reality only shows pictures from some sites (imgur.com, giphy.com and tinymce.com are safe), and a picture that cannot be loaded is simply not used. Reload a Horse Reality page after changing them.',
         tg('update-page-bg', !!st.pageBgOn, 'Use my own picture behind every Horse Reality page') +
-        bgBox('page', st.pageBgUrls) +
         '<div style="margin:0 0 8px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;"><label class="sub" style="font-size:13px;">Blur <input type="number" min="0" max="50" step="1" style="width:64px;" data-action="update-page-bg-blur" value="' + L.esc(String(L.bgBlur(st.pageBgBlur))) + '"> px</label>' +
-        tg('update-page-bg-skip', st.pageBgSkipCustom !== false, 'Leave players’ own profile backgrounds alone') + '</div>' +
-        tg('update-horse-bg', !!st.horseBgOn, 'Use my own picture behind the horse on its page (replaces the game’s standard backdrop, not one a horse has equipped)') +
-        bgBox('horse', st.horseBgUrls)) +
+        tg('update-page-bg-skip', st.pageBgSkipCustom !== false, 'Leave players\u2019 own profile backgrounds alone') + '</div>' +
+        tg('update-horse-bg', !!st.horseBgOn, 'Use my own picture behind the horse on its page (replaces the game\u2019s standard backdrop, not one a horse has equipped)') +
+        bgGalleryHtml()) +
       group('Saving and learning', 'Things the ledger does quietly while you browse.',
         tg('update-refresh-pictures', st.refreshPictures !== false, 'Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)', picturesStatusHtml()) +
         tg('update-learn', st.learn !== false, 'Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions')) +
@@ -4740,6 +4771,23 @@
       else if (action === 'toggle-import') { importingBreeding = !importingBreeding; importError = ''; render(); }
       else if (action === 'export-backup') { exportBackup(); }
       else if (action === 'sync-choose') { syncChoose(); }
+      else if (action === 'bg-add') {
+        var bu = document.getElementById('bg-add-url'), bn = document.getElementById('bg-add-name'), bp = L.bgParse(bu && bu.value), blib = bgLib();
+        if (bp.urls.length !== 1) bgNote = 'That is not a usable address: it must be one link that starts with https:// and has no spaces or brackets.';
+        else if (blib.some(function (x) { return x.url === bp.urls[0]; })) bgNote = 'That picture is already in the gallery.';
+        else if (blib.length >= L.BG_LIB_MAX) bgNote = 'The gallery is full (' + L.BG_LIB_MAX + '). Remove a picture to add another.';
+        else { blib.push({ url: bp.urls[0], name: String((bn && bn.value) || '').trim().slice(0, 40) || L.bgNameFromUrl(bp.urls[0]), page: false, horse: false }); bgNote = ''; bgSave(blib); return; }
+        render();
+      }
+      else if (action === 'bg-toggle') {
+        var tl = bgLib(), ti = Number(t.getAttribute('data-i')), tw = t.getAttribute('data-which');
+        if (tl[ti]) {
+          if (!tl[ti][tw] && tl.filter(function (x) { return x[tw]; }).length >= L.BG_MAX) { bgNote = 'Up to ' + L.BG_MAX + ' pictures can be used ' + (tw === 'page' ? 'on pages' : 'behind horses') + '. Turn one off first.'; render(); }
+          else { tl[ti][tw] = !tl[ti][tw]; bgNote = ''; bgSave(tl); }
+        }
+      }
+      else if (action === 'bg-remove') { var rl = bgLib(), ri = Number(t.getAttribute('data-i')); if (rl[ri]) { rl.splice(ri, 1); bgNote = ''; bgSave(rl); } }
+      else if (action === 'bg-filter') { bgFilter = t.getAttribute('data-f') || 'all'; render(); }
       else if (action === 'sync-now') { syncRun(true); }
       else if (action === 'sync-stop') { syncStop(); }
       else if (action === 'sync-force') { syncRun(true, true); }
@@ -5030,7 +5078,8 @@
       else if (action === 'update-horse-bg') { state.settings.horseBgOn = !!t.checked; persist(); }
       else if (action === 'update-page-bg-skip') { state.settings.pageBgSkipCustom = !!t.checked; persist(); }
       else if (action === 'update-page-bg-blur') { state.settings.pageBgBlur = L.bgBlur(t.value); persist(); }
-      else if (action === 'update-bg-urls') { state.settings[t.getAttribute('data-which') === 'horse' ? 'horseBgUrls' : 'pageBgUrls'] = t.value; persist(); }
+      else if (action === 'bg-name') { var bl = bgLib(), bi = Number(t.getAttribute('data-i')); if (bl[bi]) { bl[bi].name = String(t.value || '').trim().slice(0, 40) || L.bgNameFromUrl(bl[bi].url); bgSave(bl); } }
+      else if (action === 'bg-search') { bgQuery = t.value; render(); }
       else if (action === 'update-typeahead') { state.settings.typeahead = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-breed-colours') { state.settings.breedCoColours = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-show-warn') { state.settings.showEntryWarn = !!t.checked; notesOpen = true; persist(); }
@@ -5238,6 +5287,11 @@
     bringInImages();
   });
 
+  // a gallery picture that cannot be loaded is marked instead of showing a broken icon
+  document.addEventListener('error', function (e) {
+    var im = e.target;
+    if (im && im.classList && im.classList.contains('bg-img') && im.parentNode) { im.parentNode.classList.add('bad'); im.remove(); }
+  }, true);
   // Sync: remember the folder from last time, sync quietly once the page is up, and again when the tab comes back into view
   syncLoadMeta(function () {
     if (syncMeta && syncMeta.auto !== false) setTimeout(function () { syncRun(false); }, 3000);

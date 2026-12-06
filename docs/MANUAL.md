@@ -497,12 +497,13 @@ Horse Reality's horse and breed pickers are plain lists that can run to hundreds
 
 ## Your own backgrounds
 
-Two optional switches under **Settings → On Horse Reality → Backgrounds** let you put pictures of your own behind Horse Reality.
+**Settings → On Horse Reality → Backgrounds** lets you put pictures of your own behind Horse Reality, kept in a **gallery** of thumbnails.
 
-- **Behind every Horse Reality page** replaces the site's scenery with your picture, fixed in place so it does not scroll. Set a **Blur** (0 to 50 pixels) to soften it so the page stays easy to read. **Leave players' own profile backgrounds alone** (on by default) keeps a player's profile page looking the way they set it up.
-- **Behind the horse on its page** replaces the game's standard backdrop on a horse's picture. A background the horse has equipped is never replaced, and other pages are not touched.
-
-Each box takes **direct links to pictures** (ending in .jpg, .png or .gif), **one per line, up to 10**; one of them is picked at random each time a page loads. Only https:// addresses with no spaces or brackets are accepted; a line that is not usable is flagged under the box. Horse Reality only lets its pages show pictures from some sites, so keep yours on imgur.com, giphy.com or tinymce.com. A picture is only used once it has loaded, so a blocked or broken link never leaves the page blank. If HR Tools' own page background is also on, the ledger leaves the page alone, so use one or the other. Reload a Horse Reality page after changing these settings.
+- **The switches.** **Behind every Horse Reality page** replaces the site's scenery with your picture, fixed in place so it does not scroll; set a **Blur** (0 to 50 pixels) to soften it so the page stays easy to read, and leave **Leave players' own profile backgrounds alone** on (the default) so a player's profile page keeps the look they set up. **Behind the horse on its page** replaces the game's standard backdrop on a horse's picture; a background the horse has equipped is never replaced, and other pages are not touched.
+- **The gallery.** Paste the link of a picture into the box, give it a name if you like (otherwise it is named after the file) and press **Add to gallery**. Each picture is a card with its thumbnail (click it to open the picture), a name you can edit, and three buttons: **Page** and **Horse** put it behind the pages and / or the horses (lit when on), **Remove** takes it out. Where more than one picture is switched on for a place, **one is picked at random each time a page loads**. The gallery holds up to 30 pictures and up to 10 can be on for each place. With more than three pictures, buttons above the grid show **All**, **On pages**, **Behind horses** or **Not used**, and a box searches the names. A picture that cannot be loaded shows *Cannot load this picture*.
+- **Links.** Use direct links to pictures (ending in .jpg, .png or .gif), starting with https:// and without spaces or brackets. Horse Reality only lets its pages show pictures from some sites, so keep yours on imgur.com, giphy.com or tinymce.com; a picture that shows in the gallery can still be blocked on Horse Reality's own pages, in which case it is simply not used. A picture is only used once it has loaded, so a blocked or broken link never leaves the page blank.
+- **HR Tools.** If HR Tools' own page background is also on, the ledger leaves the page alone, so use one or the other. The ledger has no library of ready-made backgrounds; the gallery is for your own.
+- Reload a Horse Reality page after changing any of this. Older lists of addresses you had entered become your first gallery automatically.
 
 ## Sync between computers
 

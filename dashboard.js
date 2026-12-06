@@ -3341,7 +3341,7 @@
       return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--border);padding:8px 0;">' +
         '<select data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="kind" aria-label="Field">' + kinds.map(function (k) { return '<option value="' + k[0] + '"' + (p.kind === k[0] ? ' selected' : '') + '>' + L.esc(k[1]) + '</option>'; }).join('') + '</select>' +
         '<input type="text" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="title" value="' + L.esc(p.title) + '" placeholder="Name of the preset" style="flex:1 1 160px;min-width:120px;">' +
-        '<input type="text" class="mono" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="template" value="' + L.esc(p.template) + '" placeholder="e.g. {ln}|{hidden}" style="flex:2 1 260px;min-width:160px;">' +
+        '<input type="text" class="mono" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="template" value="' + L.esc(p.template) + '" placeholder="e.g. {id}|{hidden}" style="flex:2 1 260px;min-width:160px;">' +
         '<button type="button" class="btn btn-sm" data-action="preset-del" data-id="' + L.esc(p.id) + '">Remove</button></div>';
     }).join('');
     return '<details class="card" style="padding:14px 16px;margin-bottom:14px;"><summary style="cursor:pointer;font-weight:600;">Presets for the Update horse form on Horse Reality (' + list.length + ')</summary>' +

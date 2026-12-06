@@ -2943,7 +2943,7 @@
   // private notes or the public notes. settings.presets = [{ id, kind, title, template }] (the defaults below until you change them).
   var PRESET_KINDS = [['name', 'Change name'], ['tagline', 'Change tagline'], ['private', 'Private notes'], ['public', 'Public notes']];
   var PRESET_TOKENS = [
-    ['ln', 'life number'], ['name', 'its name'], ['tagline', 'counts|GP|BT|top score, like 1+G|9A|2BA|557|63|71.286'], ['counts', 'stat counts, like 1+G|9A|2BA'],
+    ['ln', 'life number'], ['id', 'life number, or the name already in the field when it has no life number in it'], ['name', 'its name'], ['tagline', 'counts|GP|BT|top score, like 1+G|9A|2BA|557|63|71.286'], ['counts', 'stat counts, like 1+G|9A|2BA'],
     ['gp', 'genetic potential'], ['bt', 'Breed Total (rounded)'], ['bt1', 'Breed Total, one decimal'], ['conf', 'top conformation score'], ['high', 'highest score, 2 decimals'],
     ['low', 'lowest score, 2 decimals'], ['range', 'high minus low'], ['health', 'five health letters, like GEGGG'], ['fertility', 'fertility letter'],
     ['earned', 'total earned (stud fees + competition winnings), like 12,500 HRC'], ['studearned', 'stud fees earned'], ['compearned', 'competition winnings you entered'],
@@ -2954,10 +2954,10 @@
   ];
   function defaultPresets() {
     return [
-      { id: 'd-name', kind: 'name', title: 'Number + hidden genes', template: '{ln}|{hidden}' },
-      { id: 'd-genes', kind: 'name', title: 'Number + genes that show (E¹ A¹ nd1¹)', template: '{ln}|{genes}' },
-      { id: 'd-colour', kind: 'name', title: 'Number + tested colours', template: '{ln}|{colour}' },
-      { id: 'd-icons', kind: 'name', title: 'Number + predicate icons + clean pedigree', template: '{ln}|{preds}{clean}' },
+      { id: 'd-name', kind: 'name', title: 'Number + hidden genes', template: '{id}|{hidden}' },
+      { id: 'd-genes', kind: 'name', title: 'Number + genes that show (E¹ A¹ nd1¹)', template: '{id}|{genes}' },
+      { id: 'd-colour', kind: 'name', title: 'Number + tested colours', template: '{id}|{colour}' },
+      { id: 'd-icons', kind: 'name', title: 'Number + predicate icons + clean pedigree', template: '{id}|{preds}{clean}' },
       { id: 'd-tagline', kind: 'tagline', title: 'Stats tagline (HRToolkit style)', template: '{tagline}' },
       { id: 'd-private', kind: 'private', title: 'Score range + health', template: '{high}-{low}|{health}' },
       { id: 'd-public', kind: 'public', title: 'Breeding summary', template: 'GP {gp} \u00b7 BT {bt1} \u00b7 top conformation {conf} \u00b7 {counts}' },
@@ -3076,7 +3076,15 @@
     });
     return out;
   }
-  function presetTokens(state, life) {
+  // {id}: the life number, unless the name field already holds a real name. current = what is in the field now (or the saved
+  // name); when it has no life number in it, the name part is kept (the text before a "|"), so a real name keeps its own symbols.
+  function presetId(state, life, current) {
+    var base = String(current == null ? '' : current).trim();
+    if (!base || base.indexOf(life) > -1) return life;
+    var name = base.split('|')[0].trim();
+    return name || life;
+  }
+  function presetTokens(state, life, current) {
     life = String(life || '');
     var info = (state.horseInfo && state.horseInfo[life]) || {}, meta = (state.horseMeta && state.horseMeta[life]) || {};
     var hi = bestConformation(meta).best, lo = Number(meta.confLow) || 0, bt = horseBT(state, life), gp = Number(info.geneticPotential) || 0;
@@ -3085,7 +3093,7 @@
     var earn = horseEarnings(state, life);
     var tokens = {
       earned: moneyText(earn.total), studearned: moneyText(earn.stud), compearned: moneyText(earn.comp),
-      ln: life, name: info.name || '', counts: counts, gp: gp ? String(gp) : '', bt: bt > 0 ? String(Math.round(bt)) : '', bt1: fx(bt, 1), conf: hi > 0 ? String(Math.round(hi * 1000) / 1000) : '',
+      ln: life, id: presetId(state, life, current != null && String(current).trim() ? current : info.name), name: info.name || '', counts: counts, gp: gp ? String(gp) : '', bt: bt > 0 ? String(Math.round(bt)) : '', bt1: fx(bt, 1), conf: hi > 0 ? String(Math.round(hi * 1000) / 1000) : '',
       high: fx(hi, 2), low: fx(lo, 2), range: hi > 0 && lo > 0 && lo <= hi ? (hi - lo).toFixed(2) : '', health: healthLetters(info), fertility: fert,
       genes: genesText(state, life), allgenes: genesText(state, life, null, true), ext: genesText(state, life, ['E']), agouti: genesText(state, life, ['A']), hidden: hiddenGenesText(state, life), colour: info.testedColours || '', breed: info.breed || '', age: (function () { var m = effectiveAgeMonths(info); return m == null ? '' : formatAgeMonths(m); })(),
       sire: (info.sire && info.sire.name) || '', dam: (info.dam && info.dam.name) || '', discipline: String(info.training || '').split(',')[0].replace(/\s*-\s*Level.*$/i, '').trim()

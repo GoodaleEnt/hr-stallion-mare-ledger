@@ -629,6 +629,16 @@ Under the page's own top box, a **Cross check** box appears once a mare is picke
 - **Horses to limit**: which of your listed horses are on her side, his side or both (both means the foal would carry it twice), or a green *none in either pedigree*.
 - **Where the stallion can help the mare**: the traits where he is stronger, where both are weak, and where he could pull her down, with the overall differences. Open each horse's own page once so the ledger has its trait ratings.
 
+### Player Horses and Sales pages: fit and crosses under each horse
+
+On another player's **Horses** page (`/user/<number>/horses`) and **Sales** page (`/user/<number>/sales`), the ledger adds a box under each horse's own row:
+
+- **Would it lift your herd?** The box is coloured like the Market rows: gold when it would lift your herd and fits all your purchase criteria, green-to-red shading by how many criteria it fits when it would lift your herd, red when it would not. The chips show its GP, conformation, Breed Total and traits against your criteria (green tick or red cross), and hovering the box gives the full reasons.
+- **The limit-list pill** (*carries …* or *Clean pedigree*), when you have a Horses to limit list.
+- **Best crosses with your herd**: the best three of your own horses to cross it with (your mares for a stallion, your stallions for a mare), each with the expected foal's conformation, genetic potential and inbreeding; hover a cross for the reasons. A horse too young to breed, or one your notes say not to breed, says so instead.
+
+A bar above the list says how many of the page's horses the ledger already knows. Horses it has not seen get a short note, and the bar's **Load the rest** button fetches them one at a time (about one a second, up to 200 at a time; **Stop** ends it) and fills the boxes in as they arrive. On the Sales page each horse's number is read from its sale page first. Nothing is requested until you press the button.
+
 ### Pedigree back to the Foundation horses
 
 At the bottom of the pedigree and inbreeding results, **Pedigree back to the Foundation horses** follows each parent's ancestors as far back as the ledger can, not just three generations. Horse Reality shows three generations on a horse's page, so the ledger goes further by looking each ancestor up among the horses it has saved, and so on. A **Foundation horse** is one the game gives no sire and no dam. For each parent it shows how many generations are known, how many different ancestors there are, which Foundation horses were reached, and **how many lines are not traced back yet**: an ancestor whose page has not been opened has no known parents, so it is listed with a link; open it on Horse Reality once and its line is followed the next time you open the calculator. **Ancestors on both sides, in every generation** lists each ancestor the two parents share at any depth, with the generation on each side and how many times it appears. **+ limit** beside any horse adds it to your list of horses to limit, using its name as the reference.

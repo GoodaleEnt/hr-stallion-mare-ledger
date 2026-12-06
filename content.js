@@ -3610,6 +3610,198 @@
     });
   }
 
+  // ---- horse lists on a player's Horses and Sales pages (/user/<id>/horses, /user/<id>/sales) ----
+  // Under each horse's own row the ledger adds a box: its numbers against your criteria, whether it would lift your herd
+  // (the box is coloured like the Market rows), the limit-list pill, and the best crosses with your own horses. Horses the
+  // ledger has not seen yet are filled in on request: the bar above the list has a "Load the rest" button that fetches them
+  // one at a time (about one a second), so nothing is requested until you press it.
+  var LST_BOX = 'data-hr-box', LST_BAR = 'hr-lst-bar';
+  var lstSig = '', lstToken = 0, lstJob = { running: false, stop: false, done: 0, total: 0, note: '' };
+  function lstKind() { var m = /^\/user\/\d+\/(horses|sales)(?:\/|$)/.exec(location.pathname); return m ? m[1] : ''; }
+  function lstRows(kind) {
+    var out = [];
+    if (kind === 'horses') {
+      deepQueryAll('table tr').forEach(function (tr) {
+        var a = tr.querySelector('td.horse-name-cell a[href*="/horses/"]');
+        var m = a && /\/horses\/(\d+)/.exec(a.getAttribute('href') || '');
+        if (m) out.push({ el: tr, kind: kind, life: m[1], trade: '', name: (a.textContent || '').replace(/\s+/g, ' ').trim(), breed: ((tr.children[2] && tr.children[2].textContent) || '').replace(/\s+/g, ' ').trim() });
+      });
+    } else {
+      deepQueryAll('.sales-table-row').forEach(function (r) {
+        var a = r.querySelector('a.horse-name'), m = a && /\/market\/trade\/(\d+)/.exec(a.getAttribute('href') || '');
+        if (!m) return;
+        var br = r.querySelector('.horse-breed');
+        out.push({ el: r, kind: kind, life: '', trade: m[1], name: (a.textContent || '').replace(/\s+/g, ' ').trim(), breed: br && br.firstChild ? (br.firstChild.textContent || '').replace(/\s+/g, ' ').trim() : '' });
+      });
+    }
+    return out;
+  }
+  function lstLife(state, row) {
+    if (row.life) return row.life;
+    var t = state.marketTrades && state.marketTrades[row.trade];
+    if (t) return t;
+    var nm = /(?:^|\D)(\d{8})(?:\D|$)/.exec(row.name);
+    if (nm && state.horseInfo && state.horseInfo[nm[1]]) return nm[1];
+    var tries = [row.name, row.name.split(/\s*[/|]\s*/)[0], row.name.split(/\s+-\s+/)[0]], hits = [];
+    var want = HRLib.breedKeyOf(row.breed);
+    for (var i = 0; i < tries.length && hits.length !== 1; i++) {
+      var n = normName(tries[i]);
+      if (n.length < 3) continue;
+      hits = Object.keys(state.horseInfo || {}).filter(function (l) { var inf = state.horseInfo[l]; return normName(inf.name) === n && (!row.breed || HRLib.breedKeyOf(inf.breed) === want); });
+    }
+    return hits.length === 1 ? hits[0] : '';
+  }
+  function lstFit(state, life) {
+    var b = HRLib.herdBenefit(state, life), fs = HRLib.fitSummary(state, life), c = fs.counts || { total: 0, matched: 0, missing: [] };
+    var judged = c.total > 0, good = b.verdict === 'helps' || b.verdict === 'maybe';
+    if (b.verdict === 'unknown') return { st: '', head: 'Not enough of your herd of this breed saved to compare it with', frac: 1 };
+    var frac = judged ? c.matched / c.total : 1, all = judged && c.matched === c.total;
+    var st = good && all ? 'gold' : good ? 'lifts' : 'no';
+    var head = st === 'gold' ? '\u2713 Would lift your herd and fits all ' + c.total + ' of your criteria' :
+      good ? '\u2191 Would lift your herd; fits ' + c.matched + ' of ' + c.total + ' criteria' + (c.missing && c.missing.length ? ' (missing ' + c.missing.slice(0, 3).join(', ') + ')' : '') : '\u2717 Would not lift your herd';
+    return { st: st, head: head, frac: frac };
+  }
+  function lstBox(state, row, life, me) {
+    var info = state.horseInfo && state.horseInfo[life];
+    var inner = document.createElement('div');
+    inner.style.cssText = 'margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
+    function line(parent) { var d = document.createElement('div'); d.style.cssText = 'margin:1px 0;'; parent.appendChild(d); return d; }
+    if (!info || info.geneticPotential == null) {
+      line(inner).textContent = 'HR Ledger: this horse is not in the ledger yet' + (row.kind === 'sales' && !life ? ' (its horse number is read from its sale page)' : '') + '. Use \u201cLoad the rest\u201d in the bar above, or open it once.';
+      return inner;
+    }
+    if (me && String(info.ownerName || '').trim().toLowerCase() === me) { line(inner).textContent = 'HR Ledger: one of your own horses.'; return inner; }
+    var fit = lstFit(state, life);
+    if (fit.st) paintRow(inner, fit.st, fit.frac, false);
+    var l1 = line(inner);
+    var head = document.createElement('strong'); head.textContent = fit.head; l1.appendChild(head);
+    var ri = null; try { ri = HRLib.marketRowInfo(state, life, {}); } catch (e) { ri = null; }
+    if (ri) {
+      ri.chips.forEach(function (c) {
+        var sp = document.createElement('span');
+        sp.textContent = c.label + ' ' + c.text + (c.ok === true ? ' \u2713' : c.ok === false ? ' \u2717' : '');
+        sp.style.cssText = 'display:inline-block;margin:0 0 0 6px;padding:0 6px;border-radius:9px;color:#fff;font-weight:600;background:' + (c.ok === true ? '#1E8449' : c.ok === false ? '#C0281E' : '#6E7260') + ';';
+        l1.appendChild(sp);
+      });
+      inner.title = ri.hover;
+    }
+    var spec = null; try { spec = limitPillSpec(state, life); } catch (e) { spec = null; }
+    if (spec) { var pill = limitPillEl(spec, life, false); pill.style.marginLeft = '8px'; l1.appendChild(pill); }
+    // the best crosses with your own horses
+    var l2 = line(inner), ideas = null;
+    try { ideas = HRLib.pairIdeas(state, life, 3); } catch (e) { ideas = null; }
+    var label = document.createElement('span'); label.style.cssText = 'font-weight:600;white-space:nowrap;';
+    l2.appendChild(label);
+    if (!ideas || ideas.error === 'unknown') { label.textContent = 'Crosses: not enough known about this horse yet.'; }
+    else if (ideas.error === 'young') { label.textContent = 'Crosses: too young to breed.'; }
+    else if (ideas.error === 'no-breed') { label.textContent = 'Crosses: your notes say not to breed this horse.'; }
+    else if (!ideas.mine.length) { label.textContent = 'Crosses: no good partner found among your ' + ideas.kind + '.'; }
+    else {
+      label.textContent = 'Best crosses with your ' + ideas.kind + ':';
+      ideas.mine.slice(0, 3).forEach(function (s, i) {
+        var a = document.createElement('span');
+        a.style.cssText = 'margin-left:8px;white-space:nowrap;cursor:help;';
+        var f = s.foal || {};
+        a.textContent = (i + 1) + '. ' + s.name + ' (foal ' + (f.conf != null ? f.conf + ' conf, ' : '') + 'GP ' + f.gp + (s.coi ? ', COI ' + s.coi + '%' : '') + ')';
+        a.title = (s.reasons || []).join('\n');
+        l2.appendChild(a);
+      });
+    }
+    return inner;
+  }
+  function lstBar(rows, state) {
+    var bar = document.getElementById(LST_BAR);
+    var known = rows.filter(function (r) { var l = lstLife(state, r), i = l && state.horseInfo[l]; return i && i.geneticPotential != null; }).length;
+    var first = rows[0] && rows[0].el;
+    if (!first) return;
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = LST_BAR;
+      bar.style.cssText = 'margin:6px 0;padding:6px 10px;border-radius:6px;background:#46592C;color:#fff;font:13px/1.5 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
+      var tbl = first.closest('table');
+      if (tbl) tbl.parentNode.insertBefore(bar, tbl); else first.parentNode.insertBefore(bar, first);
+    }
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    var t = document.createElement('span');
+    t.textContent = 'HR Ledger \u2014 ' + known + ' of ' + rows.length + ' horses are in the ledger' + (lstJob.running ? ' \u00b7 loading ' + lstJob.done + ' of ' + lstJob.total + '\u2026' : '') + (lstJob.note ? ' \u00b7 ' + lstJob.note : '');
+    bar.appendChild(t);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = 'padding:2px 10px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:600 12.5px system-ui,sans-serif;cursor:pointer;';
+    if (lstJob.running) { btn.textContent = 'Stop'; btn.addEventListener('click', function () { lstJob.stop = true; }); bar.appendChild(btn); }
+    else if (known < rows.length) { btn.textContent = 'Load the rest'; btn.addEventListener('click', function () { lstLoadRest(); }); bar.appendChild(btn); }
+  }
+  function lstRender(force) {
+    var kind = lstKind();
+    if (!kind) return;
+    var rows = lstRows(kind);
+    if (!rows.length) return;
+    HRStorage.peekState(function (state) {
+      var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, lstJob.running ? lstJob.done : 'idle'].join('#');
+      if (!force && sig === lstSig && document.getElementById(LST_BAR)) return;
+      lstSig = sig;
+      var token = ++lstToken, me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+      lstBar(rows, state);
+      var i = 0;
+      (function step() {
+        if (token !== lstToken) return;
+        for (var n = 0; n < 5 && i < rows.length; n++, i++) {
+          var r = rows[i], life = lstLife(state, r), next = r.el.nextElementSibling;
+          if (next && next.hasAttribute(LST_BOX)) next.remove();
+          var inner = lstBox(state, r, life, me), box;
+          if (r.kind === 'horses') {
+            box = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 12; td.style.padding = '0 6px'; td.appendChild(inner); box.appendChild(td);
+          } else {
+            box = document.createElement('div'); box.className = 'row'; var col = document.createElement('div'); col.className = 'col-12'; col.appendChild(inner); box.appendChild(col);
+          }
+          box.setAttribute(LST_BOX, '1');
+          r.el.parentNode.insertBefore(box, r.el.nextSibling);
+        }
+        if (i < rows.length) setTimeout(step, 0);
+      })();
+    });
+  }
+  function lstFetchInfo(id) {
+    return Promise.all([
+      fetchHorseJson('/api/player/horse/' + id).catch(function () { return null; }),
+      fetchHorseJson('/api/player/horse/' + id + '/passport').catch(function () { return null; })
+    ]).then(function (res) {
+      var info = safeExtract(function () { return buildHorseInfoFromApi(id, res[0], res[1]); }, null);
+      if (info) mergeHorseInfo(info);
+      return !!info;
+    });
+  }
+  function lstLoadRest() {
+    if (lstJob.running) return;
+    var kind = lstKind();
+    if (!kind) return;
+    HRStorage.getState(function (state) {
+      var rows = lstRows(kind), todo = [];
+      rows.forEach(function (r) {
+        var l = lstLife(state, r), i = l && state.horseInfo[l];
+        if (!i || i.geneticPotential == null) todo.push({ life: l, trade: r.trade });
+      });
+      todo = todo.slice(0, 200);
+      if (!todo.length) return;
+      lstJob = { running: true, stop: false, done: 0, total: todo.length, note: '' };
+      lstSig = ''; lstRender(true);
+      var path = location.pathname, idx = 0;
+      function finish(note) { lstJob.running = false; lstJob.note = note || ''; lstSig = ''; setTimeout(function () { lstRender(true); }, 600); }
+      (function next() {
+        if (lstJob.stop || location.pathname !== path || !storageAlive()) { finish(lstJob.stop ? 'stopped' : ''); return; }
+        if (idx >= todo.length) { finish('done'); return; }
+        var t = todo[idx++];
+        var getLife = t.life ? Promise.resolve(t.life) : fetch('/market/trade/' + t.trade, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+          var m = /\/horses\/(\d{6,10})/.exec(html || ''); if (m) rememberTrade(t.trade, m[1]); return m ? m[1] : '';
+        }).catch(function () { return ''; });
+        getLife.then(function (life) { return life ? lstFetchInfo(life) : false; }).then(function () {
+          lstJob.done++;
+          if (lstJob.done % 4 === 0) { lstSig = ''; setTimeout(function () { lstRender(true); }, 500); }
+          setTimeout(next, 1000);
+        });
+      })();
+    });
+  }
+
   function onPageReady() {
     scheduleFit();
     scheduleMarket();
@@ -3625,6 +3817,7 @@
     injectLedgerButton();
     injectLimitPill();
     decoratePedigree();
+    lstRender();
     healOwnedStubs();
     scrapeHealth();
     scrapeConfoStats();
@@ -3649,6 +3842,7 @@
     injectLedgerButton(); // put it back if the site's own scripts removed it
     injectLimitPill();
     decoratePedigree();
+    lstRender();
     scrapeFoalsTab();
     scrapeStatusPills();
     scrapeCoveredPanel();

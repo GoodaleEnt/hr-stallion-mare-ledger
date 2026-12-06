@@ -30,6 +30,7 @@ Click the toolbar icon to open the full dashboard — a proper tab, not a crampe
 - Manual add/edit for anything the auto-capture misses, plus a JSON import box for backfilling history
 - **Export Backup / Restore Backup** — save your entire ledger as a JSON file, and restore it later on this or another machine
 - **Sync between computers** — keep the ledger the same on several computers through a folder that Google Drive, OneDrive or Dropbox already syncs; no account, merged record by record with clashes listed (Settings → General)
+- **Stud book** — pick which of your stallions are at stud, add terms for guests and your Discord, then copy the list for Discord or the forum or save it as a web page; built from the fees and scores already in the ledger, nothing uploaded (Stud book tab)
 
 ## Installing
 

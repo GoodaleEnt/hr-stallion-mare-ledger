@@ -4714,6 +4714,156 @@
     return lines.join('\n');
   }
 
+  // ---------- stud book: a shareable list of your stallions at stud ----------
+  // The same idea as HRToolkit's Stud Listings, without an account or a server: you choose which of your stallions are listed,
+  // add looking-for-guests terms, and the ledger writes the list as text (to paste into Discord or the forum) or as a web page
+  // file you can keep or send. Fees and scores come from what the ledger has already read from each stallion's page.
+  var STUDBOOK_MAX = { note: 500, discord: 40, lfg: 200, template: 300 };
+  // "|" splits the stat line into parts; a part whose values are all empty is left out, so a stallion without a score shows no blank.
+  var STUDBOOK_TEMPLATE = 'GP {gp} | BT {at_bt_r1} | Top conformation {at_hs_r3} | Fertility {fertility} | COI {coi} | Colours {tested_colours}';
+  var STUDBOOK_STALE_DAYS = 30; // HRToolkit lets a listing lapse after 30 days; here a fee not read for that long is flagged
+  function studBookClean(v, max) {
+    return Array.from(String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim()).slice(0, max).join('');
+  }
+  function studBookProfile(state) {
+    var s = (state.settings && state.settings.studBook) || {};
+    var tpl = studBookClean(s.template, STUDBOOK_MAX.template);
+    return {
+      player: String((state.settings && state.settings.myUsername) || '').trim(),
+      note: studBookClean(s.note, STUDBOOK_MAX.note), discord: studBookClean(s.discord, STUDBOOK_MAX.discord).replace(/\n/g, ' '),
+      lfgTerms: studBookClean(s.lfgTerms, STUDBOOK_MAX.lfg).replace(/\n/g, ' '), template: tpl || STUDBOOK_TEMPLATE, customTemplate: !!tpl && tpl !== STUDBOOK_TEMPLATE
+    };
+  }
+  function studBookProfileSet(state, patch) {
+    if (!state.settings) state.settings = {};
+    var cur = Object.assign({}, state.settings.studBook), changed = false;
+    Object.keys(patch || {}).forEach(function (k) {
+      var max = STUDBOOK_MAX[k === 'lfgTerms' ? 'lfg' : k];
+      if (!max) return;
+      var v = studBookClean(patch[k], max);
+      if (k !== 'note' && k !== 'template') v = v.replace(/\n/g, ' ');
+      if (k === 'template' && v === STUDBOOK_TEMPLATE) v = '';
+      if ((cur[k] || '') !== v) { cur[k] = v; changed = true; }
+    });
+    if (changed) state.settings.studBook = cur;
+    return changed;
+  }
+  // What is saved on a stallion: { listed, lfg (open to looking-for-guests), terms (his own, else the estate's are used) }
+  function studListingOf(state, life) {
+    var m = state.horseMeta && state.horseMeta[life], l = (m && m.studListing) || {};
+    return { listed: l.listed === true, lfg: l.lfg === true, terms: studBookClean(l.terms, STUDBOOK_MAX.lfg).replace(/\n/g, ' ') };
+  }
+  function studListingSet(state, life, patch) {
+    life = String(life || '');
+    if (!life) return false;
+    var cur = studListingOf(state, life), next = Object.assign({}, cur);
+    if (patch && 'listed' in patch) next.listed = patch.listed === true;
+    if (patch && 'lfg' in patch) next.lfg = patch.lfg === true;
+    if (patch && 'terms' in patch) next.terms = studBookClean(patch.terms, STUDBOOK_MAX.lfg).replace(/\n/g, ' ');
+    if (JSON.stringify(cur) === JSON.stringify(next)) return false;
+    if (!state.horseMeta) state.horseMeta = {};
+    var meta = state.horseMeta[life] = Object.assign({}, state.horseMeta[life]);
+    if (!next.listed && !next.lfg && !next.terms) delete meta.studListing; else meta.studListing = next;
+    return true;
+  }
+  // The stat line: the template's parts (split at "|") with the values filled in; a part with nothing to show is left out.
+  function studBookSegments(template, tokens) {
+    return String(template || '').split('|').map(function (seg) {
+      var used = 0, filled = 0;
+      var out = seg.replace(/\{([\w+\-]+)\}/g, function (m) {
+        var v = presetRender(m, tokens);
+        used++;
+        if (v !== m && v !== '') filled++;
+        return v === m ? '' : v;
+      });
+      out = out.replace(/\s+/g, ' ').trim();
+      return !out || (used && !filled) ? null : out;
+    }).filter(Boolean);
+  }
+  function studBookDaysAgo(iso) {
+    var t = Date.parse(String(iso || ''));
+    return isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 86400000)) : null;
+  }
+  // Your stallions that can be listed: owned, with a life number, not retired, sold or dead. Listed ones first, then by name.
+  function studBookStallions(state) {
+    var out = [];
+    (state.stallions || []).forEach(function (s) {
+      var life = s.lifeNumber ? String(s.lifeNumber) : '';
+      if (!life || s.owned === false) return;
+      var meta = (state.horseMeta && state.horseMeta[life]) || {}, info = (state.horseInfo && state.horseInfo[life]) || {};
+      var status = (meta.status && meta.status !== 'Active') ? meta.status : (s.status || 'Active');
+      if (/^(retired|sold|deceased|dead)$/i.test(status)) return;
+      if (/gelding/i.test(String(info.sex || ''))) return;
+      if (out.some(function (x) { return x.life === life; })) return;
+      out.push({ life: life, rec: s, listing: studListingOf(state, life) });
+    });
+    return out.sort(function (a, b) {
+      if (a.listing.listed !== b.listing.listed) return a.listing.listed ? -1 : 1;
+      return String(a.rec.name || '').localeCompare(String(b.rec.name || ''));
+    });
+  }
+  function studBookEntry(state, item) {
+    var life = item.life, s = item.rec, info = (state.horseInfo && state.horseInfo[life]) || {}, meta = (state.horseMeta && state.horseMeta[life]) || {};
+    var profile = studBookProfile(state), tok = presetTokens(state, life, info.name || s.name);
+    var pub = feeObj(s, 'Public');
+    if (!hasAny(pub) && meta.studTerms && meta.studTerms.public) pub = meta.studTerms.public;
+    var fee = priceList(pub), seen = (meta.studTerms && meta.studTerms.seenAt) || '';
+    var terms = item.listing.lfg ? (item.listing.terms || profile.lfgTerms) : '';
+    var warnings = [], age = studBookDaysAgo(seen);
+    if (!info.name) warnings.push('His page has not been saved yet, so scores and colours are missing. Open his page on Horse Reality.');
+    if (!fee) warnings.push(hasAny(feeObj(s, 'Private')) ? 'Only a private fee is saved. A stud book lists public studs only.' : 'No public stud fee saved. Open his page on Horse Reality so it is read.');
+    else if (age != null && age > STUDBOOK_STALE_DAYS) warnings.push('His fee was last read ' + age + ' days ago. Open his page to refresh it.');
+    if (item.listing.lfg && !terms) warnings.push('Open to looking-for-guests but no terms are written (his own, or the estate\'s default).');
+    return {
+      // a name written with presets ("Name|tags") is shown as just the name
+      life: life, name: String(info.name || s.name || '').split('|')[0].trim() || ('#' + life), breed: info.breed || s.breed || '', url: 'https://www.horsereality.com/horses/' + life + '/',
+      parts: studBookSegments(profile.template, tok), fee: fee, seen: seen, lfg: item.listing.lfg, terms: terms, warnings: warnings
+    };
+  }
+  function studBookEntries(state, onlyListed) {
+    return studBookStallions(state).filter(function (it) { return !onlyListed || it.listing.listed; }).map(function (it) { return studBookEntry(state, it); });
+  }
+  // Plain text that reads well on Discord (bold with **) and anywhere else.
+  function studBookText(state) {
+    var p = studBookProfile(state), list = studBookEntries(state, true), lines = [];
+    lines.push('**' + (p.player ? p.player + '\'s stud book' : 'Stud book') + '**' + (p.discord ? ' · Discord: ' + p.discord : ''));
+    if (p.note) lines.push(p.note);
+    if (p.lfgTerms) lines.push('Looking for guests: ' + p.lfgTerms);
+    if (!list.length) lines.push('', '(No stallions are listed yet.)');
+    list.forEach(function (e) {
+      lines.push('', '**' + e.name + '**' + (e.breed ? ' — ' + e.breed : '') + (e.fee ? ' — public stud ' + e.fee : ''));
+      if (e.parts.length) lines.push(e.parts.join(' · '));
+      if (e.lfg) lines.push('Open to guests' + (e.terms ? ': ' + e.terms : ''));
+      lines.push('<' + e.url + '>');
+    });
+    return lines.join('\n');
+  }
+  // A page you can save and open anywhere: no scripts, no outside files; follows the reader's light or dark setting.
+  function studBookHtml(state) {
+    var p = studBookProfile(state), list = studBookEntries(state, true), today = todayStr();
+    var h = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(p.player ? p.player + '\'s stud book' : 'Stud book') + '</title><style>' +
+      ':root{color-scheme:light dark;--bg:#faf8f4;--card:#fff;--ink:#2b2622;--mute:#6f665d;--line:#e4ddd2;--accent:#8a5a2b;--on:#fff}' +
+      '@media (prefers-color-scheme:dark){:root{--bg:#1d1a17;--card:#27231f;--ink:#efe9e0;--mute:#a79d90;--line:#3a342e;--accent:#d9a066;--on:#1d1a17}}' +
+      'body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,Segoe UI,Roboto,sans-serif}main{max-width:760px;margin:0 auto;padding:32px 20px 64px}' +
+      'h1{font-size:30px;line-height:1.2;margin:0 0 8px}.lead{color:var(--mute);margin:0 0 8px}.terms{margin:16px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card)}' +
+      'article{margin:24px 0 0;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.06)}' +
+      'article h2{font-size:21px;margin:0}article h2 a{color:inherit;text-decoration:none}article h2 a:hover{text-decoration:underline}.breed{color:var(--mute);margin:2px 0 0}' +
+      '.fee{display:inline-block;margin:12px 0 0;padding:4px 12px;border-radius:999px;background:var(--accent);color:var(--on);font-weight:600}' +
+      'ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:14px 0 0;padding:0}li{padding:3px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px}' +
+      '.lfg{margin:14px 0 0;color:var(--mute)}.lfg b{color:var(--ink)}footer{margin-top:40px;color:var(--mute);font-size:13px}</style></head><body><main>' +
+      '<h1>' + esc(p.player ? p.player + '\'s stud book' : 'Stud book') + '</h1>' +
+      (p.discord ? '<p class="lead">Discord: ' + esc(p.discord) + '</p>' : '') + (p.note ? '<p class="lead">' + esc(p.note).replace(/\n/g, '<br>') + '</p>' : '') +
+      (p.lfgTerms ? '<p class="terms"><b>Looking for guests:</b> ' + esc(p.lfgTerms) + '</p>' : '');
+    if (!list.length) h += '<p class="lead" style="margin-top:24px">No stallions are listed yet.</p>';
+    list.forEach(function (e) {
+      h += '<article><h2><a href="' + esc(e.url) + '">' + esc(e.name) + '</a></h2>' + (e.breed ? '<p class="breed">' + esc(e.breed) + '</p>' : '') +
+        (e.fee ? '<div class="fee">Public stud ' + esc(e.fee) + '</div>' : '') +
+        (e.parts.length ? '<ul>' + e.parts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        (e.lfg ? '<p class="lfg"><b>Open to guests</b>' + (e.terms ? ': ' + esc(e.terms) : '') + '</p>' : '') + '</article>';
+    });
+    return h + '<footer>Made with HR Stallion &amp; Mare Ledger on ' + esc(fmtDate(today)) + '. Fees and scores are as last read from each stallion\'s page on Horse Reality.</footer></main></body></html>';
+  }
+
   // ---------- foal results vs. what the parents predicted ----------
   // A foal's score (out of 100) against the average top conformation score of its two parents, for foals whose
   // parents both have a saved show score. Positive = the foal scored above its parents' average.
@@ -5319,6 +5469,10 @@
     moneySummary: moneySummary,
     feeChanges: feeChanges,
     adText: adText,
+    STUDBOOK_MAX: STUDBOOK_MAX, STUDBOOK_TEMPLATE: STUDBOOK_TEMPLATE, STUDBOOK_STALE_DAYS: STUDBOOK_STALE_DAYS,
+    studBookProfile: studBookProfile, studBookProfileSet: studBookProfileSet, studListingOf: studListingOf, studListingSet: studListingSet,
+    studBookSegments: studBookSegments, studBookStallions: studBookStallions, studBookEntry: studBookEntry, studBookEntries: studBookEntries,
+    studBookText: studBookText, studBookHtml: studBookHtml,
     dueDays: dueDays,
     trashPush: trashPush,
     purgeTrash: purgeTrash,

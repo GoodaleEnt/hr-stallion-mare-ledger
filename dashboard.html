@@ -72,6 +72,26 @@
   .token-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px 24px; margin-top:12px; }
   .token-group h4{ margin:0 0 6px; font-family:"IBM Plex Sans", system-ui, sans-serif; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); font-weight:600; }
   .token-row{ display:grid; grid-template-columns:96px 1fr; gap:10px; align-items:baseline; padding:4px 0; border-top:1px solid var(--border); font-size:12.5px; line-height:1.45; }
+  /* ---- stud book ---- */
+  .sb-card{ padding:16px 18px; margin:0 0 14px; }
+  .sb-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px 16px; margin-top:10px; }
+  .sb-grid .sb-wide{ grid-column:1 / -1; }
+  .sb-count{ text-transform:none; letter-spacing:0; margin-left:6px; opacity:.8; }
+  .sb-list{ display:grid; gap:10px; }
+  .sb-row{ padding:12px 16px; }
+  .sb-row.on{ border-color:var(--accent); box-shadow:inset 3px 0 0 var(--accent); }
+  .sb-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; }
+  .sb-toggle{ display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer; }
+  .sb-name{ font-size:17px; font-weight:600; }
+  .sb-breed{ color:var(--text-muted); font-size:13px; }
+  .sb-fee{ margin-left:auto; font-size:13px; color:var(--text-muted); }
+  .sb-parts{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0 2px; }
+  .sb-chip{ font-size:12.5px; padding:2px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface-2); }
+  .sb-lfg{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px; }
+  .sb-terms{ flex:1 1 280px; min-width:0; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:14px; color:var(--text); font-family:inherit; }
+  .sb-warn{ list-style:none; margin:10px 0 0; padding:8px 12px; border-radius:8px; background:var(--danger-bg); color:var(--danger); font-size:13px; }
+  .sb-actions{ display:flex; gap:8px; margin-bottom:12px; }
+  .sb-preview{ margin:0; padding:12px 14px; max-height:340px; overflow:auto; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-size:13px; line-height:1.55; }
   .legend-bar{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
   .legend-bar input[type=text]{ width:260px; max-width:100%; }
   .legend-bar input[type=search]{ margin-left:auto; width:180px; }

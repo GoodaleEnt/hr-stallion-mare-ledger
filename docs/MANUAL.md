@@ -47,13 +47,14 @@ A visual walkthrough of installing and using the extension. For a quick technica
 39. [Type to search in long drop-downs](#type-to-search-in-long-drop-downs)
 40. [Your own backgrounds](#your-own-backgrounds)
 41. [Sync between computers](#sync-between-computers)
-42. [Preferred genetics](#preferred-genetics)
-43. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-44. [Purchase criteria](#purchase-criteria)
-45. [Market board colours](#market-board-colours)
-46. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-47. [Card colours at a glance](#card-colours-at-a-glance)
-48. [Tags, partners and other tools](#tags-partners-and-other-tools)
+42. [Stud book](#stud-book)
+43. [Preferred genetics](#preferred-genetics)
+44. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+45. [Purchase criteria](#purchase-criteria)
+46. [Market board colours](#market-board-colours)
+47. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+48. [Card colours at a glance](#card-colours-at-a-glance)
+49. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -80,7 +81,7 @@ This is the dashboard's home view. As you browse Horse Reality, stallions you ow
 
 ![Stallions overview: roster, fees, earnings, and the search box](images/01-stallions-overview.png)
 
-The row of tiles at the top counts your **Active stallions, Active mares, Active colts and Active fillies** (retired and sold horses are left out), with **Breedings logged** and **Total earned**. Under each of the four counts, if you have set highlight goals, are three lines: how many **fit your goals**, how many are **off by one** goal box and how many are **off by more**. The ledger has four main tabs: **Horses**, **Analytics**, **Foal Calculator** and **⚙ Settings**. Under **Horses** a second row holds the horse lists: **Stallions, Mares, Colts, Fillies, My Herd** (with its Retired submenu), **Other Horses** and **Table**; **Horses** reopens the list you were last on. The **Breed** picker under the tabs limits everything to one breed, and the **Filter** box hides cards that do not match what you type.
+The row of tiles at the top counts your **Active stallions, Active mares, Active colts and Active fillies** (retired and sold horses are left out), with **Breedings logged** and **Total earned**. Under each of the four counts, if you have set highlight goals, are three lines: how many **fit your goals**, how many are **off by one** goal box and how many are **off by more**. The ledger has five main tabs: **Horses**, **Analytics**, **Stud book** (see [Stud book](#stud-book)), **Foal Calculator** and **⚙ Settings**. Under **Horses** a second row holds the horse lists: **Stallions, Mares, Colts, Fillies, My Herd** (with its Retired submenu), **Other Horses** and **Table**; **Horses** reopens the list you were last on. The **Breed** picker under the tabs limits everything to one breed, and the **Filter** box hides cards that do not match what you type.
 
 Each stallion card shows his public/private stud fee, how many breedings are logged, and total earnings. A stat bar across the top rolls all of this up across your whole roster.
 
@@ -519,6 +520,18 @@ To keep the ledger the same on more than one computer or browser, with no accoun
 - **Stop or change:** **Stop syncing** forgets the folder (the file stays where it is); **Change folder** starts from the new folder as if it were the first time.
 
 The file is yours: the extension never uploads anything. If the folder is a Google Drive, OneDrive or Dropbox folder, that service stores it under its own terms.
+
+## Stud book
+
+The **Stud book** tab turns the stallions you have at stud into a list you can share, like the stud listings in HRToolkit, but with no account and nothing uploaded. It lists the stallions you own that have a life number; retired, sold and deceased ones are left out.
+
+- **Your estate:** your **Discord** name, a few lines **About your estate**, and **Default terms for guests** (up to 200 characters, for stallions you take guests for). Your Horse Reality username (Settings) is used as the name of the list.
+- **Listed:** tick **Listed** on each stallion you want in the list. Each card shows his **public stud fee** and a line of scores and colours taken from what the ledger has already read from his page. A stallion with only a private fee, no fee saved, or a fee that was last read more than 30 days ago gets a red note, because a stud book is for public studs and the fees you share should be current; open his page on Horse Reality and it is refreshed.
+- **Open to guests:** tick it to add the stallion's own terms (or leave the box empty and your default terms are used). The Horse Reality name of a stallion written with presets (`Name|tags`) is shown as just the name.
+- **Stat line:** the line of scores under each name comes from a template you can change, using the same tokens as the legend in Settings (for example `GP {gp} | BT {at_bt_r1} | Top conformation {at_hs_r3} | Colours {tested_colours}`). Parts are split at `|`, and a part with nothing to show for a stallion is simply left out. **Use the standard line** puts the original back.
+- **Share it:** **Copy text** copies the list with Discord's bold markers, ready to paste into Discord or the forum, and **Save as web page** downloads a single page (no scripts, follows light or dark) you can keep, attach or open in a browser. Fees and scores are as last read from each stallion's page.
+
+Your listing choices and estate details are part of the ledger, so backups and **Sync between computers** carry them. HRToolkit's public stud book website, Google sign-in and 30-day expiry are not part of this: the list only goes where you paste or send it.
 
 ## Preferred genetics
 

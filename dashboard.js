@@ -633,6 +633,7 @@
     else if (activeTab === 'analytics') html = renderAnalytics();
     else if (activeTab === 'table') html = renderTable();
     else if (activeTab === 'calc') html = renderCalculator();
+    else if (activeTab === 'studbook') html = renderStudBook();
     else if (activeTab === 'settings') html = renderSettings();
     else html = renderStallionsList();
     var keptOpen = captureDetails();
@@ -794,13 +795,14 @@
     }
 
     html += backupReminderHtml();
-    // Four main tabs; the horse lists sit under "Horses" as a second row (like HRToolkit's Estate Data).
+    // Five main tabs; the horse lists sit under "Horses" as a second row (like HRToolkit's Estate Data).
     var HORSE_TABS = [['stallions', 'Stallions'], ['mares', 'Mares'], ['colts', 'Colts'], ['fillies', 'Fillies'], ['herd', 'My Herd'], ['others', 'Other Horses'], ['table', 'Table']];
     var inHorses = HORSE_TABS.some(function (x) { return x[0] === activeTab; }) || activeTab === 'retired';
     if (inHorses) lastHorseTab = activeTab === 'retired' ? 'herd' : activeTab;
     html += '<div class="tabs">' +
         '<button class="tab-btn' + (inHorses ? ' active' : '') + '" data-action="show-tab" data-tab="' + L.esc(lastHorseTab) + '" title="Stallions, mares, colts, fillies, your herd and other horses">Horses</button>' +
         '<button class="tab-btn' + (activeTab === 'analytics' ? ' active' : '') + '" data-action="show-tab" data-tab="analytics">Analytics</button>' +
+        '<button class="tab-btn' + (activeTab === 'studbook' ? ' active' : '') + '" data-action="show-tab" data-tab="studbook" title="Your stallions at stud, as a list to share">Stud book</button>' +
         '<button class="tab-btn' + (activeTab === 'calc' ? ' active' : '') + '" data-action="show-tab" data-tab="calc">Foal Calculator</button>' +
         '<button class="tab-btn' + (activeTab === 'settings' ? ' active' : '') + '" data-action="show-tab" data-tab="settings" title="Username, goals, notes, purchase criteria, breeder focus, partners and backups">⚙ Settings</button>' +
       '</div>';
@@ -817,7 +819,7 @@
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
     var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'others', 'table'].indexOf(activeTab) > -1;
-    if (activeTab !== 'settings' && (breedNames.length > 1 || activeBreed || isListTab)) {
+    if (activeTab !== 'settings' && activeTab !== 'studbook' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
         html += '<label for="global-breed" style="font-weight:600;font-size:13px;">Breed</label><select id="global-breed" data-action="global-breed"><option value="">All breeds</option>' +
@@ -1573,6 +1575,76 @@
         '</div></details>';
     }
     return html + '</div>';
+  }
+
+  // ---------- stud book: your stallions at stud, as a list to share ----------
+  function studBookDownload() {
+    var blob = new Blob([L.studBookHtml(state)], { type: 'text/html' });
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'stud-book-' + L.todayStr() + '.html';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  }
+  function renderStudBook() {
+    var html = topHeaderHtml();
+    var p = L.studBookProfile(state), items = L.studBookStallions(state), MAX = L.STUDBOOK_MAX;
+    var listed = items.filter(function (x) { return x.listing.listed; });
+    html += '<div class="section-head"><h2>Stud book</h2></div>';
+    html += '<p class="notes-line" style="margin:-4px 0 14px;max-width:70ch;">Choose which of your stallions are at stud, add terms for guests, and copy the list for Discord or the forum, or save it as a page you can keep or send. ' +
+      'Nothing is uploaded: the list is built here from the fees and scores the ledger has read from each stallion\'s page.</p>';
+    if (!p.player) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--accent-2);">Set your Horse Reality username under <button type="button" class="link-btn" data-action="show-tab" data-tab="settings">Settings</button> so the list can carry your name.</div>';
+    html += '<div class="card sb-card"><strong>Your estate</strong><div class="sb-grid">' +
+      '<div class="field"><label for="sb-discord">Discord</label><input id="sb-discord" type="text" maxlength="' + MAX.discord + '" data-action="studbook-field" data-field="discord" value="' + L.esc(p.discord) + '" placeholder="name or name#1234"></div>' +
+      '<div class="field"><label for="sb-lfg">Default terms for guests <span class="sb-count">' + p.lfgTerms.length + '/' + MAX.lfg + '</span></label><input id="sb-lfg" type="text" maxlength="' + MAX.lfg + '" data-action="studbook-field" data-field="lfgTerms" value="' + L.esc(p.lfgTerms) + '" placeholder="e.g. Foal sharing: first foal to me, 50 DP after."></div>' +
+      '<div class="field sb-wide"><label for="sb-note">About your estate <span class="sb-count">' + p.note.length + '/' + MAX.note + '</span></label><textarea id="sb-note" rows="3" maxlength="' + MAX.note + '" data-action="studbook-field" data-field="note" placeholder="A line or two for visitors.">' + L.esc(p.note) + '</textarea></div>' +
+      '<div class="field sb-wide"><label for="sb-template">Stat line for each stallion</label><input id="sb-template" type="text" maxlength="' + MAX.template + '" data-action="studbook-field" data-field="template" value="' + L.esc(p.template) + '">' +
+        '<p class="notes-line" style="margin:4px 0 0;">Parts are split at <span class="mono">|</span>; a part with nothing to show is left out. Any token from the <button type="button" class="link-btn" data-action="show-tab" data-tab="settings">legend in Settings</button> works.' +
+        (p.customTemplate ? ' <button type="button" class="link-btn" data-action="studbook-template-reset">Use the standard line</button>' : '') + '</p></div>' +
+    '</div></div>';
+
+    html += '<div class="section-head" style="margin-top:22px;"><h2>Your stallions</h2><span class="notes-line" style="margin:0;">' + listed.length + ' of ' + items.length + ' listed</span></div>';
+    if (!items.length) {
+      html += '<div class="empty"><h3>No stallions to list yet</h3><p>Stallions you own appear here once the ledger has them (open their pages on Horse Reality). Retired, sold and deceased ones are left out.</p></div>';
+    } else {
+      html += '<div class="sb-list">' + items.map(function (it) {
+        var e = L.studBookEntry(state, it), l = it.listing, on = l.listed;
+        return '<div class="card sb-row' + (on ? ' on' : '') + '">' +
+          '<div class="sb-head"><label class="sb-toggle"><input type="checkbox" data-action="studbook-listed" data-life="' + L.esc(it.life) + '"' + (on ? ' checked' : '') + '> Listed</label>' +
+            '<button type="button" class="link-btn sb-name" data-action="open-passport" data-life="' + L.esc(it.life) + '">' + L.esc(e.name) + '</button>' +
+            (e.breed ? '<span class="sb-breed">' + L.esc(e.breed) + '</span>' : '') +
+            '<span class="sb-fee mono">' + (e.fee ? 'Public ' + L.esc(e.fee) : 'No public fee') + '</span></div>' +
+          (e.parts.length ? '<div class="sb-parts">' + e.parts.map(function (x) { return '<span class="sb-chip">' + L.esc(x) + '</span>'; }).join('') + '</div>' : '') +
+          '<div class="sb-lfg"><label class="sb-toggle"><input type="checkbox" data-action="studbook-lfg" data-life="' + L.esc(it.life) + '"' + (l.lfg ? ' checked' : '') + '> Open to guests</label>' +
+            (l.lfg ? '<input type="text" class="sb-terms" maxlength="' + MAX.lfg + '" data-action="studbook-terms" data-life="' + L.esc(it.life) + '" value="' + L.esc(l.terms) + '" placeholder="' + L.esc(p.lfgTerms || 'Terms for this stallion') + '" aria-label="Terms for ' + L.esc(e.name) + '">' : '') + '</div>' +
+          (on && e.warnings.length ? '<ul class="sb-warn">' + e.warnings.map(function (w) { return '<li>' + L.esc(w) + '</li>'; }).join('') + '</ul>' : '') +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    html += '<div class="section-head" style="margin-top:22px;"><h2>Share it</h2></div>';
+    if (!listed.length) {
+      html += '<p class="notes-line">Tick <strong>Listed</strong> on a stallion to build the list.</p>';
+    } else {
+      html += '<div class="card sb-card"><div class="sb-actions"><button type="button" class="btn btn-primary btn-sm" data-action="studbook-copy">Copy text</button>' +
+        '<button type="button" class="btn btn-sm" data-action="studbook-download">Save as web page</button></div>' +
+        '<pre class="sb-preview" id="sb-preview">' + L.esc(L.studBookText(state)) + '</pre>' +
+        '<p class="notes-line" style="margin:8px 0 0;">The text uses Discord\'s bold markers. Fees and scores are as last read from each stallion\'s page, so open a page to refresh it before you share.</p></div>';
+    }
+    return html;
+  }
+
+  var studSaveTimer = null;
+  // Text typed in the stud book boxes is kept as it is typed (no redraw, so a button clicked right after still works).
+  function studBookTyped(el) {
+    var act = el.getAttribute('data-action'), changed = false;
+    if (act === 'studbook-field') changed = L.studBookProfileSet(state, (function (o) { o[el.getAttribute('data-field')] = el.value; return o; })({}));
+    else if (act === 'studbook-terms') changed = L.studListingSet(state, el.getAttribute('data-life'), { terms: el.value });
+    if (!changed) return;
+    var pre = document.getElementById('sb-preview');
+    if (pre) pre.textContent = L.studBookText(state);
+    var cnt = el.parentNode && el.parentNode.querySelector('.sb-count');
+    if (cnt) cnt.textContent = el.value.length + '/' + (el.getAttribute('maxlength') || '');
+    clearTimeout(studSaveTimer);
+    studSaveTimer = setTimeout(function () { HRStorage.setState(state, function () { syncSoon(); }); }, 500);
   }
 
   // ---------- breeding suggestions page ----------
@@ -4518,6 +4590,14 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(adTxt).then(done, function () { window.prompt('Copy this ad:', adTxt); });
         else window.prompt('Copy this ad:', adTxt);
       }
+      else if (action === 'studbook-copy') {
+        var sbTxt = L.studBookText(state);
+        var sbDone = function () { var old = t.textContent; t.textContent = 'Copied ✓'; setTimeout(function () { t.textContent = old; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sbTxt).then(sbDone, function () { window.prompt('Copy your stud book:', sbTxt); });
+        else window.prompt('Copy your stud book:', sbTxt);
+      }
+      else if (action === 'studbook-download') studBookDownload();
+      else if (action === 'studbook-template-reset') { if (L.studBookProfileSet(state, { template: '' })) persist(); }
       else if (action === 'shortcut-add') { var sa = L.shortcutsRaw(state).slice(); if (sa.length < L.SHORTCUT_MAX) { sa.push({ label: '', url: '' }); state.settings.shortcuts = sa; persist(); } }
       else if (action === 'shortcut-del') { var sd = L.shortcutsRaw(state).slice(); sd.splice(Number(t.getAttribute('data-i')), 1); state.settings.shortcuts = sd; persist(); }
       else if (action === 'shortcut-move') {
@@ -4986,6 +5066,9 @@
     if (!app.getAttribute('data-wired')) {
       app.setAttribute('data-wired', '1');
       app.addEventListener('input', function (e) {
+        var ia = e.target && e.target.getAttribute && e.target.getAttribute('data-action');
+        if (ia === 'studbook-field' && e.target.getAttribute('data-field') !== 'template') studBookTyped(e.target);
+        else if (ia === 'studbook-terms') studBookTyped(e.target);
         if (e.target && e.target.id === 'list-filter') {
           listFilterText = e.target.value;
           applyListFilter();
@@ -5103,6 +5186,9 @@
         var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = L.shortcutsRaw(state).slice();
         if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
       }
+      else if (action === 'studbook-listed') { if (L.studListingSet(state, t.getAttribute('data-life'), { listed: !!t.checked })) persist(); }
+      else if (action === 'studbook-lfg') { if (L.studListingSet(state, t.getAttribute('data-life'), { lfg: !!t.checked })) persist(); }
+      else if (action === 'studbook-field' && t.getAttribute('data-field') === 'template') { if (L.studBookProfileSet(state, { template: t.value })) persist(); }
       else if (action === 'sync-auto') { if (syncMeta) { syncMeta.auto = !!t.checked; syncSaveMeta(); if (syncMeta.auto) syncSoon(); } }
       else if (action === 'update-page-bg') { state.settings.pageBgOn = !!t.checked; persist(); }
       else if (action === 'update-horse-bg') { state.settings.horseBgOn = !!t.checked; persist(); }

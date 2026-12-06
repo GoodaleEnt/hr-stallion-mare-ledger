@@ -37,6 +37,7 @@
   var compareA = '', compareB = '';
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
   var calcBreed = '', compareBreed = '';
+  var lastHorseTab = 'stallions'; // the horse list the Horses tab returns to
   var activeBreed = ''; // the breed picked at the top of every page ('' = all breeds)
   function breedOk(breed) { return !activeBreed || L.breedKeyOf(breed) === L.breedKeyOf(activeBreed); }
   function lifeBreedOk(life) {
@@ -591,17 +592,22 @@
     }
 
     html += backupReminderHtml();
+    // Four main tabs; the horse lists sit under "Horses" as a second row (like HRToolkit's Estate Data).
+    var HORSE_TABS = [['stallions', 'Stallions'], ['mares', 'Mares'], ['colts', 'Colts'], ['fillies', 'Fillies'], ['herd', 'My Herd'], ['others', 'Other Horses']];
+    var inHorses = HORSE_TABS.some(function (x) { return x[0] === activeTab; }) || activeTab === 'retired';
+    if (inHorses) lastHorseTab = activeTab === 'retired' ? 'herd' : activeTab;
     html += '<div class="tabs">' +
-        '<button class="tab-btn' + (activeTab === 'stallions' ? ' active' : '') + '" data-action="show-tab" data-tab="stallions">Stallions</button>' +
-        '<button class="tab-btn' + (activeTab === 'mares' ? ' active' : '') + '" data-action="show-tab" data-tab="mares">Mares</button>' +
-        '<button class="tab-btn' + (activeTab === 'colts' ? ' active' : '') + '" data-action="show-tab" data-tab="colts">Colts</button>' +
-        '<button class="tab-btn' + (activeTab === 'fillies' ? ' active' : '') + '" data-action="show-tab" data-tab="fillies">Fillies</button>' +
-        '<button class="tab-btn' + (activeTab === 'herd' ? ' active' : '') + '" data-action="show-tab" data-tab="herd">My Herd</button>' +
-        '<button class="tab-btn' + (activeTab === 'others' ? ' active' : '') + '" data-action="show-tab" data-tab="others">Other Horses</button>' +
+        '<button class="tab-btn' + (inHorses ? ' active' : '') + '" data-action="show-tab" data-tab="' + L.esc(lastHorseTab) + '" title="Stallions, mares, colts, fillies, your herd and other horses">Horses</button>' +
         '<button class="tab-btn' + (activeTab === 'analytics' ? ' active' : '') + '" data-action="show-tab" data-tab="analytics">Analytics</button>' +
         '<button class="tab-btn' + (activeTab === 'calc' ? ' active' : '') + '" data-action="show-tab" data-tab="calc">Foal Calculator</button>' +
-        '<button class="tab-btn' + (activeTab === 'settings' ? ' active' : '') + '" data-action="show-tab" data-tab="settings" title="Username, goals, notes, purchase criteria, breeder focus, partners and backups">\u2699 Settings</button>' +
+        '<button class="tab-btn' + (activeTab === 'settings' ? ' active' : '') + '" data-action="show-tab" data-tab="settings" title="Username, goals, notes, purchase criteria, breeder focus, partners and backups">⚙ Settings</button>' +
       '</div>';
+    if (inHorses) {
+      html += '<nav class="subtabs" aria-label="Horse lists">' + HORSE_TABS.map(function (x) {
+        var on = x[0] === activeTab || (x[0] === 'herd' && activeTab === 'retired');
+        return '<button type="button" class="subtab-btn' + (on ? ' active' : '') + '"' + (on ? ' aria-current="page"' : '') + ' data-action="show-tab" data-tab="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</nav>';
+    }
     var breedsHere = {}, breedNames = [];
     Object.keys(state.horseInfo || {}).forEach(function (l) {
       var b = state.horseInfo[l].breed, k = L.breedKeyOf(b);
@@ -732,6 +738,12 @@
       var facetOk = !L.facetOn(facet) || (life && L.facetMatch(state, life, facet));
       el.style.display = textOk && tagOk && breedShown && facetOk ? '' : 'none';
     });
+    var oc = document.getElementById('others-count');
+    if (oc) {
+      var rows = app.querySelectorAll('.other-row'), shown = 0;
+      rows.forEach(function (r) { if (r.style.display !== 'none') shown++; });
+      oc.textContent = rows.length ? (shown === rows.length ? rows.length + ' horses' : shown + ' of ' + rows.length + ' shown') + (activeBreed ? ' · ' + activeBreed : '') : '';
+    }
   }
 
   function renderPassportDetail() {
@@ -2156,7 +2168,7 @@
     soldHorses.forEach(function (h) { soldLives[h.lifeNumber] = true; });
     var horses = L.trackedOtherHorses(state).filter(function (h) { return !soldLives[h.lifeNumber]; })
       .concat(soldHorses.map(function (h) { return Object.assign({ lifeNumber: h.lifeNumber }, h.info, { sold: true }); }));
-    html += '<div class="section-head"><h2>Other Horses</h2></div>';
+    html += '<div class="section-head"><h2>Other Horses</h2><span class="sub" id="others-count" style="margin-left:10px;"></span></div>';
     if (!horses.length) {
       return html + removedHorsesHtml() + '<div class="empty"><h3>No other horses yet</h3><p>Open a horse that isn\'t yours on Horse Reality and choose "Add to ledger" in the box that appears.</p></div>';
     }

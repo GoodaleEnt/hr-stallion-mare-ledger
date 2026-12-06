@@ -2516,6 +2516,57 @@
       link.parentNode.appendChild(b);
     }
   }
+  // the "Latest 25 competition results" block on one of your horse's Stats tab: each line is judged against the same horse's OLDER
+  // results in that discipline that are listed in the block (by date; by position, newest first, when a line has no date)
+  function paintCompetitionStatsRows() {
+    var id = parseHorseIdFromUrl();
+    if (!id) return;
+    var lines = [];
+    document.querySelectorAll('.half_block').forEach(function (block) {
+      var top = block.querySelector('.top');
+      if (!top || !/competition/i.test(top.textContent || '') || /show results/i.test(top.textContent || '')) return;
+      var blockDisc = HRLib.disciplineNameOf(top.textContent || '') || '';
+      block.querySelectorAll('.row_460').forEach(function (row) {
+        var cols = row.querySelectorAll(':scope > div');
+        if (cols.length < 3) return;
+        var dateText = (cols[0].textContent || '').trim(), level = (cols[1].textContent || '').replace(/\s+/g, ' ').trim();
+        var vm = /\d+(?:\.\d+)?/.exec((cols[2].textContent || '').replace(/,/g, ''));
+        if (!/\d{1,2}-\d{1,2}-\d{4}/.test(dateText)) { level = dateText; dateText = ''; }
+        if (!vm) return;
+        var cm = /^\s*([A-Za-z]{2,5})\s*-/.exec(level);
+        lines.push({ el: row, cell: cols[2], score: parseFloat(vm[0]), date: isoFromDmy(dateText), idx: lines.length, group: HRLib.disciplineNameOf(level) || blockDisc || (cm ? cm[1].toUpperCase() : '') });
+      });
+    });
+    if (!lines.length) return;
+    HRStorage.peekState(function (state) {
+      var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), info = (state.horseInfo && state.horseInfo[id]) || {};
+      var mine = !!me && String(info.ownerName || '').trim().toLowerCase() === me;
+      lines.forEach(function (ln) {
+        var verdict = '', prior = null;
+        if (mine) {
+          var older = lines.filter(function (o) {
+            if (o === ln || o.group !== ln.group) return false;
+            return o.date && ln.date ? o.date < ln.date : o.idx > ln.idx;
+          });
+          if (older.length) { var sc = older.map(function (o) { return o.score; }); prior = { best: Math.max.apply(null, sc), low: Math.min.apply(null, sc), n: sc.length }; verdict = HRLib.showVerdict(ln.score, prior); }
+        }
+        var sig = verdict + ':' + ln.score + ':' + (prior ? prior.best + '/' + prior.low : '');
+        if ((ln.el.getAttribute('data-hr-show') || '') === sig) return;
+        ln.el.setAttribute('data-hr-show', sig);
+        var old = ln.cell.querySelector('[data-hr-show-badge]'); if (old) old.remove();
+        if (!verdict) { ln.el.style.removeProperty('background'); ln.el.style.removeProperty('box-shadow'); ln.el.removeAttribute('title'); return; }
+        var c = verdict === 'best' ? SHOW_BLUE : SHOW_GOLD;
+        ln.el.style.setProperty('background', c[0], 'important');
+        ln.el.style.setProperty('box-shadow', 'inset 6px 0 0 ' + c[1], 'important');
+        ln.el.title = 'HR Ledger — ' + (verdict === 'best' ? 'Best score yet: ' + ln.score + ' (was ' + prior.best + ')' : 'Lowest score yet: ' + ln.score + ' (was ' + prior.low + ')') + ', compared with this horse’s older results here';
+        var b = document.createElement('span');
+        b.setAttribute('data-hr-show-badge', '1');
+        b.textContent = (verdict === 'best' ? ' ▲' : ' ▼');
+        b.style.cssText = 'font-weight:700;color:' + c[1] + ';';
+        ln.cell.appendChild(b);
+      });
+    });
+  }
   // the same on a competition's results page, judged against the horse's earlier scores in that discipline
   function paintCompetitionResults() {
     var res = readCompetitionPage();
@@ -4190,6 +4241,7 @@
     scrapeShowResults();
     paintShowResults();
     paintCompetitionResults();
+    paintCompetitionStatsRows();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

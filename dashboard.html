@@ -46,6 +46,13 @@
   .tabs{ display:flex; gap:4px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:4px; width:fit-content; margin-bottom:20px; }
   .tab-btn{ border:none; background:transparent; padding:7px 16px; border-radius:7px; font-size:13.5px; font-weight:500; color:var(--text-muted); cursor:pointer; }
   .tab-btn.active{ background:var(--surface); color:var(--text); box-shadow:var(--shadow); }
+  .subtabs{ display:flex; flex-wrap:wrap; gap:4px 18px; margin:-6px 0 18px; padding:0 2px 6px; border-bottom:1px solid var(--border); }
+  .subtab-btn{ border:none; border-bottom:2px solid transparent; background:transparent; padding:3px 0; margin-bottom:-7px; font-size:11.5px; font-weight:500; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); cursor:pointer; }
+  .subtab-btn:hover{ color:var(--text); }
+  .subtab-btn.active{ color:var(--accent-strong); border-bottom-color:var(--accent); font-weight:600; }
+  @media (prefers-color-scheme: dark){ .subtab-btn.active{ color:var(--accent-2); border-bottom-color:var(--accent-2); } }
+  html.sidepanel .subtabs{ gap:4px 12px; }
+  html.sidepanel .subtab-btn{ font-size:11px; }
   .link-btn{ background:none; border:none; padding:0; font:inherit; color:var(--accent-strong); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
   .link-btn:hover{ color:var(--accent); }
 

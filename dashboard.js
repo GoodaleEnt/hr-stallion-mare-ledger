@@ -32,6 +32,7 @@
   var calcMare = '';
   var calcStallion = '';
   var listFilterText = '';
+  var facet = { clean: '', pred: '', gene: '', mode: 'has' }; // the clean / predicate / gene filters above the lists
   var bulkMode = false, bulkSel = {}; // My Herd: choose several horses, then add or remove a tag on all of them
   var compareA = '', compareB = '';
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
@@ -615,7 +616,7 @@
           breedNames.sort().map(function (b) { return '<option value="' + L.esc(b) + '"' + (L.breedKeyOf(b) === L.breedKeyOf(activeBreed) ? ' selected' : '') + '>' + L.esc(b) + '</option>'; }).join('') + '</select>';
       }
       if (isListTab && activeTab !== 'others') html += sortSelectHtml();
-      if (isListTab) html += '<input id="list-filter" type="search" data-action="list-filter" placeholder="Filter by name, breed, status or #tag\u2026" value="' + L.esc(listFilterText) + '" style="flex:1 1 240px;max-width:380px;">';
+      if (isListTab) html += '<input id="list-filter" type="search" data-action="list-filter" placeholder="Filter by name, breed, status or #tag\u2026" value="' + L.esc(listFilterText) + '" style="flex:1 1 240px;max-width:380px;">' + facetFiltersHtml();
       html += '</div>';
     }
     return html;
@@ -692,6 +693,21 @@
       return '<option value="' + m[0] + '"' + (m[0] === cur ? ' selected' : '') + '>' + L.esc(m[1]) + '</option>';
     }).join('') + '</select>';
   }
+  function facetFiltersHtml() {
+    var hasList = L.limitList(state).length > 0;
+    function sel(key, cur, opts, title) {
+      return '<select data-action="facet" data-key="' + key + '" aria-label="' + L.esc(title) + '" title="' + L.esc(title) + '">' + opts.map(function (o) {
+        return '<option value="' + L.esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + (o[2] ? ' disabled' : '') + '>' + L.esc(o[1]) + '</option>';
+      }).join('') + '</select>';
+    }
+    var genes = L.geneFilterOptions(state);
+    var h = sel('clean', facet.clean, [['', 'Pedigree: any'], ['yes', 'Clean pedigree', !hasList], ['no', 'Not clean', !hasList]], hasList ? 'Clean = none of the horses on your Horses to limit list are in its pedigree' : 'Add horses to your Horses to limit list to use this filter') +
+      sel('pred', facet.pred, [['', 'Predicate: any'], ['any', 'Has any predicate'], ['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate']], 'Predicates the horse has earned') +
+      sel('gene', facet.gene, [['', 'Gene: any']].concat(genes.map(function (g) { return [g.value, g.label]; })), 'Genes from the horse’s colour test (and genes you entered)');
+    if (facet.gene) h += sel('mode', facet.mode, [['has', 'has at least one copy'], ['two', 'has two copies'], ['without', 'tested, does not have it'], ['untested', 'not tested for it']], 'What to look for');
+    if (facet.clean || facet.pred || facet.gene) h += '<button type="button" class="btn btn-sm btn-ghost" data-action="facet-clear">Clear filters</button>';
+    return h;
+  }
   function applyListFilter() {
     var q0 = listFilterText.trim().toLowerCase();
     // #tag terms narrow by tag (a part of a tag matches); the rest is text
@@ -707,7 +723,8 @@
       var textOk = !q || ((el.textContent || '') + ' ' + note).toLowerCase().indexOf(q) > -1;
       var tagOk = !tagTerms.length || (life && L.tagQueryMatch(state, life, tagTerms));
       var breedShown = !life || lifeBreedOk(life);
-      el.style.display = textOk && tagOk && breedShown ? '' : 'none';
+      var facetOk = !(facet.clean || facet.pred || facet.gene) || (life && L.facetMatch(state, life, facet));
+      el.style.display = textOk && tagOk && breedShown && facetOk ? '' : 'none';
     });
   }
 
@@ -4456,6 +4473,12 @@
         if (pp && (pf === 'kind' || pf === 'title' || pf === 'template')) { pp[pf] = t.value; state.settings.presets = plist; persist(); }
       }
       else if (action === 'calc-show-all') { calcShowAll = !!t.checked; render(); }
+      else if (action === 'facet') {
+        facet[t.getAttribute('data-key')] = t.value;
+        if (t.getAttribute('data-key') === 'gene') facet.mode = 'has';
+        render();
+      }
+      else if (action === 'facet-clear') { facet = { clean: '', pred: '', gene: '', mode: 'has' }; render(); }
       else if (action === 'list-sort') { listSort[activeTab] = t.value; saveUi(); render(); }
       else if (action === 'calc-mare') { calcMare = t.value; saveUi(); render(); }
       else if (action === 'calc-stallion') { calcStallion = t.value; saveUi(); render(); }

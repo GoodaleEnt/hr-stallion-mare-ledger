@@ -3234,6 +3234,47 @@
     return Object.keys(count).sort().map(function (t) { return { tag: t, count: count[t] }; });
   }
   // Does a horse match every #tag term of a search (a part of a tag matches)? terms are tags without the #.
+  // ---------- list filters: clean pedigree, predicates, tested genes ----------
+  // f = { clean: '' | 'yes' | 'no', pred: '' | 'any' | 'star' | 'proven' | 'clinical' | 'otherpred', gene: '' | 'LOCUS:allele',
+  //       mode: 'has' | 'two' | 'without' | 'untested' }. A blank part matches every horse.
+  function facetMatch(state, life, f) {
+    if (!f) return true;
+    life = String(life || '');
+    if (f.clean) {
+      var lim = limitSummary(state, life), isClean = !!(lim.listed && !lim.rows.length && !lim.self);
+      if ((f.clean === 'yes') !== isClean) return false;
+    }
+    if (f.pred) {
+      var list = predicateList(state.horseInfo && state.horseInfo[life]);
+      if (f.pred === 'any' ? !list.length : !list.some(function (x) { return x.id === f.pred; })) return false;
+    }
+    if (f.gene) {
+      var parts = String(f.gene).split(':'), pair = horseGenotype(state, life)[parts[0]], n = pair ? pair.filter(function (x) { return x === parts[1]; }).length : 0;
+      var mode = f.mode || 'has';
+      if (mode === 'untested') return !pair;
+      if (!pair) return false;
+      if (mode === 'has') return n >= 1;
+      if (mode === 'two') return n === 2;
+      if (mode === 'without') return n === 0;
+    }
+    return true;
+  }
+  // The genes the filter can ask about: every gene copy found among the horses whose genes are known, [{ value, label }].
+  function geneFilterOptions(state) {
+    var found = {};
+    Object.keys(state.horseInfo || {}).forEach(function (l) {
+      var g = horseGenotype(state, l);
+      Object.keys(g).forEach(function (id) { (g[id] || []).forEach(function (a) { found[id + ':' + a] = true; }); });
+    });
+    var out = [];
+    ALL_LOCI.forEach(function (l) {
+      l.alleles.forEach(function (a) {
+        if (l.absent && a === l.absent[0]) return;
+        if (found[l.id + ':' + a]) out.push({ value: l.id + ':' + a, label: (l.label || l.name.replace(/ \(.*\)$/, '')) + ' — ' + a });
+      });
+    });
+    return out;
+  }
   function tagQueryMatch(state, life, terms) {
     var tags = tagsOf(state, life);
     // horses of your breeding partners also answer to #partner and #bp
@@ -4741,6 +4782,8 @@
     presetIcons: presetIcons,
     predicatesOf: predicatesOf,
     predicateList: predicateList,
+    facetMatch: facetMatch,
+    geneFilterOptions: geneFilterOptions,
     ICON_DEFAULTS: ICON_DEFAULTS,
     ICON_LABELS: ICON_LABELS,
     presetRender: presetRender,

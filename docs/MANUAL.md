@@ -268,6 +268,14 @@ The highest and lowest **competition** score of each horse, overall and per disc
 
 Give a horse up to **10 tags** in the **Tags** box on its page: 2 to 24 characters, lower case, spaces joined by hyphens (for example `comp-team`). Tags show as chips on **My Herd**; click one to filter the list. In the filter box above a list, type `#tag` (a part of a tag matches, and several `#tag` terms narrow it further) to see the horses with that tag. On **My Herd**, **Select horses to tag** lets you tick several horses and **Add tag** or **Remove tag** on all of them at once. The tags **keep**, **sell** and **no-breed** work like the same words in a horse's notes, so they change the keep/sell ranking, Sell ideas and the breeding suggestions.
 
+**Filter by clean pedigree, predicate or tested gene.** Next to the filter box above the Stallions, Mares, Colts, Fillies, My Herd and Other horses lists are three drop-downs that narrow the list further (together with the text, `#tag` and breed filters):
+
+- **Pedigree:** *Clean pedigree* (none of the horses on your Horses to limit list are in its pedigree) or *Not clean*. It needs a limit list; without one the choices are greyed out.
+- **Predicate:** *Has any predicate*, *Star*, *Proven*, *Clinical Approved* or *Any other predicate*.
+- **Gene:** pick a gene copy from the list (it holds the genes found in your horses' colour tests and the genes you entered, such as *Extension — E* or *Dun — nd1*), then choose *has at least one copy*, *has two copies*, *tested, does not have it* or *not tested for it*.
+
+**Clear filters** appears when one is on. The choices stay when you change tab.
+
 ### Typeahead pickers
 
 The **Mare** and **Stallion** boxes in the Foal Calculator are typeahead boxes: type part of a name or a life number and pick from the list that appears (each entry says whether it is your horse, under 3, in foal or covered), instead of scrolling a long drop-down. **clear** empties the box.

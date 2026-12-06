@@ -91,6 +91,13 @@
   .sb-terms{ flex:1 1 280px; min-width:0; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:14px; color:var(--text); font-family:inherit; }
   .sb-warn{ list-style:none; margin:10px 0 0; padding:8px 12px; border-radius:8px; background:var(--danger-bg); color:var(--danger); font-size:13px; }
   .sb-actions{ display:flex; gap:8px; margin-bottom:12px; }
+  .sb-posts{ display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:14px; }
+  .sb-post{ display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); min-width:0; }
+  .sb-pic{ width:100%; aspect-ratio:4/3; object-fit:contain; border-radius:9px; background:var(--surface-2); }
+  .sb-pic.none{ display:flex; align-items:center; justify-content:center; text-align:center; padding:10px; font-size:13px; color:var(--text-muted); }
+  .sb-post .sb-preview{ max-height:none; }
+  .sb-actions .btn, .sb-actions .link-btn{ white-space:nowrap; }
+  .sb-actions{ flex-wrap:wrap; align-items:center; }
   .sb-preview{ margin:0; padding:12px 14px; max-height:340px; overflow:auto; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-size:13px; line-height:1.55; }
   .legend-bar{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
   .legend-bar input[type=text]{ width:260px; max-width:100%; }

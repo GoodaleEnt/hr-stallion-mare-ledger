@@ -1579,10 +1579,14 @@
 
   // ---------- stud book: your stallions at stud, as a list to share ----------
   function studBookDownload() {
-    var blob = new Blob([L.studBookHtml(state)], { type: 'text/html' });
-    var url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'stud-book-' + L.todayStr() + '.html';
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    var list = L.studBookEntries(state, true), pics = {}, left = list.length;
+    function finish() { sbSaveBlob(new Blob([L.studBookHtml(state, pics)], { type: 'text/html' }), 'stud-book-' + L.todayStr() + '.html'); }
+    if (!left) { finish(); return; }
+    list.forEach(function (e) {
+      var url = horsePictureUrl(e.life);
+      if (!url) { if (!--left) finish(); return; }
+      sbCanvas(url, 640, true, function (c) { if (c) { try { pics[e.life] = c.toDataURL('image/jpeg', 0.82); } catch (x) { /* no picture */ } } if (!--left) finish(); });
+    });
   }
   function renderStudBook() {
     var html = topHeaderHtml();
@@ -1624,13 +1628,51 @@
     if (!listed.length) {
       html += '<p class="notes-line">Tick <strong>Listed</strong> on a stallion to build the list.</p>';
     } else {
-      html += '<div class="card sb-card"><div class="sb-actions"><button type="button" class="btn btn-primary btn-sm" data-action="studbook-copy">Copy text</button>' +
-        '<button type="button" class="btn btn-sm" data-action="studbook-download">Save as web page</button></div>' +
-        '<pre class="sb-preview" id="sb-preview">' + L.esc(L.studBookText(state)) + '</pre>' +
+      var posts = L.studBookEntries(state, true);
+      html += '<div class="card sb-card"><div class="sb-actions"><button type="button" class="btn btn-primary btn-sm" data-action="studbook-copy">Copy the whole list</button>' +
+        '<button type="button" class="btn btn-sm" data-action="studbook-download">Save as web page (with pictures)</button></div>' +
+        '<p class="notes-line" style="margin:0 0 12px;max-width:70ch;"><strong>For Discord:</strong> a picture cannot travel inside text, so post each stallion in two steps. Press <strong>Copy picture</strong>, paste it into your message, then press <strong>Copy text</strong> and paste that under it. The saved web page has the pictures built in.</p>' +
+        '<div class="sb-posts">' + posts.map(function (e) {
+          var pic = horsePictureUrl(e.life);
+          return '<div class="sb-post">' +
+            (pic ? '<img class="sb-pic" src="' + L.esc(pic) + '" alt="' + L.esc(e.name) + '">' : '<div class="sb-pic none">No picture saved yet. Open his page on Horse Reality and it is saved.</div>') +
+            '<pre class="sb-preview sb-one" data-life="' + L.esc(e.life) + '">' + L.esc(L.studBookEntryText(e)) + '</pre>' +
+            '<div class="sb-actions">' + (pic ? '<button type="button" class="btn btn-sm" data-action="studbook-copy-pic" data-life="' + L.esc(e.life) + '">Copy picture</button>' : '') +
+              '<button type="button" class="btn btn-sm" data-action="studbook-copy-one" data-life="' + L.esc(e.life) + '">Copy text</button>' +
+              (pic ? '<button type="button" class="link-btn" data-action="studbook-save-pic" data-life="' + L.esc(e.life) + '">Save picture</button>' : '') + '</div></div>';
+        }).join('') + '</div>' +
+        '<details style="margin-top:12px;"><summary style="cursor:pointer;color:var(--text-muted);font-size:13px;">The whole list as one message</summary><pre class="sb-preview" id="sb-preview" style="margin-top:8px;">' + L.esc(L.studBookText(state)) + '</pre></details>' +
         '<p class="notes-line" style="margin:8px 0 0;">The text uses Discord\'s bold markers. Fees and scores are as last read from each stallion\'s page, so open a page to refresh it before you share.</p></div>';
     }
     return html;
   }
+
+  // A picture scaled down for sharing (a saved picture is large). maxW pixels wide at most. Calls back with a canvas, or null.
+  function sbCanvas(url, maxW, jpeg, cb0) {
+    var img = new Image(), fin = false, timer = setTimeout(function () { cb(null); }, 5000);
+    function cb(c) { if (fin) return; fin = true; clearTimeout(timer); cb0(c); }
+    img.onload = function () {
+      try {
+        var sc = Math.min(1, maxW / (img.naturalWidth || maxW)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+        var g = c.getContext('2d');
+        if (jpeg) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+        g.drawImage(img, 0, 0, c.width, c.height);
+        c.toDataURL('image/png', 0.5); // fails for a picture from another site (the canvas is tainted)
+        cb(c);
+      } catch (e) { cb(null); }
+    };
+    img.onerror = function () { cb(null); };
+    img.src = url;
+  }
+  function sbPngBlob(url, cb) { sbCanvas(url, 900, false, function (c) { if (!c) { cb(null); return; } c.toBlob(function (b) { cb(b); }, 'image/png'); }); }
+  function sbSaveBlob(blob, filename) {
+    var u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 2000);
+  }
+  function sbFlash(btn, text) { var old = btn.getAttribute('data-old') || btn.textContent; btn.setAttribute('data-old', old); btn.textContent = text; setTimeout(function () { btn.textContent = old; }, 1800); }
+  function sbEntryOf(life) { return L.studBookEntries(state, false).find(function (e) { return e.life === String(life); }); }
+  function sbFileName(e) { return String(e.name || 'stallion').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'stallion'; }
 
   var studSaveTimer = null;
   // Text typed in the stud book boxes is kept as it is typed (no redraw, so a button clicked right after still works).
@@ -1641,6 +1683,8 @@
     if (!changed) return;
     var pre = document.getElementById('sb-preview');
     if (pre) pre.textContent = L.studBookText(state);
+    var es = {}; L.studBookEntries(state, true).forEach(function (e) { es[e.life] = e; });
+    Array.prototype.forEach.call(document.querySelectorAll('.sb-one'), function (p1) { var e = es[p1.getAttribute('data-life')]; if (e) p1.textContent = L.studBookEntryText(e); });
     var cnt = el.parentNode && el.parentNode.querySelector('.sb-count');
     if (cnt) cnt.textContent = el.value.length + '/' + (el.getAttribute('maxlength') || '');
     clearTimeout(studSaveTimer);
@@ -4598,7 +4642,22 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sbTxt).then(sbDone, function () { window.prompt('Copy your stud book:', sbTxt); });
         else window.prompt('Copy your stud book:', sbTxt);
       }
-      else if (action === 'studbook-download') studBookDownload();
+      else if (action === 'studbook-download') { sbFlash(t, 'Making the page\u2026'); studBookDownload(); }
+      else if (action === 'studbook-copy-one') {
+        var one = sbEntryOf(t.getAttribute('data-life')), oneTxt = one ? L.studBookEntryText(one) : '';
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(oneTxt).then(function () { sbFlash(t, 'Copied \u2713'); }, function () { window.prompt('Copy this post:', oneTxt); });
+        else window.prompt('Copy this post:', oneTxt);
+      }
+      else if (action === 'studbook-copy-pic' || action === 'studbook-save-pic') {
+        var pl = t.getAttribute('data-life'), pe = sbEntryOf(pl), pu = horsePictureUrl(pl), save = action === 'studbook-save-pic';
+        if (!pu) { sbFlash(t, 'No picture'); }
+        else sbPngBlob(pu, function (blob) {
+          if (!blob) { sbFlash(t, 'Could not read it'); return; }
+          if (!save && navigator.clipboard && window.ClipboardItem) {
+            navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () { sbFlash(t, 'Copied \u2713'); }, function () { sbSaveBlob(blob, sbFileName(pe || {}) + '.png'); sbFlash(t, 'Saved instead'); });
+          } else { sbSaveBlob(blob, sbFileName(pe || {}) + '.png'); sbFlash(t, save ? 'Saved \u2713' : 'Saved instead'); }
+        });
+      }
       else if (action === 'studbook-template-reset') { if (L.studBookProfileSet(state, { template: '' })) persist(); }
       else if (action === 'shortcut-add') { var sa = L.shortcutsRaw(state).slice(); if (sa.length < L.SHORTCUT_MAX) { sa.push({ label: '', url: '' }); state.settings.shortcuts = sa; persist(); } }
       else if (action === 'shortcut-del') { var sd = L.shortcutsRaw(state).slice(); sd.splice(Number(t.getAttribute('data-i')), 1); state.settings.shortcuts = sd; persist(); }

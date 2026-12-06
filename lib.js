@@ -4830,16 +4830,22 @@
     if (p.note) lines.push(p.note);
     if (p.lfgTerms) lines.push('Looking for guests: ' + p.lfgTerms);
     if (!list.length) lines.push('', '(No stallions are listed yet.)');
-    list.forEach(function (e) {
-      lines.push('', '**' + e.name + '**' + (e.breed ? ' — ' + e.breed : '') + (e.fee ? ' — public stud ' + e.fee : ''));
-      if (e.parts.length) lines.push(e.parts.join(' · '));
-      if (e.lfg) lines.push('Open to guests' + (e.terms ? ': ' + e.terms : ''));
-      lines.push('<' + e.url + '>');
-    });
+    list.forEach(function (e) { lines.push('', studBookEntryText(e)); });
+    return lines.join('\n');
+  }
+  // One stallion's post: his name and fee in bold, the stat line, the guest terms and his page. A picture cannot travel in text, so
+  // the Stud book tab has a Copy picture button for him; paste the picture and then this into the same Discord message.
+  function studBookEntryText(e) {
+    var lines = ['**' + e.name + '**' + (e.breed ? ' — ' + e.breed : '') + (e.fee ? ' — public stud ' + e.fee : '')];
+    if (e.parts.length) lines.push(e.parts.join(' · '));
+    if (e.lfg) lines.push('Open to guests' + (e.terms ? ': ' + e.terms : ''));
+    lines.push('<' + e.url + '>');
     return lines.join('\n');
   }
   // A page you can save and open anywhere: no scripts, no outside files; follows the reader's light or dark setting.
-  function studBookHtml(state) {
+  // pics (optional) = { life number: picture as a data address }; each stallion's picture goes above his name
+  function studBookHtml(state, pics) {
+    pics = pics || {};
     var p = studBookProfile(state), list = studBookEntries(state, true), today = todayStr();
     var h = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(p.player ? p.player + '\'s stud book' : 'Stud book') + '</title><style>' +
       ':root{color-scheme:light dark;--bg:#faf8f4;--card:#fff;--ink:#2b2622;--mute:#6f665d;--line:#e4ddd2;--accent:#8a5a2b;--on:#fff}' +
@@ -4850,13 +4856,13 @@
       'article h2{font-size:21px;margin:0}article h2 a{color:inherit;text-decoration:none}article h2 a:hover{text-decoration:underline}.breed{color:var(--mute);margin:2px 0 0}' +
       '.fee{display:inline-block;margin:12px 0 0;padding:4px 12px;border-radius:999px;background:var(--accent);color:var(--on);font-weight:600}' +
       'ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:14px 0 0;padding:0}li{padding:3px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px}' +
-      '.lfg{margin:14px 0 0;color:var(--mute)}.lfg b{color:var(--ink)}footer{margin-top:40px;color:var(--mute);font-size:13px}</style></head><body><main>' +
+      '.pic{display:block;width:100%;max-height:340px;object-fit:contain;margin:0 0 14px;border-radius:8px;background:var(--bg)}.lfg{margin:14px 0 0;color:var(--mute)}.lfg b{color:var(--ink)}footer{margin-top:40px;color:var(--mute);font-size:13px}</style></head><body><main>' +
       '<h1>' + esc(p.player ? p.player + '\'s stud book' : 'Stud book') + '</h1>' +
       (p.discord ? '<p class="lead">Discord: ' + esc(p.discord) + '</p>' : '') + (p.note ? '<p class="lead">' + esc(p.note).replace(/\n/g, '<br>') + '</p>' : '') +
       (p.lfgTerms ? '<p class="terms"><b>Looking for guests:</b> ' + esc(p.lfgTerms) + '</p>' : '');
     if (!list.length) h += '<p class="lead" style="margin-top:24px">No stallions are listed yet.</p>';
     list.forEach(function (e) {
-      h += '<article><h2><a href="' + esc(e.url) + '">' + esc(e.name) + '</a></h2>' + (e.breed ? '<p class="breed">' + esc(e.breed) + '</p>' : '') +
+      h += '<article>' + (/^data:image\//.test(pics[e.life] || '') ? '<img class="pic" alt="" src="' + esc(pics[e.life]) + '">' : '') + '<h2><a href="' + esc(e.url) + '">' + esc(e.name) + '</a></h2>' + (e.breed ? '<p class="breed">' + esc(e.breed) + '</p>' : '') +
         (e.fee ? '<div class="fee">Public stud ' + esc(e.fee) + '</div>' : '') +
         (e.parts.length ? '<ul>' + e.parts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
         (e.lfg ? '<p class="lfg"><b>Open to guests</b>' + (e.terms ? ': ' + esc(e.terms) : '') + '</p>' : '') + '</article>';
@@ -5472,7 +5478,7 @@
     STUDBOOK_MAX: STUDBOOK_MAX, STUDBOOK_TEMPLATE: STUDBOOK_TEMPLATE, STUDBOOK_STALE_DAYS: STUDBOOK_STALE_DAYS,
     studBookProfile: studBookProfile, studBookProfileSet: studBookProfileSet, studListingOf: studListingOf, studListingSet: studListingSet,
     studBookSegments: studBookSegments, studBookStallions: studBookStallions, studBookEntry: studBookEntry, studBookEntries: studBookEntries,
-    studBookText: studBookText, studBookHtml: studBookHtml,
+    studBookText: studBookText, studBookEntryText: studBookEntryText, studBookHtml: studBookHtml,
     dueDays: dueDays,
     trashPush: trashPush,
     purgeTrash: purgeTrash,

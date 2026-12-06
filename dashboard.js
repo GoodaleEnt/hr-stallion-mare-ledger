@@ -4058,7 +4058,10 @@
         notesOpen = true; persist();
       }
       else if (action === 'limit-quick') {
-        if (L.addLimitHorse(state, t.getAttribute('data-life'), t.getAttribute('data-name')) !== 'invalid') persist();
+        var lq = L.addLimitHorse(state, t.getAttribute('data-life'), t.getAttribute('data-name'));
+        if (lq === 'full') window.alert('Your Horses to limit list is full (' + L.MAX_LIMIT_HORSES + ' horses), so this one was not added. Remove one from the list in the Foal Calculator first.');
+        else if (lq === 'invalid') window.alert('That horse could not be added: its life number was not read.');
+        else persist();
       }
       else if (action === 'plan-add') {
         var pl = (state.settings.plan || []).slice();

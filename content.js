@@ -3296,6 +3296,8 @@
   // Under the cards, a "Cross check" box lists the shared ancestors, the limit-list horses on each side, and where the
   // stallion is stronger or weaker than the mare. The shared ancestors and limit-list hits also use the ledger's saved
   // pedigrees, so they reach past the three generations the page draws.
+  // One colour per ancestor that is in both pedigrees, the same on her side, on his side and in the cross check list.
+  var CO_COLOURS = ['#ffa200', '#e85d75', '#3f8fdb', '#2fa67b', '#8d63d2', '#d16b1d', '#198f96', '#c94f9d'];
   var BREED_EDGE = ['#3A7CA5', '#F5A623', '#16A085', '#8D6E63', '#607D8B', '#FF7043', '#2E86C1'];
   var breedSig = '';
   function breedStyleOnce() {
@@ -3366,8 +3368,9 @@
       if (!c.life) { d.textContent = 'Unknown'; grid.appendChild(d); return; }
       var shadows = [];
       if (colorOf[c.life]) shadows.push('inset 6px 0 0 ' + colorOf[c.life]);
-      var both = other.occ[c.life];
-      if (both) shadows.push('inset -6px 0 0 #C2185B');
+      var both = other.occ[c.life], coCol = both && ctx.coColor[c.life];
+      if (both) shadows.push('inset -6px 0 0 ' + (coCol || '#C2185B'));
+      if (coCol) { d.style.outline = '2px solid ' + coCol; d.style.outlineOffset = '-2px'; }
       if (shadows.length) d.style.boxShadow = shadows.join(',');
       var onList = limitRef[c.life];
       if (onList != null) d.style.background = '#fbe3e0';
@@ -3377,8 +3380,10 @@
       var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name || ('#' + c.life);
       var stt = document.createElement('div'); stt.className = 'st'; stt.textContent = c.stats;
       a.appendChild(nm); a.appendChild(stt); txt.appendChild(a);
-      function tag(text, color, title) {
-        var t = document.createElement('div'); t.className = 'tg'; t.style.color = color; t.textContent = text; if (title) t.title = title; txt.appendChild(t);
+      function tag(text, color, title, fill) {
+        var t = document.createElement('div'); t.className = 'tg'; t.style.color = color; t.textContent = text; if (title) t.title = title;
+        if (fill) { t.style.cssText += ';background:' + fill + ';color:#fff;border-radius:9px;padding:1px 7px;display:inline-block;text-shadow:0 1px 1px rgba(0,0,0,.25);'; }
+        txt.appendChild(t);
       }
       if (onList != null) tag('\u26A0 On your limit list' + (onList ? ': ' + onList : ''), '#B03A2E');
       else {
@@ -3386,7 +3391,7 @@
         if (sum && sum.rows.length) tag('\u26A0 carries ' + sum.rows.slice(0, 2).map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', '), '#B26A00', 'Limit-list horses behind this horse');
       }
       if (span === 1) { var tt = ''; try { tt = HRLib.pedTrailText(HRLib.pedTrail(state, c.life, 3)); } catch (e) { tt = ''; } if (tt) tag(tt, '#2F6B8A', 'Where this line ends, from the ledger\u2019s saved pedigrees'); }
-      if (both) tag('\u21C4 also in ' + (side.isMare ? 'his' : 'her') + ' pedigree', '#C2185B', 'This horse is in both parents\u2019 pedigrees, so a foal would be inbred to it');
+      if (both) tag((coCol ? 'Co-ancestor \u00b7 ' : '\u21C4 ') + 'also in ' + (side.isMare ? 'his' : 'her') + ' pedigree', '#C2185B', 'This horse is in both parents\u2019 pedigrees, so a foal would be inbred to it', coCol);
       if (c.img && !/^\s*$/.test(c.img) && span >= 4) { var im = document.createElement('img'); im.src = c.img; im.alt = ''; d.appendChild(im); }
       d.appendChild(txt);
       var kind = ''; try { kind = HRLib.pedTraced(state, c.life); } catch (e) { kind = ''; }
@@ -3398,7 +3403,7 @@
     tree.gg.forEach(function (c, i) { cell(c, i + 1, 1); });
     var legend = document.createElement('div');
     legend.className = 'hr-ped-legend';
-    legend.textContent = 'HR Ledger: coloured left edge = repeated on this side \u00b7 magenta right edge = in both pedigrees \u00b7 red = on your limit list \u00b7 \u2713 = traced to Foundation';
+    legend.textContent = 'HR Ledger: coloured left edge = repeated on this side \u00b7 ' + (Object.keys(ctx.coColor).length ? 'right edge and Co-ancestor tag (one colour per horse)' : 'magenta right edge') + ' = in both pedigrees \u00b7 red = on your limit list \u00b7 \u2713 = traced to Foundation';
     var wrap = document.createElement('div'); wrap.setAttribute('data-hr-wrap', '1');
     wrap.appendChild(grid); wrap.appendChild(legend);
     var old = tab.querySelector(':scope > [data-hr-wrap]'); if (old) old.remove();
@@ -3416,7 +3421,8 @@
     if (shared.length) {
       h += '<ul>' + shared.map(function (l) {
         var m = ctx.mareMap.occ[l], s = ctx.studMap.occ[l], nm = ctx.names[l] || ctx.mareMap.names[l] || ctx.studMap.names[l] || ('#' + l);
-        return '<li><strong>' + esc(nm) + '</strong> <a class="sub" href="https://www.horsereality.com/horses/' + esc(l) + '/" target="_blank" rel="noopener">#' + esc(l) + '</a><div class="sub">her side: ' + esc(breedWhere(m.hits, m.n)) + ' \u00b7 his side: ' + esc(breedWhere(s.hits, s.n)) + '</div></li>';
+        var dot = ctx.coColor[l] ? '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:' + ctx.coColor[l] + ';"></span>' : '';
+        return '<li>' + dot + '<strong>' + esc(nm) + '</strong> <a class="sub" href="https://www.horsereality.com/horses/' + esc(l) + '/" target="_blank" rel="noopener">#' + esc(l) + '</a><div class="sub">her side: ' + esc(breedWhere(m.hits, m.n)) + ' \u00b7 his side: ' + esc(breedWhere(s.hits, s.n)) + '</div></li>';
       }).join('') + '</ul>';
     } else h += '<div class="sub">None in what the ledger and this page know. The page\u2019s own figure above (\u201ccoefficient of inbreeding\u201d) is the exact one.' + (ctx.gaps ? ' ' + ctx.gaps + ' ancestor' + (ctx.gaps === 1 ? ' is' : 's are') + ' not traced back yet, so one could still be hiding.' : '') + '</div>';
     // limit list
@@ -3486,7 +3492,15 @@
       var names = Object.assign({}, maps[0].names, maps[1].names);
       var gaps = 0;
       try { gaps = (mare ? HRLib.fullPedigree(state, mare).gaps.length : 0) + HRLib.fullPedigree(state, stud).gaps.length; } catch (e) { gaps = 0; }
-      var ctx = { mare: mare, stud: stud, mareMap: maps[0], studMap: maps[1], names: names, limitRef: limitRef, limitCount: Object.keys(limitRef).length, gaps: gaps };
+      var ctx = { mare: mare, stud: stud, mareMap: maps[0], studMap: maps[1], names: names, limitRef: limitRef, limitCount: Object.keys(limitRef).length, gaps: gaps, coColor: {} };
+      if (!(state.settings && state.settings.breedCoColours === false)) {
+        // the ancestors drawn on the page first (nearest generation first), so the ones you can see get the first colours
+        var drawn = [], seenCo = {};
+        [0, 1].forEach(function (i) { var t = trees[i]; if (t) [].concat(t.p, t.g, t.gg).forEach(function (c) { if (c.life && !seenCo[c.life]) { seenCo[c.life] = 1; drawn.push(c.life); } }); });
+        var coList = Object.keys(maps[0].occ).filter(function (l) { return !!maps[1].occ[l]; });
+        coList.sort(function (a, b) { var ia = drawn.indexOf(a), ib = drawn.indexOf(b); if (ia < 0) ia = 1e9; if (ib < 0) ib = 1e9; return ia - ib || Number(a) - Number(b); });
+        coList.forEach(function (l, i) { ctx.coColor[l] = CO_COLOURS[i % CO_COLOURS.length]; });
+      }
       tabs.forEach(function (t, i) {
         if (!t.tab || !trees[i]) return;
         var emptyOther = { occ: {}, names: {} };

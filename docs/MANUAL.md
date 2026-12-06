@@ -687,13 +687,13 @@ On a horse's own page on Horse Reality, the ledger marks up the **Pedigree** box
 On a stallion's **Breed** page (`/breed/<number>/`), each horse's **Pedigree** tab is redrawn as a tree, with the parents on the left, then the grandparents and great-grandparents, so every horse sits next to its own parents instead of the loose column layout. The other tabs (*Genetic potential*, *Colour genetics*, *Conformation*) are left as they are. The cells carry marks:
 
 - **A coloured left edge** when the same horse appears more than once on that side.
-- **A magenta right edge and *also in his / her pedigree*** when the horse is in **both** pedigrees, so a foal would be inbred to it.
+- **A colour ring, a coloured right edge and a *Co-ancestor · also in his / her pedigree* tag** when the horse is in **both** pedigrees, so a foal would be inbred to it. Each shared ancestor gets its own colour (orange, pink, blue, green, purple and so on), and the same horse has the same colour on her side, on his side and as the dot in front of its name in the cross check, so you can pair them at a glance. Turn the colours off with **Give each ancestor that is in both pedigrees its own colour and a Co-ancestor tag** in **Settings → On Horse Reality → Breeding page** and every shared ancestor goes back to a plain magenta edge.
 - **Red, *On your limit list***, for a horse on your Horses to limit list, and an amber **carries (name ×n)** line for a horse that has one of them further back.
 - **A green tick** when the ledger has already traced that horse back to the Foundation horses.
 
 Under the page's own top box, a **Cross check** box appears once a mare is picked:
 
-- **Shared ancestors**: the horses both parents have, with where each sits on her side and on his side. This uses the ledger's saved pedigrees as well as the three generations the page draws, so it reaches further back (the page's own *coefficient of inbreeding* line stays the exact figure).
+- **Shared ancestors**: the horses both parents have (each with its colour dot), with where each sits on her side and on his side. This uses the ledger's saved pedigrees as well as the three generations the page draws, so it reaches further back (the page's own *coefficient of inbreeding* line stays the exact figure).
 - **Horses to limit**: which of your listed horses are on her side, his side or both (both means the foal would carry it twice), or a green *none in either pedigree*.
 - **Where the stallion can help the mare**: the traits where he is stronger, where both are weak, and where he could pull her down, with the overall differences. Open each horse's own page once so the ledger has its trait ratings.
 

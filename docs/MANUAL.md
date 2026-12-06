@@ -43,13 +43,14 @@ A visual walkthrough of installing and using the extension. For a quick technica
 35. [Mares that out-produce themselves](#mares-that-out-produce-themselves)
 36. [Side menu shortcuts](#side-menu-shortcuts)
 37. [Market end times in your time zone](#market-end-times-in-your-time-zone)
-38. [Preferred genetics](#preferred-genetics)
-39. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-40. [Purchase criteria](#purchase-criteria)
-41. [Market board colours](#market-board-colours)
-42. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-43. [Card colours at a glance](#card-colours-at-a-glance)
-44. [Tags, partners and other tools](#tags-partners-and-other-tools)
+38. [Warning before entering unprepared horses](#warning-before-entering-unprepared-horses)
+39. [Preferred genetics](#preferred-genetics)
+40. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+41. [Purchase criteria](#purchase-criteria)
+42. [Market board colours](#market-board-colours)
+43. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+44. [Card colours at a glance](#card-colours-at-a-glance)
+45. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -481,7 +482,11 @@ Your own links can sit in Horse Reality's side menu. In **Settings → Side menu
 
 ## Market end times in your time zone
 
-Horse Reality only counts a market listing down (for example *0d 03:12:40*). On the Market pages the ledger adds the clock time the listing ends in your own time zone next to each countdown, in blue: *ends today 4:30 PM*, *ends tomorrow 9:10 AM* or *ends Sat, 12 Dec 9:10 AM* (hover it for the full date). A listing's own page, which says *This trade will expire in … from now*, gets the same line. The end time is worked out from the countdown when you open the page and kept, so it does not drift; if the listing's countdown later jumps by more than a minute (it was extended), it is worked out again. Turn it off with **Show when each market listing ends, in my own time zone** in **Settings → My notes**.
+Horse Reality only counts a market listing down (for example *0d 03:12:40*). On the Market pages the ledger adds the clock time the listing ends in your own time zone next to each countdown, in blue: *ends today 4:30 PM*, *ends tomorrow 9:10 AM* or *ends Sat, 12 Dec 9:10 AM* (hover it for the full date). A listing's own page, which says *This trade will expire in … from now*, gets the same line. The end time is worked out from the countdown when you open the page and kept, so it does not drift; if the listing's countdown later jumps by more than a minute (it was extended), it is worked out again. Turn it off with **Show when each market listing ends, in my own time zone** in **Settings → On Horse Reality → Market**.
+
+## Warning before entering unprepared horses
+
+On a conformation show's entry page the ledger looks at every horse in the list. A horse that **needs caretaking** or has **no show halter** on gets a small amber badge in its row (*⚠ needs caretaking*, *⚠ no halter*), because it may get a worse result in the show. When you press **Enter for … each**, the ledger first lists the ticked horses that are not ready and asks whether to go on; **Enter ALL** checks every horse in the list instead. Choose **Go back** (or press Esc) to fix them first, or **Enter anyway** to carry on as normal. Nothing is entered until you choose. Turn it off with **Warn me before I enter horses that need caretaking or have no halter on** in **Settings → On Horse Reality → Conformation shows**.
 
 ## Preferred genetics
 

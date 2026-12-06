@@ -3408,6 +3408,8 @@
         tg('update-market-highlight', st.marketHighlight !== false, 'Colour market rows green or red for horses I have looked at (would lift my herd or not)') +
         tg('update-market-end', st.marketEndTimes !== false, 'Show when each market listing ends, in my own time zone') +
         tg('update-save-studs', st.saveMarketStuds !== false, 'Save the stallions listed on the Studs &amp; Semen market (a few at a time) so they show up in the Foal Calculator and suggestions')) +
+      group('Conformation shows', 'What the ledger adds to the show entry pages.',
+        tg('update-show-warn', st.showEntryWarn !== false, 'Warn me before I enter horses that need caretaking or have no halter on')) +
       group('Saving and learning', 'Things the ledger does quietly while you browse.',
         tg('update-refresh-pictures', st.refreshPictures !== false, 'Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)', picturesStatusHtml()) +
         tg('update-learn', st.learn !== false, 'Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions')) +
@@ -4832,6 +4834,7 @@
         var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = L.shortcutsRaw(state).slice();
         if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
       }
+      else if (action === 'update-show-warn') { state.settings.showEntryWarn = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-market-end') { state.settings.marketEndTimes = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-fit-banner') { state.settings.fitBanner = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'pref-scope') { prefScope = t.value; notesOpen = true; render(); }

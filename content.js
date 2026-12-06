@@ -2353,6 +2353,129 @@
     });
     return out.rows.length ? out : null;
   }
+  // ---- the conformation show entry page: warn before entering horses that are not ready ----
+  // A horse that "needs caretaking" or has no show halter on gets a small badge in its row, and pressing "Enter for ... each" or
+  // "Enter ALL" first lists the horses concerned (only the ticked ones for "Enter for", every horse for "Enter ALL") and asks
+  // whether to go on, because an unprepared horse may score worse. Switch: Settings > On Horse Reality > Conformation shows.
+  var careOn = true, careBound = false, carePassUntil = 0, careScope = 'selected', careSig = '';
+  var CARE_BOX = 'input[name="participant[]"][type="checkbox"]';
+  function isShowEntryPage() { return /^\/conformation-shows\/.+\/enter\/?$/.test(location.pathname); }
+  function careRows() {
+    var out = [];
+    document.querySelectorAll(CARE_BOX).forEach(function (b) { var r = b.closest('.responsive-tr'); if (r && out.indexOf(r) < 0) out.push(r); });
+    return out;
+  }
+  function careText(el) {
+    var parts = [el.textContent || ''];
+    [el].concat(Array.prototype.slice.call(el.querySelectorAll('*'))).forEach(function (n) {
+      ['title', 'aria-label', 'alt', 'data-original-title', 'src', 'class'].forEach(function (a) { var v = n.getAttribute && n.getAttribute(a); if (v) parts.push(v); });
+    });
+    return parts.join(' ').replace(/\s+/g, ' ').toLowerCase();
+  }
+  // What is missing for this entry row: [] when it is ready.
+  function careIssues(row) {
+    var c = row.cloneNode(true), out = [];
+    c.querySelectorAll('[data-hrl-care]').forEach(function (n) { n.remove(); });
+    if (/need(?:s)?[\s_-]*caretaking/.test(careText(c))) out.push('needs caretaking');
+    var cell = c.querySelector('.tack') || c.querySelector('[class*="col-3"]');
+    if (cell) { var t = careText(cell); if (/no halter|without halter|no tack/.test(t) || t.indexOf('halter') < 0) out.push('no halter'); }
+    return out;
+  }
+  function careName(row) { var a = row.querySelector('a[href*="/horses/"]'); var t = a && a.textContent.replace(/\s+/g, ' ').trim(); return t || (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Unknown horse'; }
+  function unpreparedRows(scope) {
+    var res = [];
+    careRows().forEach(function (row) {
+      var box = row.querySelector(CARE_BOX);
+      if (!box || box.disabled || (scope !== 'all' && !box.checked)) return;
+      var is = careIssues(row);
+      if (is.length) res.push({ name: careName(row), issues: is });
+    });
+    return res;
+  }
+  function paintCareBadges(on) {
+    var rows = careRows(), sig = (on ? 1 : 0) + '|' + rows.length;
+    if (sig === careSig) return;
+    careSig = sig;
+    document.querySelectorAll('[data-hrl-care]').forEach(function (n) { n.remove(); });
+    if (!on) return;
+    rows.forEach(function (row) {
+      var is = careIssues(row);
+      if (!is.length) return;
+      var host = row.querySelector('.tack') || row.querySelector('[class*="col-3"]') || row;
+      var b = document.createElement('span');
+      b.setAttribute('data-hrl-care', '1');
+      b.textContent = '⚠ ' + is.join(' · ');
+      b.title = 'The ledger: this horse may get a worse show result until this is fixed';
+      b.style.cssText = 'margin-left:6px;padding:1px 6px;border-radius:9px;background:#FBE9C6;color:#7A4B00;font-size:11px;font-weight:600;white-space:nowrap;align-self:center;';
+      host.appendChild(b);
+    });
+  }
+  function careDialog(list, onGo) {
+    var old = document.getElementById('hrl-care-dialog'); if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'hrl-care-dialog';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#fff;color:#222;max-width:440px;width:100%;border-radius:12px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);font:14px/1.45 system-ui,sans-serif;';
+    var shown = list.slice(0, 12);
+    var h = document.createElement('div');
+    h.style.cssText = 'font-size:17px;font-weight:700;margin-bottom:6px;';
+    h.textContent = list.length + (list.length === 1 ? ' horse is' : ' horses are') + ' not ready for the show';
+    var p = document.createElement('div');
+    p.style.cssText = 'color:#555;margin-bottom:10px;';
+    p.textContent = 'Horses that are missing care or tack may get worse show results.';
+    var ul = document.createElement('ul');
+    ul.style.cssText = 'margin:0 0 14px;padding-left:18px;max-height:240px;overflow:auto;';
+    shown.forEach(function (x) { var li = document.createElement('li'); var s = document.createElement('strong'); s.textContent = x.name; li.appendChild(s); li.appendChild(document.createTextNode(' — ' + x.issues.join(', '))); ul.appendChild(li); });
+    if (list.length > shown.length) { var more = document.createElement('li'); more.textContent = 'and ' + (list.length - shown.length) + ' more'; ul.appendChild(more); }
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
+    function btn(txt, primary) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'padding:8px 14px;border-radius:8px;border:1px solid ' + (primary ? '#B26A00' : '#bbb') + ';background:' + (primary ? '#F0A020' : '#fff') + ';color:#222;font:inherit;font-weight:600;cursor:pointer;'; return b; }
+    var back = btn('Go back', false), go = btn('Enter anyway', true);
+    function close() { wrap.remove(); document.removeEventListener('keydown', onKey, true); }
+    function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    back.addEventListener('click', close);
+    go.addEventListener('click', function () { close(); onGo(); });
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    document.addEventListener('keydown', onKey, true);
+    row.appendChild(back); row.appendChild(go);
+    box.appendChild(h); box.appendChild(p); box.appendChild(ul); box.appendChild(row);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    back.focus();
+  }
+  function bindCareGuard() {
+    if (careBound) return;
+    careBound = true;
+    document.addEventListener('click', function (e) {
+      if (!careOn || Date.now() < carePassUntil) return;
+      var b = e.target && e.target.closest && e.target.closest('button');
+      if (!b) return;
+      var label = (b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase(), all = b.classList.contains('selectAllHorses');
+      if (!all && label.indexOf('enter for') !== 0 && label !== 'enter all') return;
+      careScope = all ? 'all' : 'selected';
+      var bad = unpreparedRows(careScope);
+      if (!bad.length) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      careDialog(bad, function () { carePassUntil = Date.now() + 4000; b.click(); });
+    }, true);
+    document.addEventListener('submit', function (e) {
+      var f = e.target;
+      if (!careOn || Date.now() < carePassUntil || !(f instanceof HTMLFormElement) || !f.querySelector(CARE_BOX)) return;
+      var bad = unpreparedRows(careScope);
+      if (!bad.length) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      careDialog(bad, function () { carePassUntil = Date.now() + 4000; if (f.requestSubmit) f.requestSubmit(); else f.submit(); });
+    }, true);
+  }
+  function watchShowEntryCare() {
+    if (!isShowEntryPage()) return;
+    bindCareGuard();
+    HRStorage.peekState(function (state) {
+      careOn = !(state.settings && state.settings.showEntryWarn === false);
+      paintCareBadges(careOn);
+    });
+  }
   // ---- the conformation show entry page: who is ranged, and how far the others have to go ----
   // Each horse in the entry list gets its range (highest minus lowest score) out of the full range for its breed, and
   // "Ranged" once it is complete, so the horses that still need showing stand out. A button ticks the ones not ranged yet.
@@ -4326,6 +4449,7 @@
     paintCompetitionStatsRows();
     paintMarketEndTimes();
     injectShortcuts();
+    watchShowEntryCare();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

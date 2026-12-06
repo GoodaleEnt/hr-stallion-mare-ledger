@@ -2735,6 +2735,51 @@
     { key: 'project', label: 'Project', get: function (c) { return c.meta.project || ''; } },
     { key: 'notes', label: 'Notes', get: function (c) { return (state.horseMeta[c.life] && state.horseMeta[c.life].notes) || ''; } }
   ];
+  // More columns (like the HRToolkit horse spreadsheet): dates, score range, the grade of each conformation trait, each genetic potential stat,
+  // each health test, how well the horse suits each discipline, and a mare's covering. They are grouped in the Columns list.
+  (function () {
+    var groupOf = { name: 'Horse', life: 'Horse', sex: 'Horse', breed: 'Horse', age: 'Horse', owner: 'Horse', status: 'Horse', height: 'Horse',
+      gp: 'Scores', conf: 'Scores', bt: 'Scores', fertility: 'Scores', coi: 'Scores', preds: 'Predicates and pedigree', clean: 'Predicates and pedigree',
+      genes: 'Colours and parents', sire: 'Colours and parents', dam: 'Colours and parents', tags: 'Your notes', role: 'Your notes', project: 'Your notes', notes: 'Your notes' };
+    TABLE_COLS.forEach(function (c) { c.group = groupOf[c.key] || 'Horse'; });
+    function add(c) { TABLE_COLS.push(c); }
+    function byLower(o) { var m = {}; Object.keys(o || {}).forEach(function (k) { m[k.toLowerCase().replace(/\s+/g, '')] = o[k]; }); return m; }
+    function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.round(v * 1000) / 1000 : ''; }
+    add({ key: 'born', label: 'Date of birth', group: 'Horse', get: function (c) { return c.info.dateOfBirth || ''; }, sort: function (c) { var t = Date.parse(c.info.dateOfBirth || ''); return isNaN(t) ? null : t; } });
+    add({ key: 'conflow', label: 'Lowest conformation', group: 'Scores', num: true, get: function (c) { return num(c.meta.confLow); }, sort: function (c) { return Number(c.meta.confLow) > 0 ? Number(c.meta.confLow) : null; } });
+    add({ key: 'range', label: 'Score range so far', group: 'Scores', num: true, get: function (c) { var r = L.rangeStatus(state, c.life); return r ? r.range : ''; }, sort: function (c) { var r = L.rangeStatus(state, c.life); return r ? r.range : null; } });
+    add({ key: 'gap', label: 'Ranging gap', group: 'Scores', num: true, get: function (c) { var r = L.rangeStatus(state, c.life); return r && r.full ? Math.max(0, Math.round((r.full - r.range) * 1000) / 1000) : ''; }, sort: function (c) { var r = L.rangeStatus(state, c.life); return r && r.full ? Math.max(0, r.full - r.range) : null; } });
+    add({ key: 'ranged', label: 'Fully ranged', group: 'Scores', get: function (c) { var r = L.rangeStatus(state, c.life); return r && r.full ? (r.ranged ? 'Yes' : 'No') : ''; } });
+    add({ key: 'grades', label: 'Conformation stats', group: 'Scores', get: function (c) { return L.confStatText(c.info) || ''; } });
+    L.HP_TRAITS.forEach(function (t) {
+      add({ key: 'ct:' + t, label: t + ' (grade)', group: 'Conformation grades', get: function (c) { var g = byLower(c.info.confTraits)[t.toLowerCase()]; return g || ''; },
+        sort: function (c) { var g = byLower(c.info.confTraits)[t.toLowerCase()]; var m = g ? L.traitMidpoint(g) : null; return m == null ? null : m + (L.confGradeLetter(g) === 'G+' ? 5 : 0); } });
+    });
+    ['Surefootedness', 'Agility', 'Speed', 'Stamina', 'Balance', 'Sprint', 'Acceleration', 'Bascule', 'Pulling Power', 'Strength'].forEach(function (k) {
+      add({ key: 'gs:' + k, label: k + ' (GP)', group: 'Genetic potential stats', num: true, get: function (c) { var v = c.info.geneStats && Number(c.info.geneStats[k]); return v > 0 ? v : ''; }, sort: function (c) { var v = c.info.geneStats && Number(c.info.geneStats[k]); return v > 0 ? v : null; } });
+    });
+    var hv = { excellent: 5, good: 4, average: 3, fair: 2, poor: 1 };
+    L.HP_HEALTH.forEach(function (t) {
+      add({ key: 'hl:' + t, label: t, group: 'Health tests', get: function (c) { return (c.info.health && c.info.health[t]) || ''; }, sort: function (c) { var v = hv[String((c.info.health && c.info.health[t]) || '').trim().toLowerCase()]; return v || null; } });
+    });
+    L.DISCIPLINES.forEach(function (d) {
+      add({ key: 'dc:' + d.name, label: d.name + ' fit', group: 'Disciplines', num: true,
+        get: function (c) { var f = (L.disciplineFit(c.info) || []).filter(function (x) { return x.name === d.name; })[0]; return f ? f.fit : ''; },
+        sort: function (c) { var f = (L.disciplineFit(c.info) || []).filter(function (x) { return x.name === d.name; })[0]; return f ? f.fit : null; } });
+    });
+    add({ key: 'discbest', label: 'Best discipline', group: 'Disciplines', get: function (c) { var f = L.disciplineFit(c.info); return f ? f[0].name : ''; } });
+    function cover(c) { return c.info.sex === 'mare' ? L.mareBreedStatus(state, c.life) : { status: '', date: '', due: '', stallion: '' }; }
+    add({ key: 'cv:status', label: 'Covering status', group: 'Breeding', get: function (c) { var s = cover(c).status; return s === 'pregnant' ? 'In foal' : s === 'covered' ? 'Covered' : ''; } });
+    add({ key: 'cv:stallion', label: 'Covered by', group: 'Breeding', get: function (c) { var v = cover(c); return v.status ? (state.stallions.filter(function (x) { return x.id === v.stallion; }).map(function (x) { return x.name; })[0] || v.stallion || '') : ''; } });
+    add({ key: 'cv:date', label: 'Covering date', group: 'Breeding', get: function (c) { return cover(c).date || ''; } });
+    add({ key: 'cv:due', label: 'Due', group: 'Breeding', get: function (c) { return cover(c).due ? String(cover(c).due).replace(/^Due /, '') : ''; } });
+    add({ key: 'foals', label: 'Foals born', group: 'Breeding', num: true, get: function (c) { var n = 0; Object.keys(state.breedings || {}).forEach(function (sid) { (state.breedings[sid] || []).forEach(function (b) { if (String(c.info.sex === 'mare' ? b.mareLifeNumber : '') === c.life && b.status === 'Foal Born') n++; }); }); if (c.info.sex !== 'mare') { var rec = state.stallions.filter(function (x) { return String(x.lifeNumber) === c.life; })[0]; if (rec) (state.breedings[rec.id] || []).forEach(function (b) { if (b.status === 'Foal Born') n++; }); } return n; } });
+  })();
+  function tableColGroups() {
+    var order = ['Horse', 'Scores', 'Conformation grades', 'Genetic potential stats', 'Health tests', 'Disciplines', 'Predicates and pedigree', 'Colours and parents', 'Breeding', 'Your notes'], out = [];
+    order.forEach(function (n) { var cols = TABLE_COLS.filter(function (c) { return c.group === n; }); if (cols.length) out.push({ name: n, cols: cols }); });
+    return out;
+  }
   var TABLE_DEFAULT_COLS = ['name', 'life', 'sex', 'breed', 'age', 'status', 'gp', 'conf', 'bt', 'preds', 'clean'];
   function tableColsOn() {
     var on = (tableCols && tableCols.length ? tableCols : TABLE_DEFAULT_COLS);
@@ -2769,9 +2814,9 @@
     html += '<div class="section-head"><h2>Table</h2><span class="sub" id="table-count" style="margin-left:10px;"></span></div>';
     html += '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;">' +
       '<label for="table-scope" style="font-weight:600;font-size:13px;">Show</label><select id="table-scope" data-action="table-scope">' + TABLE_SCOPES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === tableScope ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-      '<details class="calc-cols" style="position:relative;"><summary class="btn btn-sm" style="cursor:pointer;list-style:none;">Columns</summary><div class="card" style="position:absolute;z-index:5;padding:10px 14px;min-width:230px;max-height:320px;overflow:auto;">' +
-        TABLE_COLS.map(function (c) { return '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0;cursor:pointer;"><input type="checkbox" data-action="table-col" data-key="' + c.key + '"' + (cols.indexOf(c) > -1 ? ' checked' : '') + '> ' + L.esc(c.label) + '</label>'; }).join('') +
-        '<button type="button" class="btn btn-sm btn-ghost" data-action="table-cols-reset" style="margin-top:6px;">Default columns</button></div></details>' +
+      '<details class="calc-cols" style="position:relative;"><summary class="btn btn-sm" style="cursor:pointer;list-style:none;">Columns</summary><div class="card" style="position:absolute;z-index:5;padding:10px 14px;min-width:250px;max-height:420px;overflow:auto;">' +
+        tableColGroups().map(function (g) { return '<div class="sub" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px;">' + L.esc(g.name) + '</div>' + g.cols.map(function (c) { return '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0;cursor:pointer;"><input type="checkbox" data-action="table-col" data-key="' + L.esc(c.key) + '"' + (cols.indexOf(c) > -1 ? ' checked' : '') + '> ' + L.esc(c.label) + '</label>'; }).join(''); }).join('') +
+        '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm btn-ghost" data-action="table-cols-reset">Default columns</button><button type="button" class="btn btn-sm btn-ghost" data-action="table-cols-all">Every column</button></div></div></details>' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="table-csv" title="Download the horses shown, with these columns, as a spreadsheet file">Export CSV</button></div>';
     if (horses.length || bulkMode) html += bulkBarHtml();
     if (!horses.length) return html + '<div class="empty"><h3>No horses here yet</h3><p>' + (tableScope === 'mine' || tableScope === 'former' ? 'Set your Horse Reality username in Settings and open your horses\u2019 pages, or choose a different list above.' : 'Open horses\u2019 pages on Horse Reality and they are saved here.') + '</p></div>';
@@ -4918,6 +4963,7 @@
       else if (action === 'settings-sub') { settingsSub = t.getAttribute('data-sub') || 'general'; saveUi(); render(); window.scrollTo(0, 0); }
       else if (action === 'table-sort') { var tk = t.getAttribute('data-key'); tableSort = tableSort.key === tk ? { key: tk, dir: -tableSort.dir } : { key: tk, dir: 1 }; saveUi(); render(); }
       else if (action === 'table-cols-reset') { tableCols = null; saveUi(); render(); }
+      else if (action === 'table-cols-all') { tableCols = TABLE_COLS.map(function (c) { return c.key; }); saveUi(); render(); }
       else if (action === 'table-csv') { csvDownload('hr-ledger-table', tableCsv()); }
       else if (action === 'csv-export') { csvDownload('hr-ledger-' + t.getAttribute('data-kind'), csvRows(t.getAttribute('data-kind'))); }
       else if (action === 'goal-apply') {

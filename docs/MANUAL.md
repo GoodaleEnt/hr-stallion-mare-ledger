@@ -390,10 +390,10 @@ A horse already Sold or Retired is never put back to For Sale by an old listing.
 **Horses → Table** lists horses in one sortable grid, like a spreadsheet.
 
 - **Show** picks the horses: **My horses** (the default), **My horses incl. retired and sold**, **Other players' horses** or **Every horse saved**.
-- **Columns** opens a list of tick boxes: name, life number, sex, breed, age, owner, status, genetic potential, top conformation, Breed Total, height, fertility, inbreeding, predicates, clean pedigree, tested genes, sire, dam, tags, role, project and notes. **Default columns** puts the standard set back. Your choice is remembered.
+- **Columns** opens a list of tick boxes in groups: **Horse** (name, life number, sex, breed, age, date of birth, owner, status, height), **Scores** (genetic potential, top and lowest conformation, Breed Total, score range so far, ranging gap, fully ranged, conformation stats, fertility, inbreeding), **Conformation grades** (the grade of each of the twelve traits), **Genetic potential stats** (each of the ten stats), **Health tests** (each of the five), **Disciplines** (how well the horse's conformation grades suit each discipline, and its best one), **Predicates and pedigree**, **Colours and parents** (tested genes, sire, dam), **Breeding** (covering status, covered by, covering date, due, foals born) and **Your notes** (tags, role, project, notes). **Default columns** puts the standard set back and **Every column** ticks them all. Your choice is remembered. A grade column sorts from the best grade to the worst.
 - Click a column heading to sort by it (click again to reverse). Click a name to open the horse's page.
 - The **Breed** menu, the filter box (name, breed, status or `#tag`) and the clean pedigree, predicate and gene filters above the table all narrow it, and the heading says how many horses are shown.
-- **Export CSV** downloads the horses currently shown, in the table's order and with the columns you chose, as a file that opens in Excel or Google Sheets.
+- **Export CSV** downloads the horses currently shown, in the table's order and with the columns you chose, as a file that opens in Excel or Google Sheets. With **Show: Every horse saved** and **Every column**, this is a full spreadsheet of everything the ledger knows about your horses, like HRToolkit's CSV export.
 
 ## Herd relatedness, Copy summary and the colour theme
 

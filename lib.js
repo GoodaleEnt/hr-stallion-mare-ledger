@@ -5872,6 +5872,7 @@
     confStatText: confStatText,
     confRangeShort: confRangeShort,
     confGradeLetter: confGradeLetter,
+    traitMidpoint: traitMidpoint,
     gradeColour: gradeColour,
     GRADE_COLOURS: GRADE_COLOURS,
     goodPlusTraits: goodPlusTraits,

@@ -3814,6 +3814,48 @@
     }
     return inner;
   }
+  // Filters in the bar above the list (the same ones as the dashboard lists): clean pedigree, predicates, tested genes. A row is
+  // hidden unless the ledger knows the horse and it matches, so "Load the rest" also fills in horses the filter cannot judge yet.
+  var LST_FACET_KEY = 'hrLstFacet';
+  var lstFacet = (function () {
+    try { var o = JSON.parse(sessionStorage.getItem(LST_FACET_KEY) || 'null'); if (o && typeof o === 'object') return { clean: o.clean || '', pred: o.pred || '', gene: o.gene || '', mode: o.mode || 'has' }; } catch (e) { /* no storage */ }
+    return { clean: '', pred: '', gene: '', mode: 'has' };
+  })();
+  function lstFacetOn() { return !!(lstFacet.clean || lstFacet.pred || lstFacet.gene); }
+  function lstFacetSet(key, value) {
+    lstFacet[key] = value;
+    if (key === 'gene') lstFacet.mode = 'has';
+    try { sessionStorage.setItem(LST_FACET_KEY, JSON.stringify(lstFacet)); } catch (e) { /* no storage */ }
+    lstSig = ''; lstRender(true);
+  }
+  function lstRowShown(state, r) {
+    if (!lstFacetOn()) return true;
+    var l = lstLife(state, r);
+    if (!l || !(state.horseInfo && state.horseInfo[l])) return false;
+    try { return HRLib.facetMatch(state, l, lstFacet); } catch (e) { return true; }
+  }
+  function lstFacetControls(bar, state) {
+    function sel(key, cur, opts, title) {
+      var el = document.createElement('select');
+      el.title = title;
+      el.style.cssText = 'padding:1px 4px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:12.5px system-ui,sans-serif;max-width:200px;';
+      opts.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[2]) op.disabled = true; if (o[0] === cur) op.selected = true; el.appendChild(op); });
+      el.addEventListener('change', function () { lstFacetSet(key, el.value); });
+      bar.appendChild(el);
+    }
+    var hasList = HRLib.limitList(state).length > 0, genes = [];
+    try { genes = HRLib.geneFilterOptions(state); } catch (e) { genes = []; }
+    sel('clean', lstFacet.clean, [['', 'Pedigree: any'], ['yes', 'Clean pedigree', !hasList], ['no', 'Not clean', !hasList]], hasList ? 'Clean = none of the horses on your Horses to limit list are in its pedigree' : 'Add horses to your Horses to limit list (in the ledger) to use this');
+    sel('pred', lstFacet.pred, [['', 'Predicate: any'], ['any', 'Has any predicate'], ['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate']], 'Predicates the horse has earned');
+    sel('gene', lstFacet.gene, [['', 'Gene: any']].concat(genes.map(function (g) { return [g.value, g.label]; })), 'Genes from the horse’s colour test');
+    if (lstFacet.gene) sel('mode', lstFacet.mode, [['has', 'has at least one copy'], ['two', 'has two copies'], ['without', 'tested, does not have it'], ['untested', 'not tested for it']], 'What to look for');
+    if (lstFacetOn()) {
+      var clr = document.createElement('button'); clr.type = 'button'; clr.textContent = 'Clear filters';
+      clr.style.cssText = 'padding:2px 10px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:600 12.5px system-ui,sans-serif;cursor:pointer;';
+      clr.addEventListener('click', function () { lstFacet = { clean: '', pred: '', gene: '', mode: 'has' }; try { sessionStorage.removeItem(LST_FACET_KEY); } catch (e) { /* no storage */ } lstSig = ''; lstRender(true); });
+      bar.appendChild(clr);
+    }
+  }
   function lstBar(rows, state) {
     var bar = document.getElementById(LST_BAR);
     var known = rows.filter(function (r) {
@@ -3840,6 +3882,13 @@
     btn.style.cssText = 'padding:2px 10px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:600 12.5px system-ui,sans-serif;cursor:pointer;';
     if (lstJob.running) { btn.textContent = 'Stop'; btn.addEventListener('click', function () { lstJob.stop = true; }); bar.appendChild(btn); }
     else if (known < rows.length) { btn.textContent = 'Load the rest'; btn.addEventListener('click', function () { lstLoadRest(); }); bar.appendChild(btn); }
+    lstFacetControls(bar, state);
+    if (lstFacetOn()) {
+      var shown = rows.filter(function (r) { return lstRowShown(state, r); }).length, unk = rows.filter(function (r) { var l = lstLife(state, r); return !l || !(state.horseInfo && state.horseInfo[l]); }).length;
+      var c = document.createElement('span');
+      c.textContent = 'Showing ' + shown + ' of ' + rows.length + (unk ? ' · ' + unk + ' not in the ledger yet are hidden' : '');
+      bar.appendChild(c);
+    }
   }
   function lstRender(force) {
     var kind = lstKind();
@@ -3847,7 +3896,7 @@
     var rows = lstRows(kind);
     if (!rows.length) return;
     HRStorage.peekState(function (state) {
-      var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, Object.keys(lstFoalMap()).length, lstJob.running ? lstJob.done : 'idle'].join('#');
+      var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, JSON.stringify(lstFacet), Object.keys(lstFoalMap()).length, lstJob.running ? lstJob.done : 'idle'].join('#');
       var firstNext = rows[0].el.nextElementSibling, lastNext = rows[rows.length - 1].el.nextElementSibling;
       var drawn = !!(firstNext && firstNext.hasAttribute(LST_BOX) && lastNext && lastNext.hasAttribute(LST_BOX));
       if (!force && sig === lstSig && drawn && document.getElementById(LST_BAR)) return;
@@ -3871,6 +3920,9 @@
           }
           box.setAttribute(LST_BOX, '1');
           r.el.parentNode.insertBefore(box, r.el.nextSibling);
+          var rowShown = lstRowShown(state, r);
+          if (!rowShown) { r.el.setAttribute('data-hr-hid', '1'); r.el.style.display = 'none'; box.style.display = 'none'; }
+          else if (r.el.getAttribute('data-hr-hid')) { r.el.removeAttribute('data-hr-hid'); r.el.style.display = ''; }
           if (r.foal && r.kind === 'market') {
             var fl = lstFoalLife(r.trade), fin = document.createElement('div'), fbox = document.createElement('div');
             if (fl) fin = lstBox(state, r, fl, me, 'Foal');
@@ -3883,6 +3935,7 @@
             fin.style.width = 'calc(100% - 18px)';
             fbox.style.cssText = 'clear:both;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;';
             fbox.appendChild(fin); fbox.setAttribute(LST_BOX, '1');
+            if (!rowShown) fbox.style.display = 'none';
             box.parentNode.insertBefore(fbox, box.nextSibling);
           }
         }

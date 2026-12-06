@@ -396,7 +396,7 @@ A horse already Sold or Retired is never put back to For Sale by an old listing.
 
 ## Analytics sections
 
-The **Analytics** tab is built from sections you can open and close: click a heading to open or close it, use the bar of names under the tiles to jump to one (it opens it), or **Open all** / **Close all**. The small overview sections (Suggestions, Goals, Breedings per month and the top lists) start open and the long tables start closed; the page remembers what you left open.
+The **Analytics** tab is built from sections you can open and close: click a heading to open or close it, use the bar of names under the tiles to jump to one (it opens it), or **Open all** / **Close all**. The small overview sections (Herd profile, Suggestions, Goals, Breedings per month and the top lists) start open and the long tables start closed; the page remembers what you left open.
 
 **Former horses are tucked away.** The **Stallions**, **Your mares** and **Colts & Fillies** tables list only horses that are still part of your program. Retired and sold horses, and ones that Horse Reality now shows as owned by someone else, are hidden from those tables, but their breedings, fees and foals still count in every total and tile. Under each table, a line says how many are hidden; tick **Show horses I no longer have** to list them again.
 
@@ -628,6 +628,14 @@ The **Analytics** tab turns what the ledger has saved into numbers and advice. I
 - **Overview:** breedings logged, success rate, foals born, pending coverings, stud fees earned and the average foal score.
 - **Suggestions:** coverings waiting for a result, stallions with a high failure rate (40% or more once at least 5 have resolved), stallions with no breedings in 45+ days, mares that are not in foal and haven't been bred in 30+ days, horses missing data, and horses that miss your goals by only one box.
 - **Pairing ideas:** your free mares crossed with your active stallions, keeping only pairs with an estimated inbreeding under 6.25%. They are ranked by the foal's estimated Breed Total (from both parents' average genetic potential and average top conformation score), nudged up when one parent is strong where the other is Below average ("Covers") and down when both are Below average in the same trait ("Watch") and for inbreeding. A pair where a parent has no show score yet uses the other parent's score only.
+- **Herd profile:** a picture of a whole group of horses, built only from numbers already saved in the ledger (a horse missing a number is left out of that figure, and every figure says how many horses it is based on). At the top, choose **Horses** (yours, other players' horses saved here, or both), **Breed** and **Sex** (all, stallions and colts, or mares and fillies); everything below follows those three choices, and the tiles show how many horses, stallions, mares, adults (3 and over) and young stock are in the group. The sections under it, each opened and closed like the others, are:
+  - **Conformation scores:** median and best highest score, how many horses have a score, how many are fully ranged, the typical points left to climb, a bar chart of highest scores in steps of 2, and the five best horses.
+  - **Trait grades:** for each trait, how many horses are Very good, Good+, Good, Average, Below average or Poor, sorted from strongest to weakest, with the strongest and weakest named.
+  - **Genetic potential and Breed Total:** median and best of each, and the average of each genetic potential stat.
+  - **Health tests:** how many horses are fully tested and the spread of ratings for each health test.
+  - **Tested colour genes:** for each gene, how many horses are tested, carry one copy and carry two, with a tick box to hide genes none of the group carry.
+  - **Inbreeding (COI):** median and highest, how many are at 0%, and the most and least inbred horses.
+  - **Discipline affinity:** the average fit for each discipline and how many horses it is the best for.
 - **Breedings per month:** the last 12 months as a bar chart.
 - **Top Breed Total, top conformation and goals:** your best horses and how many meet your highlight goals.
 - **Stallion and mare tables:** breedings, success rate, failures, foals, foal scores, fees earned and when each was last bred. These list horses aged 3 and over only.

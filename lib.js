@@ -4714,6 +4714,153 @@
     return lines.join('\n');
   }
 
+  // ---------- herd profile: what the horses you keep are made of (like HRToolkit's Estate Analytics) ----------
+  // One breed at a time (breeds are not comparable), for your own active horses, other players' horses saved in the ledger, or both,
+  // and for stallions or mares. Everything is worked out from what the ledger has saved; a horse missing a number is simply not
+  // counted in that number (every block says how many horses it is based on).
+  var HP_TRAITS = ['Walk', 'Trot', 'Canter', 'Gallop', 'Posture', 'Head', 'Neck', 'Back', 'Shoulders', 'Frontlegs', 'Hindquarters', 'Socks'];
+  var HP_HEALTH = ['Colic resistance', 'Hoof quality', 'Back problems', 'Respiratory disease', 'Resistance to lameness'];
+  var HP_RATINGS = ['Excellent', 'Good', 'Average', 'Fair', 'Poor'];
+  function hpNum(a) { return a.filter(function (x) { return isFinite(x) && x > 0; }); }
+  function hpStat(list) {
+    var a = hpNum(list);
+    return a.length ? { n: a.length, median: median(a), best: Math.max.apply(null, a), low: Math.min.apply(null, a) } : { n: 0, median: 0, best: 0, low: 0 };
+  }
+  function hpCoi(info) {
+    var raw = info && info.coiRaw != null && info.coiRaw !== '' ? parseFloat(String(info.coiRaw).replace(',', '.')) : (info && info.coi != null && info.coi !== '' ? Number(info.coi) : NaN);
+    return isFinite(raw) && raw >= 0 ? raw : null;
+  }
+  // The breeds with horses in scope, biggest first: [{ key, name, n }]
+  function herdProfileBreeds(state, owner) {
+    var by = {};
+    herdProfileHorses(state, { owner: owner, breed: '', sex: 'all' }).forEach(function (h) {
+      var k = breedKeyOf(h.info.breed);
+      if (!k) return;
+      by[k] = by[k] || { key: k, name: h.info.breed, n: 0 };
+      by[k].n++;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+  }
+  function herdProfileHorses(state, o) {
+    var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), want = breedKeyOf(o.breed), out = [];
+    var mineSet = {};
+    ownedHorses(state).forEach(function (h) { mineSet[h.lifeNumber] = !isArchivedHorse(h) && !isSoldLife(state, h.lifeNumber); });
+    Object.keys(state.horseInfo || {}).forEach(function (life) {
+      var info = state.horseInfo[life];
+      if (!info || !/^(stallion|mare)$/.test(String(info.sex || '').toLowerCase())) return;
+      var isMine = !!me && String(info.ownerName || '').trim().toLowerCase() === me;
+      if (isMine && !mineSet[life]) return; // retired, sold or deceased horses of yours are not part of the herd
+      if (o.owner === 'mine' && !isMine) return;
+      if (o.owner === 'others' && isMine) return;
+      if (want && breedKeyOf(info.breed) !== want) return;
+      var sx = String(info.sex).toLowerCase();
+      if (o.sex === 'm' && sx !== 'stallion') return;
+      if (o.sex === 'f' && sx !== 'mare') return;
+      out.push({ life: life, info: info, meta: (state.horseMeta && state.horseMeta[life]) || {}, mine: isMine });
+    });
+    return out;
+  }
+  function herdProfile(state, o) {
+    o = Object.assign({ owner: 'mine', breed: '', sex: 'all' }, o || {});
+    var horses = herdProfileHorses(state, o), r = { opts: o, n: horses.length };
+    var nameOf = function (h) { return String(h.info.name || '').split('|')[0].trim() || ('#' + h.life); };
+    r.stallions = horses.filter(function (h) { return h.info.sex === 'stallion'; }).length;
+    r.mares = r.n - r.stallions;
+    r.adults = horses.filter(function (h) { var m = effectiveAgeMonths(h.info); return m != null && m >= 36; }).length;
+    r.young = horses.filter(function (h) { var m = effectiveAgeMonths(h.info); return m != null && m < 36; }).length;
+    // conformation: each horse's highest score, and how far it can still climb (full range of its breed minus its range so far)
+    var highs = horses.map(function (h) { return bestConformation(h.meta).best; });
+    r.conf = hpStat(highs);
+    var bins = {}, gaps = [], ranged = 0, ranging = 0;
+    horses.forEach(function (h, i) {
+      if (!(highs[i] > 0)) return;
+      var b = Math.floor(highs[i] / 2) * 2; bins[b] = (bins[b] || 0) + 1;
+      var rs = rangeStatus(state, h.life);
+      if (rs && rs.full) { ranging++; if (rs.ranged) ranged++; gaps.push(Math.max(0, Math.round((rs.full - rs.range) * 1000) / 1000)); }
+    });
+    r.confBins = Object.keys(bins).map(Number).sort(function (a, b) { return a - b; }).map(function (b) { return { from: b, to: b + 2, n: bins[b] }; });
+    var openGaps = gaps.filter(function (x) { return x > 0; });
+    r.ranging = { n: ranging, ranged: ranged, open: openGaps.length, gap: hpStat(openGaps) };
+    r.top = horses.map(function (h, i) { return { life: h.life, name: nameOf(h), v: highs[i] }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 5);
+    // trait grades: for each of the twelve traits how many horses have each grade
+    var tr = HP_TRAITS.map(function (t) { return { trait: t, n: 0, counts: { VG: 0, 'G+': 0, G: 0, A: 0, BA: 0, P: 0 }, sum: 0 }; });
+    horses.forEach(function (h) {
+      var ct = h.info.confTraits;
+      if (!ct) return;
+      var byKey = {}; Object.keys(ct).forEach(function (k) { byKey[k.toLowerCase()] = ct[k]; });
+      tr.forEach(function (row) {
+        var lab = byKey[row.trait.toLowerCase()], g1 = confGradeLetter(lab), mid = traitMidpoint(lab);
+        if (!g1 || mid == null) return;
+        row.n++; row.counts[g1]++; row.sum += mid + (g1 === 'G+' ? 5 : 0);
+      });
+    });
+    tr.forEach(function (row) { row.mean = row.n ? row.sum / row.n : 0; });
+    r.traits = tr.filter(function (x) { return x.n > 0; });
+    r.traitsHorses = horses.filter(function (h) { return h.info.confTraits; }).length;
+    // genetic potential, Breed Total and the genetic potential stats
+    r.gp = hpStat(horses.map(function (h) { return Number(h.info.geneticPotential) || 0; }));
+    r.bt = hpStat(horses.map(function (h) { return horseBT(state, h.life); }));
+    var gs = {};
+    horses.forEach(function (h) {
+      var s = h.info.geneStats;
+      if (!s || typeof s !== 'object') return;
+      Object.keys(s).forEach(function (k) { var v = Number(s[k]); if (isFinite(v) && v > 0) { gs[k] = gs[k] || { stat: k, n: 0, sum: 0, best: 0 }; gs[k].n++; gs[k].sum += v; gs[k].best = Math.max(gs[k].best, v); } });
+    });
+    r.gpStats = Object.keys(gs).map(function (k) { return { stat: k, n: gs[k].n, mean: gs[k].sum / gs[k].n, best: gs[k].best }; }).sort(function (a, b) { return b.mean - a.mean; });
+    // health tests: the mix of results for each of the five tests
+    var hl = HP_HEALTH.map(function (t) { return { test: t, n: 0, counts: { Excellent: 0, Good: 0, Average: 0, Fair: 0, Poor: 0 }, sum: 0 }; }), full = 0;
+    var hv = { Excellent: 5, Good: 4, Average: 3, Fair: 2, Poor: 1 };
+    horses.forEach(function (h) {
+      var hh = h.info.health;
+      if (!hh || typeof hh !== 'object') return;
+      var all = true;
+      hl.forEach(function (row) {
+        var v = String(hh[row.test] || '').trim().toLowerCase(), k = HP_RATINGS.filter(function (x) { return x.toLowerCase() === v; })[0];
+        if (!k) { all = false; return; }
+        row.n++; row.counts[k]++; row.sum += hv[k];
+      });
+      if (all) full++;
+    });
+    hl.forEach(function (row) { row.mean = row.n ? row.sum / row.n : 0; });
+    r.health = hl.filter(function (x) { return x.n > 0; }); r.healthFull = full;
+    // tested colour genes: for each gene copy how many horses carry one or two copies, out of the horses tested for that gene
+    var gene = {}, tested = 0;
+    horses.forEach(function (h) {
+      var g = horseGenotype(state, h.life), any = false;
+      ALL_LOCI.forEach(function (l) {
+        var pair = g[l.id];
+        if (!pair || !pair.length) return;
+        any = true;
+        l.alleles.forEach(function (a) {
+          if (l.absent && a === l.absent[0]) return;
+          var k = l.id + ':' + a, row = gene[k] = gene[k] || { key: k, label: (l.label || l.name.replace(/ \(.*\)$/, '')) + ' — ' + a, tested: 0, one: 0, two: 0 };
+          row.tested++;
+          var c = pair.filter(function (x) { return x === a; }).length;
+          if (c === 1) row.one++; else if (c >= 2) row.two++;
+        });
+      });
+      if (any) tested++;
+    });
+    r.genes = Object.keys(gene).map(function (k) { return gene[k]; }).filter(function (x) { return x.tested > 0; });
+    r.genesHorses = tested;
+    // inbreeding (the figure Horse Reality shows on the horse's page)
+    var coi = horses.map(function (h) { return { life: h.life, name: nameOf(h), v: hpCoi(h.info) }; }).filter(function (x) { return x.v != null; });
+    var cv = coi.map(function (x) { return x.v; });
+    r.coi = { n: coi.length, median: cv.length ? median(cv) : 0, highest: cv.length ? Math.max.apply(null, cv) : 0, zero: coi.filter(function (x) { return x.v === 0; }).length,
+      most: coi.slice().sort(function (a, b) { return b.v - a.v; }).filter(function (x) { return x.v > 0; }).slice(0, 5),
+      least: coi.slice().sort(function (a, b) { return a.v - b.v; }).slice(0, 5) };
+    // discipline affinity: the average fit of the herd's trait grades to each discipline, and how many horses suit it best
+    var dis = {}; DISCIPLINES.forEach(function (d) { dis[d.name] = { name: d.name, n: 0, sum: 0, best: 0 }; });
+    horses.forEach(function (h) {
+      var f = disciplineFit(h.info);
+      if (!f) return;
+      f.forEach(function (x) { dis[x.name].n++; dis[x.name].sum += x.fit; });
+      if (f[0]) dis[f[0].name].best++;
+    });
+    r.disciplines = DISCIPLINES.map(function (d) { var x = dis[d.name]; return { name: d.name, n: x.n, mean: x.n ? x.sum / x.n : 0, best: x.best }; }).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.mean - a.mean; });
+    return r;
+  }
+
   // ---------- stud book: a shareable list of your stallions at stud ----------
   // The same idea as HRToolkit's Stud Listings, without an account or a server: you choose which of your stallions are listed,
   // add looking-for-guests terms, and the ledger writes the list as text (to paste into Discord or the forum) or as a web page
@@ -5478,6 +5625,7 @@
     STUDBOOK_MAX: STUDBOOK_MAX, STUDBOOK_TEMPLATE: STUDBOOK_TEMPLATE, STUDBOOK_STALE_DAYS: STUDBOOK_STALE_DAYS,
     studBookProfile: studBookProfile, studBookProfileSet: studBookProfileSet, studListingOf: studListingOf, studListingSet: studListingSet,
     studBookSegments: studBookSegments, studBookStallions: studBookStallions, studBookEntry: studBookEntry, studBookEntries: studBookEntries,
+    herdProfile: herdProfile, herdProfileBreeds: herdProfileBreeds, HP_HEALTH: HP_HEALTH, HP_RATINGS: HP_RATINGS,
     studBookText: studBookText, studBookEntryText: studBookEntryText, studBookHtml: studBookHtml,
     dueDays: dueDays,
     trashPush: trashPush,

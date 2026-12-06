@@ -2016,7 +2016,7 @@
   // ---------- analytics: sections you can open and close, and a bar to jump between them ----------
   // The analytics page is built as a long run of cards; after it is drawn each card becomes a section with its title as a
   // heading (click to open or close), the few small overview cards start open, and a bar at the top jumps to a section.
-  var AN_OPEN = ['Suggestions', 'Goals', 'Breedings per month', 'Top Breed Total', 'Top conformation'];
+  var AN_OPEN = ['Suggestions', 'Goals', 'Breedings per month', 'Top Breed Total', 'Top conformation', 'Herd profile'];
   function anSlug(t) { return 'an-' + String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
   function enhanceAnalytics() {
     var app = document.getElementById('app');
@@ -2067,6 +2067,123 @@
     if (!hidden && !anShowFormer) return '';
     return '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin:8px 0 0;cursor:pointer;color:var(--text-muted);"><input type="checkbox" data-action="an-former"' + (anShowFormer ? ' checked' : '') + '> Show horses I no longer have (retired, sold or owned by someone else)' + (hidden ? ' · ' + hidden + ' hidden, still counted in the totals' : '') + '</label>';
   }
+  // ---------- herd profile (Analytics): what the horses of one breed are made of ----------
+  var hpOwner = 'mine', hpSex = 'all', hpBreed = '', hpHideZero = true;
+  var HP_GRADE_COL = { VG: '#2E7D4F', 'G+': '#5F9B4D', G: '#9CBA6C', A: '#D8B563', BA: '#C98B6B', P: '#B5473A' };
+  var HP_RATE_COL = { Excellent: '#2E7D4F', Good: '#9CBA6C', Average: '#D8B563', Fair: '#C98B6B', Poor: '#B5473A' };
+  function hpTile(num, label, small) { return '<div class="stat-tile"><div class="num mono"' + (small ? ' style="font-size:15px;line-height:1.4;"' : '') + '>' + num + '</div><div class="label">' + label + '</div></div>'; }
+  function hpFmt(n, d) { return n > 0 || n === 0 ? Number(n).toFixed(d == null ? 1 : d) : '—'; }
+  function hpBarRow(label, frac, text, col, title) {
+    return '<div class="hp-row"' + (title ? ' title="' + L.esc(title) + '"' : '') + '><span class="hp-l">' + label + '</span><span class="hp-bar"><i style="width:' + Math.max(0, Math.min(100, Math.round(frac * 100))) + '%;background:' + (col || 'var(--accent)') + ';"></i></span><span class="hp-v mono">' + text + '</span></div>';
+  }
+  function hpStack(counts, order, cols, total) {
+    return '<span class="hp-stack">' + order.map(function (k) { var n = counts[k] || 0; return n ? '<i title="' + L.esc(k) + ': ' + n + ' of ' + total + '" style="flex:' + n + ';background:' + cols[k] + ';"></i>' : ''; }).join('') + '</span>';
+  }
+  function hpLegend(order, cols) {
+    return '<div class="hp-legend">' + order.map(function (k) { return '<span><i style="background:' + cols[k] + ';"></i>' + L.esc(k) + '</span>'; }).join('') + '</div>';
+  }
+  function herdProfileHtml() {
+    var breeds = L.herdProfileBreeds(state, hpOwner);
+    var cur = breeds.filter(function (b) { return L.breedKeyOf(b.name) === L.breedKeyOf(hpBreed); })[0] || breeds[0];
+    var sel = function (id, action, opts, val) {
+      return '<div class="field" style="min-width:170px;"><label for="' + id + '">' + opts.label + '</label><select id="' + id + '" data-action="' + action + '">' + opts.items.map(function (o) { return '<option value="' + L.esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + L.esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+    };
+    var html = '<div class="an-card" style="margin-top:18px;"><h3>Herd profile</h3>' +
+      '<p class="notes-line" style="margin:0 0 12px;max-width:75ch;">What the horses of one breed are made of: scores, trait grades, genetic potential, health, colour genes, inbreeding and the disciplines they suit. It is worked out from the horses saved in the ledger; a horse missing a number is left out of that number, and each block says how many horses it is based on.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:10px 14px;margin:0 0 14px;">' +
+        sel('hp-owner', 'hp-owner', { label: 'Horses', items: [['mine', 'My herd (active horses)'], ['others', 'Other players’ horses saved here'], ['all', 'Both']] }, hpOwner) +
+        sel('hp-breed', 'hp-breed', { label: 'Breed', items: breeds.length ? breeds.map(function (b) { return [b.name, b.name + ' (' + b.n + ')']; }) : [['', 'No breed yet']] }, cur ? cur.name : '') +
+        sel('hp-sex', 'hp-sex', { label: 'Sex', items: [['all', 'Stallions and mares'], ['m', 'Stallions and colts'], ['f', 'Mares and fillies']] }, hpSex) +
+      '</div>';
+    if (!cur) return html + '<p class="notes-line" style="margin:0;">No horses of that kind are saved yet. Open horse pages on Horse Reality and they fill in.</p></div>';
+    var r = L.herdProfile(state, { owner: hpOwner, breed: cur.name, sex: hpSex });
+    html += '<div class="stats-bar">' + hpTile(r.n, 'Horses') + hpTile(r.stallions, 'Stallions and colts') + hpTile(r.mares, 'Mares and fillies') + hpTile(r.adults, 'Adult stock (3 and over)') + hpTile(r.young, 'Young stock') + '</div></div>';
+    if (!r.n) return html;
+
+    // conformation
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Conformation scores</h3>';
+    if (!r.conf.n) html += '<p class="notes-line" style="margin:0;">No conformation scores are saved for these horses yet. They come from show results and horse pages.</p>';
+    else {
+      var maxBin = Math.max.apply(null, r.confBins.map(function (b) { return b.n; }));
+      html += '<div class="stats-bar" style="margin-bottom:12px;">' + hpTile(hpFmt(r.conf.median, 2), 'Median highest score') + hpTile(hpFmt(r.conf.best, 2), 'Herd best') + hpTile(r.conf.n + ' of ' + r.n, 'Horses with a score') +
+        hpTile(r.ranging.n ? r.ranging.ranged + ' of ' + r.ranging.n : '—', 'Fully ranged') + hpTile(r.ranging.open ? hpFmt(r.ranging.gap.median, 2) : '—', 'Median points left to climb') + '</div>' +
+        '<h4 style="margin:0 0 6px;font-size:14px;">Highest score, in steps of 2</h4>' +
+        r.confBins.map(function (b) { return hpBarRow(b.from + '–' + b.to, b.n / maxBin, b.n + (b.n === 1 ? ' horse' : ' horses')); }).join('') +
+        '<h4 style="margin:14px 0 6px;font-size:14px;">Best scores</h4><div class="hp-list">' + r.top.map(function (x) { return '<div><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(x.life) + '">' + L.esc(x.name) + '</button> <span class="mono">' + hpFmt(x.v, 3) + '</span></div>'; }).join('') + '</div>' +
+        '<p class="notes-line" style="margin:10px 0 0;">“Points left to climb” is how far a horse’s highest score can still rise before it has used its breed’s whole range (its lowest score plus the full range, minus the highest).</p>';
+    }
+    html += '</div>';
+
+    // traits
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Trait grades</h3>';
+    if (!r.traits.length) html += '<p class="notes-line" style="margin:0;">No trait grades are saved for these horses yet. They are read from each horse’s page.</p>';
+    else {
+      var trs = r.traits.slice().sort(function (a, b) { return b.mean - a.mean; }), order = ['VG', 'G+', 'G', 'A', 'BA', 'P'];
+      html += '<div class="stats-bar" style="margin-bottom:12px;">' + hpTile(L.esc(trs[0].trait), 'Strongest trait', true) + hpTile(L.esc(trs[trs.length - 1].trait), 'Weakest trait', true) + hpTile(r.traitsHorses + ' of ' + r.n, 'Horses with grades') + '</div>' + hpLegend(order, HP_GRADE_COL) +
+        trs.map(function (t) { return '<div class="hp-row"><span class="hp-l">' + L.esc(t.trait) + '</span>' + hpStack(t.counts, order, HP_GRADE_COL, t.n) + '<span class="hp-v mono" title="Average of the grades’ hidden numbers">' + Math.round(t.mean) + '</span></div>'; }).join('') +
+        '<p class="notes-line" style="margin:10px 0 0;">Sorted from the strongest trait to the weakest. The number is the average of each grade’s hidden number (Very good about 92, Good 77, Average 65, Below average 50).</p>';
+    }
+    html += '</div>';
+
+    // genetic potential and breed total
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Genetic potential and Breed Total</h3>';
+    if (!r.gp.n && !r.bt.n) html += '<p class="notes-line" style="margin:0;">No genetic potential is saved for these horses yet.</p>';
+    else {
+      html += '<div class="stats-bar" style="margin-bottom:12px;">' + hpTile(r.gp.n ? Math.round(r.gp.median) : '—', 'Median genetic potential') + hpTile(r.gp.n ? r.gp.best : '—', 'Herd best GP') +
+        hpTile(r.bt.n ? hpFmt(r.bt.median, 1) : '—', 'Median Breed Total') + hpTile(r.bt.n ? hpFmt(r.bt.best, 1) : '—', 'Herd best Breed Total') + hpTile(r.gp.n + ' of ' + r.n, 'Horses with GP') + '</div>';
+      if (r.gpStats.length) {
+        var gmax = Math.max.apply(null, r.gpStats.map(function (g) { return g.mean; }));
+        html += '<h4 style="margin:0 0 6px;font-size:14px;">Genetic potential stats <span class="sub" style="font-weight:400;">average per stat, strongest first</span></h4>' +
+          r.gpStats.map(function (g) { return hpBarRow(L.esc(g.stat), g.mean / gmax, hpFmt(g.mean, 1), 'var(--accent)', 'Best ' + g.best + ' · ' + g.n + ' horses'); }).join('');
+      } else html += '<p class="notes-line" style="margin:0;">The ten genetic potential stats are not saved for these horses yet.</p>';
+    }
+    html += '</div>';
+
+    // health
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Health tests</h3>';
+    if (!r.health.length) html += '<p class="notes-line" style="margin:0;">No health test results are saved for these horses yet; they appear on horse pages once the tests have been run.</p>';
+    else {
+      var hs = r.health.slice().sort(function (a, b) { return b.mean - a.mean; });
+      html += '<div class="stats-bar" style="margin-bottom:12px;">' + hpTile(r.healthFull + ' of ' + r.n, 'Fully tested') + hpTile(L.esc(hs[hs.length - 1].test), 'Weakest test', true) + hpTile(L.esc(hs[0].test), 'Strongest test', true) + '</div>' + hpLegend(L.HP_RATINGS, HP_RATE_COL) +
+        hs.map(function (t) { return '<div class="hp-row"><span class="hp-l" style="flex-basis:170px;">' + L.esc(t.test) + '</span>' + hpStack(t.counts, L.HP_RATINGS, HP_RATE_COL, t.n) + '<span class="hp-v mono">' + t.n + '</span></div>'; }).join('');
+    }
+    html += '</div>';
+
+    // colour genes
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Tested colour genes</h3>';
+    var genes = r.genes.filter(function (g) { return !hpHideZero || g.one + g.two > 0; }).sort(function (a, b) { return (b.one + b.two) / b.tested - (a.one + a.two) / a.tested || b.tested - a.tested; });
+    if (!r.genes.length) html += '<p class="notes-line" style="margin:0;">No colour tests are saved for these horses yet. Open a horse’s Genetics tab on Horse Reality, or record its genes by hand.</p>';
+    else {
+      html += '<div class="stats-bar" style="margin-bottom:12px;">' + hpTile(r.genesHorses + ' of ' + r.n, 'Horses with tested genes') + (genes[0] ? hpTile(L.esc(genes[0].label), 'Most common gene', true) : '') + (genes.length > 1 ? hpTile(L.esc(genes[genes.length - 1].label), 'Rarest gene', true) : '') + '</div>' +
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin:0 0 8px;cursor:pointer;color:var(--text-muted);"><input type="checkbox" data-action="hp-hidezero"' + (hpHideZero ? ' checked' : '') + '> Hide genes none of these horses carry</label>' +
+        '<div style="overflow-x:auto;"><table class="an-table"><thead><tr><th>Gene</th><th class="num">Tested</th><th class="num">One copy</th><th class="num">Two copies</th><th>Carry it</th></tr></thead><tbody>' +
+        genes.map(function (g) { var f = (g.one + g.two) / g.tested; return '<tr><td>' + L.esc(g.label) + '</td><td class="num mono">' + g.tested + '</td><td class="num mono">' + g.one + '</td><td class="num mono">' + g.two + '</td><td><span class="hp-bar" style="width:120px;display:inline-block;vertical-align:middle;"><i style="width:' + Math.round(f * 100) + '%;background:var(--accent);"></i></span> <span class="mono">' + Math.round(f * 100) + '%</span></td></tr>'; }).join('') +
+        '</tbody></table></div><p class="notes-line" style="margin:8px 0 0;">Counts the horses tested for each gene (from the colour test or genes you recorded by hand); a horse not tested for a gene is not counted for it.</p>';
+    }
+    html += '</div>';
+
+    // inbreeding
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Inbreeding (COI)</h3>';
+    if (!r.coi.n) html += '<p class="notes-line" style="margin:0;">No inbreeding figures are saved for these horses yet.</p>';
+    else {
+      var li = function (arr) { return arr.length ? arr.map(function (x) { return '<div><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(x.life) + '">' + L.esc(x.name) + '</button> <span class="mono">' + x.v.toFixed(2) + '%</span></div>'; }).join('') : '<div class="sub">None</div>'; };
+      html += '<div class="stats-bar" style="margin-bottom:12px;">' + hpTile(r.coi.median.toFixed(2) + '%', 'Median COI') + hpTile(r.coi.highest.toFixed(2) + '%', 'Highest COI') + hpTile(r.coi.zero + ' of ' + r.coi.n, 'Horses with 0% COI') + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:20px 40px;"><div><h4 style="margin:0 0 6px;font-size:14px;">Most inbred</h4><div class="hp-list">' + li(r.coi.most) + '</div></div><div><h4 style="margin:0 0 6px;font-size:14px;">Least inbred</h4><div class="hp-list">' + li(r.coi.least) + '</div></div></div>' +
+        '<p class="notes-line" style="margin:10px 0 0;">The inbreeding figure Horse Reality shows on each horse’s page, as saved. Herd relatedness below is a different measure, worked out from the saved pedigrees.</p>';
+    }
+    html += '</div>';
+
+    // disciplines
+    html += '<div class="an-card" style="margin-top:18px;"><h3>Discipline affinity</h3>';
+    if (!r.disciplines.length) html += '<p class="notes-line" style="margin:0;">No trait grades are saved for these horses yet, so the disciplines they suit cannot be worked out.</p>';
+    else {
+      var dmax = Math.max.apply(null, r.disciplines.map(function (d) { return d.mean; }));
+      html += r.disciplines.map(function (d) { return hpBarRow(L.esc(d.name), d.mean / dmax, hpFmt(d.mean, 1) + ' · best for ' + d.best, 'var(--accent)', d.n + ' horses'); }).join('') +
+        '<p class="notes-line" style="margin:10px 0 0;">How well the herd’s trait grades fit each discipline (the average of the grades’ hidden numbers on the traits that discipline judges), best fit first. “Best for” counts the horses whose best fit is that discipline.</p>';
+    }
+    return html + '</div>';
+  }
+
   // How closely related the horses in your herd are (from the saved pedigrees, three generations back).
   function relatednessCardHtml() {
     var r = L.herdRelatedness(state);
@@ -2233,6 +2350,7 @@
     }
     html += '</div>';
 
+    html += herdProfileHtml();
     html += relatednessCardHtml();
     html += sellIdeasHtml();
     html += improversCardHtml() + feeWatchHtml() + moneyCardHtml() + compareCardHtml();
@@ -5247,6 +5365,10 @@
         var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = L.shortcutsRaw(state).slice();
         if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
       }
+      else if (action === 'hp-owner') { hpOwner = t.value; hpBreed = ''; render(); }
+      else if (action === 'hp-breed') { hpBreed = t.value; render(); }
+      else if (action === 'hp-sex') { hpSex = t.value; render(); }
+      else if (action === 'hp-hidezero') { hpHideZero = !!t.checked; render(); }
       else if (action === 'studbook-listed') { if (L.studListingSet(state, t.getAttribute('data-life'), { listed: !!t.checked })) persist(); }
       else if (action === 'studbook-lfg') { if (L.studListingSet(state, t.getAttribute('data-life'), { lfg: !!t.checked })) persist(); }
       else if (action === 'studbook-field' && t.getAttribute('data-field') === 'template') { if (L.studBookProfileSet(state, { template: t.value })) persist(); }

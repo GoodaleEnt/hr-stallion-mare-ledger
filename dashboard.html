@@ -99,6 +99,17 @@
   .sb-actions .btn, .sb-actions .link-btn{ white-space:nowrap; }
   .sb-actions{ flex-wrap:wrap; align-items:center; }
   .sb-preview{ margin:0; padding:12px 14px; max-height:340px; overflow:auto; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; font-size:13px; line-height:1.55; }
+  /* ---- herd profile (analytics) ---- */
+  .hp-row{ display:flex; align-items:center; gap:10px; margin:5px 0; font-size:13px; }
+  .hp-l{ flex:0 0 120px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hp-bar{ flex:1 1 auto; height:10px; border-radius:5px; background:var(--border); overflow:hidden; min-width:60px; }
+  .hp-bar i{ display:block; height:100%; border-radius:5px; }
+  .hp-stack{ flex:1 1 auto; display:flex; height:12px; border-radius:6px; overflow:hidden; background:var(--border); min-width:80px; }
+  .hp-stack i{ display:block; height:100%; }
+  .hp-v{ flex:0 0 auto; min-width:48px; text-align:right; color:var(--text-muted); }
+  .hp-legend{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 8px; font-size:12px; color:var(--text-muted); }
+  .hp-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .hp-list{ display:grid; gap:3px; font-size:13px; }
   .legend-bar{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
   .legend-bar input[type=text]{ width:260px; max-width:100%; }
   .legend-bar input[type=search]{ margin-left:auto; width:180px; }

@@ -2214,7 +2214,7 @@
       var sm = scoreEl && /\d+(?:\.\d+)?/.exec((scoreEl.textContent || '').replace(/,/g, ''));
       if (!sm) return;
       var owner = tr.querySelector('a[href*="/user/"]');
-      rows.push({ life: m[1], score: parseFloat(sm[0]), owner: owner ? (owner.textContent || '').trim() : '', mine: tr.classList.contains('mine') });
+      rows.push({ life: m[1], score: parseFloat(sm[0]), owner: owner ? (owner.textContent || '').trim() : '', mine: tr.classList.contains('mine'), el: tr });
     });
     return rows.length ? { name: title, discipline: discipline, rows: rows, id: ((/\/competitions\/([0-9a-f-]{8,})/i.exec(location.pathname) || /\/([0-9a-f-]{8,})\/results/i.exec(location.pathname) || [])[1]) || title } : null;
   }
@@ -2488,28 +2488,47 @@
     HRStorage.peekState(function (state) {
       var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), key = res.showId || res.name;
       res.rows.forEach(function (r) {
+        var mine = r.mine || (me && r.owner.toLowerCase() === me), prior = null;
+        if (mine) prior = HRLib.showPrior(state, r.life, key, res.name);
+        paintScoreRow(r.el, mine ? HRLib.showVerdict(r.score, prior) : '', prior, r.score);
+      });
+    });
+  }
+  // colour one results line: blue for a new best, gold for a new lowest, with a note under the horse's name
+  function paintScoreRow(tr, verdict, prior, score) {
+    if (!tr) return;
+    var sig = verdict + ':' + score + ':' + (prior ? prior.best + '/' + prior.low : '');
+    if ((tr.getAttribute('data-hr-show') || '') === sig) return;
+    tr.setAttribute('data-hr-show', sig);
+    var old = tr.querySelector('[data-hr-show-badge]'); if (old) old.remove();
+    if (!verdict) { tr.style.removeProperty('background'); tr.style.removeProperty('box-shadow'); tr.removeAttribute('title'); return; }
+    var c = verdict === 'best' ? SHOW_BLUE : SHOW_GOLD;
+    tr.style.setProperty('background', c[0], 'important');
+    tr.style.setProperty('box-shadow', 'inset 6px 0 0 ' + c[1], 'important');
+    var text = verdict === 'best' ? 'Best score yet: ' + score + ' (was ' + prior.best + ')' : 'Lowest score yet: ' + score + ' (was ' + prior.low + ')';
+    tr.title = 'HR Ledger — ' + text;
+    var link = tr.querySelector('a[href*="/horses/"]');
+    if (link && link.parentNode) {
+      var b = document.createElement('div');
+      b.setAttribute('data-hr-show-badge', '1');
+      b.textContent = (verdict === 'best' ? '▲ ' : '▼ ') + text;
+      b.style.cssText = 'font:700 11.5px/1.3 system-ui,sans-serif;color:' + c[1] + ';margin-top:2px;';
+      link.parentNode.appendChild(b);
+    }
+  }
+  // the same on a competition's results page, judged against the horse's earlier scores in that discipline
+  function paintCompetitionResults() {
+    var res = readCompetitionPage();
+    if (!res) return;
+    HRStorage.peekState(function (state) {
+      var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), done = [];
+      res.rows.forEach(function (r) {
         var tr = r.el;
-        if (!tr) return;
-        var mine = r.mine || (me && r.owner.toLowerCase() === me), verdict = '', prior = null;
-        if (mine) { prior = HRLib.showPrior(state, r.life, key, res.name); verdict = HRLib.showVerdict(r.score, prior); }
-        var sig = verdict + ':' + r.score + ':' + (prior ? prior.best + '/' + prior.low : '');
-        if ((tr.getAttribute('data-hr-show') || '') === sig) return;
-        tr.setAttribute('data-hr-show', sig);
-        var old = tr.querySelector('[data-hr-show-badge]'); if (old) old.remove();
-        if (!verdict) { tr.style.removeProperty('background'); tr.style.removeProperty('box-shadow'); tr.removeAttribute('title'); return; }
-        var c = verdict === 'best' ? SHOW_BLUE : SHOW_GOLD;
-        tr.style.setProperty('background', c[0], 'important');
-        tr.style.setProperty('box-shadow', 'inset 6px 0 0 ' + c[1], 'important');
-        var text = verdict === 'best' ? 'Best score yet: ' + r.score + ' (was ' + prior.best + ')' : 'Lowest score yet: ' + r.score + ' (was ' + prior.low + ')';
-        tr.title = 'HR Ledger — ' + text;
-        var link = tr.querySelector('a[href*="/horses/"]');
-        if (link && link.parentNode) {
-          var b = document.createElement('div');
-          b.setAttribute('data-hr-show-badge', '1');
-          b.textContent = (verdict === 'best' ? '▲ ' : '▼ ') + text;
-          b.style.cssText = 'font:700 11.5px/1.3 system-ui,sans-serif;color:' + c[1] + ';margin-top:2px;';
-          link.parentNode.appendChild(b);
-        }
+        if (!tr || done.some(function (d) { return d.contains(tr) || tr.contains(d); })) return;
+        done.push(tr);
+        var mine = r.mine || (me && r.owner.toLowerCase() === me), prior = null;
+        if (mine) prior = HRLib.compPrior(state, r.life, res.id, res.discipline, res.name);
+        paintScoreRow(tr, mine ? HRLib.showVerdict(r.score, prior) : '', prior, r.score);
       });
     });
   }
@@ -4170,6 +4189,7 @@
     breedPage();
     scrapeShowResults();
     paintShowResults();
+    paintCompetitionResults();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

@@ -3204,6 +3204,19 @@
     if (!scores.length) return null;
     return { best: Math.max.apply(null, scores), low: Math.min.apply(null, scores), n: scores.length };
   }
+  // The same for a competition (one discipline): { best, low, n } from the horse's other saved results in that discipline and its
+  // saved high and low there, leaving out a high or low set by this competition. null when nothing earlier is known.
+  function compPrior(state, life, compId, discipline, compName) {
+    var meta = (state.horseMeta && state.horseMeta[life]) || {}, name = String(compName || '').slice(0, 90), scores = [];
+    (Array.isArray(meta.compLog) ? meta.compLog : []).forEach(function (e) { if (e && e.comp !== compId && e.discipline === discipline && Number(e.score) > 0) scores.push(Number(e.score)); });
+    var rec = meta.comp && meta.comp.by && meta.comp.by[discipline];
+    if (rec) {
+      if (Number(rec.high) > 0 && rec.highEvent !== name) scores.push(Number(rec.high));
+      if (Number(rec.low) > 0 && rec.lowEvent !== name) scores.push(Number(rec.low));
+    }
+    if (!scores.length) return null;
+    return { best: Math.max.apply(null, scores), low: Math.min.apply(null, scores), n: scores.length };
+  }
   // 'best' when the score beats everything before the show, 'worst' when it is under everything before it, else ''
   function showVerdict(score, prior) {
     if (!prior || !(Number(score) > 0)) return '';
@@ -4826,6 +4839,7 @@
     predicatesOf: predicatesOf,
     predicateList: predicateList,
     showPrior: showPrior,
+    compPrior: compPrior,
     showVerdict: showVerdict,
     facetMatch: facetMatch,
     facetOn: facetOn,

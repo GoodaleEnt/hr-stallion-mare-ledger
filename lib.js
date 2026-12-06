@@ -1012,8 +1012,12 @@
     return m ? 'https://' + m[1].toLowerCase() + (m[2] || '/') : '';
   }
   // the shortcuts that are complete and allowed, in order
+  function shortcutsRaw(state) {
+    var sc = state && state.settings && state.settings.shortcuts;
+    return Array.isArray(sc) ? sc : SHORTCUT_PRESETS.slice(0, 3).map(function (x) { return { label: x[0], url: x[1] }; }); // a starter set until you change the list
+  }
   function shortcutList(state) {
-    var raw = (state && state.settings && Array.isArray(state.settings.shortcuts)) ? state.settings.shortcuts : [];
+    var raw = shortcutsRaw(state);
     var out = [];
     raw.slice(0, SHORTCUT_MAX).forEach(function (x) {
       var url = normalizeShortcutUrl(x && x.url), label = String((x && x.label) || '').trim().slice(0, 24);
@@ -5137,6 +5141,7 @@
     herdOveruse: herdOveruse,
     herdRelatedness: herdRelatedness,
     shortcutList: shortcutList,
+    shortcutsRaw: shortcutsRaw,
     normalizeShortcutUrl: normalizeShortcutUrl,
     SHORTCUT_PRESETS: SHORTCUT_PRESETS,
     SHORTCUT_MAX: SHORTCUT_MAX,

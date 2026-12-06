@@ -67,7 +67,7 @@
   function defaultCalcFilter() { return { adult: true, young: true, mine: true, other: true, sugg: false }; }
   var calcFilter = { mare: defaultCalcFilter(), stallion: defaultCalcFilter() };
   function saveUi() {
-    try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, tableScope: tableScope, tableSort: tableSort, tableCols: tableCols, sort: listSort, an: anOpen })); } catch (e) {}
+    try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: activeTab === 'calc' ? 'calc' : '', calcMare: calcMare, calcStallion: calcStallion, calcFilter: calcFilter, calcBreed: calcBreed, activeBreed: activeBreed, settingsSub: settingsSub, tableScope: tableScope, tableSort: tableSort, tableCols: tableCols, sort: listSort, an: anOpen })); } catch (e) {}
   }
   try {
     var savedUi = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
@@ -80,6 +80,7 @@
     if (savedUi.tab === 'young') activeTab = 'colts';
     if (savedUi.sort && typeof savedUi.sort === 'object') listSort = savedUi.sort;
     if (savedUi.an && typeof savedUi.an === 'object') anOpen = savedUi.an;
+    if (savedUi.settingsSub) settingsSub = String(savedUi.settingsSub);
     if (savedUi.tableScope) tableScope = String(savedUi.tableScope);
     if (savedUi.tableSort && savedUi.tableSort.key) tableSort = { key: String(savedUi.tableSort.key), dir: savedUi.tableSort.dir < 0 ? -1 : 1 };
     if (Array.isArray(savedUi.tableCols)) tableCols = savedUi.tableCols.map(String);
@@ -354,6 +355,7 @@
   // Everything you set up in one place, instead of panels above every list: who you are, backups, highlight goals, notes and
   // preferences (breeder focus, partners, genes, switches), and purchase criteria.
   var settingsSeen = false;
+  var settingsSub = 'general'; // which group of settings is showing
   // Stars on a horse's picture (limits are set in Settings)
   function picStarsHtml(life) {
     if (!life) return '';
@@ -381,10 +383,10 @@
   }
   // Links of your own for Horse Reality's side menu (up to five).
   function shortcutsPanelHtml() {
-    var list = (state.settings && Array.isArray(state.settings.shortcuts)) ? state.settings.shortcuts : [];
+    var list = L.shortcutsRaw(state);
     var full = list.length >= L.SHORTCUT_MAX;
     var html = '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Side menu shortcuts</strong>' +
-      '<p class="notes-line" style="margin:6px 0 10px;">Up to ' + L.SHORTCUT_MAX + ' links of your own, added as a <em>Shortcuts</em> group above My Estate in Horse Reality\u2019s side menu. Only pages on horsereality.com work. Reload a Horse Reality page after changing them.</p>';
+      '<p class="notes-line" style="margin:6px 0 10px;">Up to ' + L.SHORTCUT_MAX + ' links of your own, added as a <em>Shortcuts</em> group above My Estate in Horse Reality\u2019s side menu. Only pages on horsereality.com work. Reload a Horse Reality page after changing them.' + (Array.isArray(state.settings.shortcuts) ? '' : ' These three are a starter set; change or remove them as you like.') + '</p>';
     list.forEach(function (x, i) {
       var ok = !!L.normalizeShortcutUrl(x.url) && String(x.label || '').trim();
       html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px;">' +
@@ -407,26 +409,39 @@
     var s = state.settings || {};
     var html = topHeaderHtml();
     html += '<div class="section-head"><h2>Settings</h2></div>';
-    html += '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>You</strong>' +
+    var SETTING_GROUPS = [['general', 'General'], ['site', 'On Horse Reality'], ['goals', 'Goals &amp; buying'], ['breeding', 'Breeding']];
+    html += '<nav class="subtabs" aria-label="Settings">' + SETTING_GROUPS.map(function (g) {
+      return '<button type="button" class="subtab-btn' + (g[0] === settingsSub ? ' active' : '') + '"' + (g[0] === settingsSub ? ' aria-current="page"' : '') + ' data-action="settings-sub" data-sub="' + g[0] + '">' + g[1] + '</button>';
+    }).join('') + '</nav>';
+    html += '<div class="settings-page">';
+    if (settingsSub === 'site') {
+      html += '<p class="set-intro">What the ledger adds to Horse Reality\u2019s own pages, and what it does in the background while you browse.</p>';
+      html += pageSwitchesHtml() + shortcutsPanelHtml() + starsPanelHtml() + presetsPanelHtml();
+    } else if (settingsSub === 'goals') {
+      html += '<p class="set-intro">What a good horse is for you: the goals your horses are checked against, and what a horse should have before you buy it.</p>';
+      html += goalsPanelHtml() + purchasePanelHtml();
+    } else if (settingsSub === 'breeding') {
+      html += '<p class="set-intro">How you breed: your own notes, what you breed for, who you breed with and the genes you want to keep. The suggestions use all of it.</p>';
+      html += notesPanelHtml();
+    } else {
+      html += '<p class="set-intro">Who you are, how the ledger looks, and your saved data.</p>';
+      html += '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>You</strong>' +
       '<div class="settings-row" style="margin:10px 0 0;">' +
         '<label class="username-setting">My Horse Reality username<input type="text" data-action="update-username" value="' + L.esc(s.myUsername) + '" placeholder="e.g. Nemoriamini"></label>' +
         '<label class="settings-toggle"><input type="checkbox" data-action="toggle-auto-delete"' + (s.autoDeleteRetired ? ' checked' : '') + '> Automatically delete stallions marked Retired</label>' +
       '</div>' +
       '<p class="notes-line" style="margin:8px 0 0;">The username is how the ledger knows which horses are yours rather than a customer\'s or another player\'s.</p></div>';
-    html += '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Backup</strong>' +
+      html += '<div class="card set-card"><h3>Appearance</h3><div class="settings-row" style="margin:0;"><span class="notes-line" style="margin:0;">Colour theme</span><button type="button" class="btn btn-sm" data-action="theme-cycle" title="Click to change">' + ({ auto: '\u25d0 Follow my computer', light: '\u2600 Light', dark: '\u263e Dark' })[themeMode()] + '</button></div></div>';
+      html += '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Backup</strong>' +
       '<p class="notes-line" style="margin:6px 0 10px;">Your ledger lives only in this browser. ' + (s.lastBackupAt ? 'Last backup: ' + L.esc(L.fmtDate(isoFromMs(s.lastBackupAt))) + '.' : 'No backup saved yet.') + ' A backup file holds everything, including the horse pictures, and restores it all.</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
         '<button class="btn btn-sm btn-primary" data-action="export-backup" title="Save your entire ledger as a JSON file">Export backup</button>' +
         '<button class="btn btn-sm" data-action="restore-backup" title="Replace your ledger with a previously exported backup">Restore backup</button>' +
         '<input type="file" id="restore-file-input" accept="application/json" style="display:none;">' +
       '</div></div>';
-    html += breedCleanupHtml();
-    html += starsPanelHtml();
-    html += presetsPanelHtml();
-    html += shortcutsPanelHtml();
-    html += goalsPanelHtml();
-    html += notesPanelHtml();
-    html += purchasePanelHtml();
+      html += breedCleanupHtml();
+    }
+    html += '</div>';
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
     html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a></p>';
     return html;
@@ -3375,15 +3390,28 @@
     html += breederFocusHtml();
     html += partnersHtml();
     html += preferredGenesHtml();
-    html += '<label style="display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-fit-banner"' + (state.settings.fitBanner === false ? '' : ' checked') + '> Show a "fits / doesn\'t fit my criteria" summary on Horse Reality horse pages</label>' +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-ranch-advice"' + (state.settings.ranchAdvice === false ? '' : ' checked') + '> Show Keep / Sell and the best stallion for each mare on the cards of my Horse Reality ranch page</label>' +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-save-studs"' + (state.settings.saveMarketStuds === false ? '' : ' checked') + '> Save the stallions listed on the Studs &amp; Semen market (a few at a time) so they show up in the Foal Calculator and suggestions</label>' +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-refresh-pictures"' + (state.settings.refreshPictures === false ? '' : ' checked') + '> Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)</label>' + picturesStatusHtml() +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-learn"' + (state.settings.learn === false ? '' : ' checked') + '> Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions</label>' +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-highlight"' + (state.settings.marketHighlight === false ? '' : ' checked') + '> Colour market rows green or red for horses I have looked at (would lift my herd or not)</label>' +
-      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-end"' + (state.settings.marketEndTimes === false ? '' : ' checked') + '> Show when each market listing ends, in my own time zone</label>' +
-      overuseSettingsHtml();
     return html + '</details>';
+  }
+  // The on / off switches for what the ledger does on Horse Reality's pages and in the background, grouped by where they act.
+  function pageSwitchesHtml() {
+    var st = state.settings || {};
+    function tg(action, on, label, after) {
+      return '<label class="set-toggle"><input type="checkbox" data-action="' + action + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>' + (after || '');
+    }
+    function group(title, intro, body) {
+      return '<div class="card set-card"><h3>' + title + '</h3>' + (intro ? '<p class="notes-line" style="margin:0 0 8px;">' + intro + '</p>' : '') + body + '</div>';
+    }
+    return group('Horse pages and the ranch page', 'What the ledger adds to the horse pages and your ranch page.',
+        tg('update-fit-banner', st.fitBanner !== false, 'Show a \u201cfits / doesn\u2019t fit my criteria\u201d summary on Horse Reality horse pages') +
+        tg('update-ranch-advice', st.ranchAdvice !== false, 'Show Keep / Sell and the best stallion for each mare on the cards of my ranch page')) +
+      group('Market', 'What the ledger adds to the Market pages.',
+        tg('update-market-highlight', st.marketHighlight !== false, 'Colour market rows green or red for horses I have looked at (would lift my herd or not)') +
+        tg('update-market-end', st.marketEndTimes !== false, 'Show when each market listing ends, in my own time zone') +
+        tg('update-save-studs', st.saveMarketStuds !== false, 'Save the stallions listed on the Studs &amp; Semen market (a few at a time) so they show up in the Foal Calculator and suggestions')) +
+      group('Saving and learning', 'Things the ledger does quietly while you browse.',
+        tg('update-refresh-pictures', st.refreshPictures !== false, 'Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)', picturesStatusHtml()) +
+        tg('update-learn', st.learn !== false, 'Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions')) +
+      group('Warnings', 'A reminder when too much of your herd comes from the same horse.', overuseSettingsHtml());
   }
   // How many pictures are still to be refreshed
   function picturesStatusHtml() {
@@ -3563,29 +3591,53 @@
   // The icons the predicate and clean-pedigree tokens put into a name
   function iconsEditorHtml() {
     var cur = L.presetIcons(state);
-    return '<div style="margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;"><strong style="font-size:13px;">Icons for names</strong>' +
-      '<p class="notes-line" style="margin:4px 0 8px;">Used by <code>{star}</code> <code>{proven}</code> <code>{clinical}</code> <code>{preds}</code> (every predicate on the horse\'s page, one symbol each; Star, Proven and Clinical Approved have their own, any other predicate uses <em>Any other predicate</em>), <code>{clean}</code> (none of the horses on your limit list in its pedigree) and <code>{overused}</code> (it carries one). Change them to any symbol, up to 4 characters. Symbols already used in horse names on Horse Reality include \u2605 \u2606 \u2661 \u2654 \u2726 \u2727 \u2740 \u2757 \u22c6 \u263e.</p>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:10px;">' + L.ICON_LABELS.map(function (x) {
-        return '<label style="font-size:12.5px;">' + L.esc(x[1]) + '<br><input type="text" data-action="preset-icon" data-key="' + x[0] + '" value="' + L.esc(cur[x[0]]) + '" maxlength="8" style="width:80px;font-size:16px;text-align:center;"></label>';
-      }).join('') + '<div style="align-self:end;"><button type="button" class="btn btn-sm" data-action="preset-icons-reset">Back to the starting icons</button></div></div></div>';
+    return '<div class="card set-card"><h3>Icons for names</h3>' +
+      '<p class="notes-line" style="margin:0 0 12px;">The symbols the <code>{star}</code> <code>{proven}</code> <code>{clinical}</code> <code>{preds}</code> <code>{clean}</code> and <code>{overused}</code> tokens put into a name. Type any symbol, up to 4 characters. Symbols already used in horse names on Horse Reality include \u2605 \u2606 \u2661 \u2654 \u2726 \u2727 \u2740 \u2757 \u22c6 \u263e.</p>' +
+      '<div class="icon-grid">' + L.ICON_LABELS.map(function (x) {
+        return '<label class="icon-box"><input type="text" data-action="preset-icon" data-key="' + x[0] + '" value="' + L.esc(cur[x[0]]) + '" maxlength="8" aria-label="' + L.esc(x[1]) + '"><span>' + L.esc(x[1]) + '</span></label>';
+      }).join('') + '</div>' +
+      '<p class="notes-line" style="margin:12px 0 10px;"><span class="sub">{preds} shows one symbol for every predicate on the horse\u2019s page: Star, Proven and Clinical Approved have their own, any other predicate uses <em>Any other predicate</em>.</span></p><button type="button" class="btn btn-sm" data-action="preset-icons-reset">Back to the starting icons</button></div>';
+  }
+  // The {tokens} a preset template can use, in groups
+  var TOKEN_GROUPS = [
+    ['The horse', ['ln', 'id', 'name', 'breed', 'age', 'sire', 'dam', 'discipline']],
+    ['Scores and stats', ['gp', 'bt', 'bt1', 'conf', 'high', 'low', 'range', 'counts', 'tagline', 'health', 'fertility']],
+    ['Earnings', ['earned', 'studearned', 'compearned']],
+    ['Colour and genes', ['genes', 'allgenes', 'ext', 'agouti', 'hidden', 'colour']],
+    ['Predicates and icons', ['predicates', 'preds', 'star', 'proven', 'clinical', 'clean', 'overused']]
+  ];
+  function tokenListHtml() {
+    var by = {};
+    L.PRESET_TOKENS.forEach(function (t) { by[t[0]] = t[1]; });
+    var used = {};
+    var html = TOKEN_GROUPS.map(function (g) {
+      return '<div class="token-group"><h4>' + L.esc(g[0]) + '</h4>' + g[1].filter(function (k) { return by[k] != null; }).map(function (k) {
+        used[k] = true;
+        return '<div class="token-row"><code>{' + k + '}</code><span>' + L.esc(by[k]) + '</span></div>';
+      }).join('') + '</div>';
+    }).join('');
+    var rest = L.PRESET_TOKENS.filter(function (t) { return !used[t[0]]; });
+    if (rest.length) html += '<div class="token-group"><h4>Other</h4>' + rest.map(function (t) { return '<div class="token-row"><code>{' + t[0] + '}</code><span>' + L.esc(t[1]) + '</span></div>'; }).join('') + '</div>';
+    return html;
   }
   // ---- Settings: presets for the Update horse form on Horse Reality ----
   function presetsPanelHtml() {
     var list = L.presetsOf(state);
     var kinds = L.PRESET_KINDS;
     var rows = list.map(function (p) {
-      return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--border);padding:8px 0;">' +
+      return '<div class="preset-row">' +
         '<select data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="kind" aria-label="Field">' + kinds.map(function (k) { return '<option value="' + k[0] + '"' + (p.kind === k[0] ? ' selected' : '') + '>' + L.esc(k[1]) + '</option>'; }).join('') + '</select>' +
-        '<input type="text" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="title" value="' + L.esc(p.title) + '" placeholder="Name of the preset" style="flex:1 1 160px;min-width:120px;">' +
-        '<input type="text" class="mono" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="template" value="' + L.esc(p.template) + '" placeholder="e.g. {id}|{hidden}" style="flex:2 1 260px;min-width:160px;">' +
+        '<input type="text" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="title" value="' + L.esc(p.title) + '" placeholder="Name of the preset" aria-label="Name of the preset">' +
+        '<input type="text" class="mono" data-action="preset-edit" data-id="' + L.esc(p.id) + '" data-field="template" value="' + L.esc(p.template) + '" placeholder="e.g. {id}|{hidden}" aria-label="Template">' +
         '<button type="button" class="btn btn-sm" data-action="preset-del" data-id="' + L.esc(p.id) + '">Remove</button></div>';
     }).join('');
-    return '<details class="card" style="padding:14px 16px;margin-bottom:14px;"><summary style="cursor:pointer;font-weight:600;">Presets for the Update horse form on Horse Reality (' + list.length + ')</summary>' +
-      '<p class="notes-line" style="margin:8px 0;">On a horse\'s Update horse page, the Change name, Change tagline, Private notes and Public notes fields get a <em>Ledger preset</em> box. Choosing one fills the field from the template, with each <code>{token}</code> replaced by what the ledger knows about that horse. Unknown tokens are left as written.</p>' +
-      '<p class="notes-line" style="margin:0 0 8px;">Tokens: ' + L.PRESET_TOKENS.map(function (t) { return '<code>{' + t[0] + '}</code> ' + L.esc(t[1]); }).join(' \u00b7 ') + '</p>' +
-      '<p class="notes-line" style="margin:0 0 8px;"><strong>Limit:</strong> Horse Reality takes at most <strong>' + L.PRESET_MAX.name + ' characters</strong> in a horse’s name and in its tagline. A preset that renders longer is cut off at ' + L.PRESET_MAX.name + ' when it fills the field (and you are told). The notes fields have no limit.</p>' +
-      iconsEditorHtml() +
-      rows + '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-primary" data-action="preset-add">+ Add a preset</button> <button type="button" class="btn btn-sm" data-action="preset-reset">Back to the starting presets</button></div></details>';
+    return '<div class="card set-card"><h3>Presets for the Update horse form</h3>' +
+      '<p class="notes-line" style="margin:0 0 12px;">On a horse\u2019s <em>Update horse</em> page on Horse Reality, the Change name, Change tagline, Private notes and Public notes fields get a <em>Ledger preset</em> box. Pick one and the field is filled from its template, each <code>{token}</code> replaced by what the ledger knows about that horse (unknown tokens are left as written).</p>' +
+      '<div class="set-note"><strong>Limit:</strong> Horse Reality takes at most <strong>' + L.PRESET_MAX.name + ' characters</strong> in a horse\u2019s name and in its tagline. A preset that comes out longer is cut off at ' + L.PRESET_MAX.name + ' (you are told). The notes fields have no limit.</div>' +
+      '<div class="preset-grid"><div class="preset-head"><span>Field</span><span>Name</span><span>Template</span><span></span></div>' + rows + '</div>' +
+      '<p class="notes-line" style="margin:12px 0 0;"><button type="button" class="btn btn-sm btn-primary" data-action="preset-add">+ Add a preset</button> <button type="button" class="btn btn-sm" data-action="preset-reset">Back to the starting presets</button></p>' +
+      '<details class="token-details"><summary>Tokens you can use in a template (' + L.PRESET_TOKENS.length + ')</summary><div class="token-grid">' + tokenListHtml() + '</div></details></div>' +
+      iconsEditorHtml();
   }
   // The conformation stats (each trait's grade and the number range behind it) and the genetic potential stats (each stat's
   // number), as read from the horse's Stats tab.
@@ -4225,12 +4277,13 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(adTxt).then(done, function () { window.prompt('Copy this ad:', adTxt); });
         else window.prompt('Copy this ad:', adTxt);
       }
-      else if (action === 'shortcut-add') { var sa = (state.settings.shortcuts || []).slice(); if (sa.length < L.SHORTCUT_MAX) { sa.push({ label: '', url: '' }); state.settings.shortcuts = sa; persist(); } }
-      else if (action === 'shortcut-del') { var sd = (state.settings.shortcuts || []).slice(); sd.splice(Number(t.getAttribute('data-i')), 1); state.settings.shortcuts = sd; persist(); }
+      else if (action === 'shortcut-add') { var sa = L.shortcutsRaw(state).slice(); if (sa.length < L.SHORTCUT_MAX) { sa.push({ label: '', url: '' }); state.settings.shortcuts = sa; persist(); } }
+      else if (action === 'shortcut-del') { var sd = L.shortcutsRaw(state).slice(); sd.splice(Number(t.getAttribute('data-i')), 1); state.settings.shortcuts = sd; persist(); }
       else if (action === 'shortcut-move') {
-        var sm = (state.settings.shortcuts || []).slice(), mi = Number(t.getAttribute('data-i')), mj = mi + Number(t.getAttribute('data-dir'));
+        var sm = L.shortcutsRaw(state).slice(), mi = Number(t.getAttribute('data-i')), mj = mi + Number(t.getAttribute('data-dir'));
         if (sm[mi] && sm[mj]) { var tmp = sm[mi]; sm[mi] = sm[mj]; sm[mj] = tmp; state.settings.shortcuts = sm; persist(); }
       }
+      else if (action === 'settings-sub') { settingsSub = t.getAttribute('data-sub') || 'general'; saveUi(); render(); window.scrollTo(0, 0); }
       else if (action === 'table-sort') { var tk = t.getAttribute('data-key'); tableSort = tableSort.key === tk ? { key: tk, dir: -tableSort.dir } : { key: tk, dir: 1 }; saveUi(); render(); }
       else if (action === 'table-cols-reset') { tableCols = null; saveUi(); render(); }
       else if (action === 'table-csv') { csvDownload('hr-ledger-table', tableCsv()); }
@@ -4772,11 +4825,11 @@
       else if (action === 'update-learn') { state.settings.learn = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-market-highlight') { state.settings.marketHighlight = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'shortcut-field') {
-        var sc = (state.settings.shortcuts || []).slice(), si = Number(t.getAttribute('data-i'));
+        var sc = L.shortcutsRaw(state).slice(), si = Number(t.getAttribute('data-i'));
         if (sc[si]) { sc[si] = Object.assign({}, sc[si]); sc[si][t.getAttribute('data-field')] = t.value; if (t.getAttribute('data-field') === 'url') { var nu = L.normalizeShortcutUrl(t.value); if (nu) sc[si].url = nu; } state.settings.shortcuts = sc; persist(); }
       }
       else if (action === 'shortcut-preset') {
-        var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = (state.settings.shortcuts || []).slice();
+        var sp = L.SHORTCUT_PRESETS[Number(t.value)], sl = L.shortcutsRaw(state).slice();
         if (sp && sl.length < L.SHORTCUT_MAX) { sl.push({ label: sp[0], url: sp[1] }); state.settings.shortcuts = sl; persist(); } else render();
       }
       else if (action === 'update-market-end') { state.settings.marketEndTimes = !!t.checked; notesOpen = true; persist(); }

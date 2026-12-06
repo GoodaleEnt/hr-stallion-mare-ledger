@@ -3689,6 +3689,8 @@
         tg('update-breed-colours', st.breedCoColours !== false, 'Give each ancestor that is in both pedigrees its own colour and a Co-ancestor tag, the same on both sides')) +
       group('Drop-down lists', 'Horse Reality’s long horse and breed lists (the Breed page mares, Fitting Room, Foal Pastures, Market and task forms).',
         tg('update-typeahead', st.typeahead !== false, 'Let me type to search in those lists (lists of 8 or more entries)')) +
+      group('Horse lists', 'Another player’s Horses and Sales pages and the Market lists.',
+        tg('update-list-compact', st.listCompact !== false, 'Keep the lists compact: colour each row by how well the horse fits my criteria (pale when it has no conformation score) and add one short line, instead of a box under every horse. A Details link on a row opens the box with the best crosses.')) +
       group('Backgrounds', 'Pictures of your own instead of the game\u2019s, kept in a gallery below: direct links to .jpg, .png or .gif files. Horse Reality only shows pictures from some sites (imgur.com, giphy.com and tinymce.com are safe), and a picture that cannot be loaded is simply not used. Reload a Horse Reality page after changing them.',
         tg('update-page-bg', !!st.pageBgOn, 'Use my own picture behind every Horse Reality page') +
         '<div style="margin:0 0 8px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;"><label class="sub" style="font-size:13px;">Blur <input type="number" min="0" max="50" step="1" style="width:64px;" data-action="update-page-bg-blur" value="' + L.esc(String(L.bgBlur(st.pageBgBlur))) + '"> px</label>' +
@@ -5204,6 +5206,7 @@
         else if (lv) legendNote = 'No horse in the ledger matches that.';
         render();
       }
+      else if (action === 'update-list-compact') { state.settings.listCompact = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-typeahead') { state.settings.typeahead = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-breed-colours') { state.settings.breedCoColours = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-show-warn') { state.settings.showEntryWarn = !!t.checked; notesOpen = true; persist(); }

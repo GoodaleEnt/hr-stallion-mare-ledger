@@ -1641,13 +1641,13 @@
   function paintRow(row, st, frac, plain, pale) {
     var bar, mc;
     if (plain) { bar = ROW_GREY; row.style.background = rowRgb(ROW_GREY, 0.35); }
-    else if (st === 'gold') { bar = ROW_GOLD; row.style.background = rowRgb(ROW_GOLD, 0.7); }
+    else if (st === 'gold') { bar = ROW_GOLD; row.style.background = rowRgb(ROW_GOLD, pale ? 0.3 : 0.7); }
     else if (st === 'lifts') {
       mc = frac < 0.5 ? rowMix(ROW_RED, ROW_ORANGE, frac / 0.5) : rowMix(ROW_ORANGE, ROW_GOLD, (frac - 0.5) / 0.5); bar = mc;
       var gc = pale ? rowRgb(ROW_PALE, 0.85) : rowRgb(ROW_GREEN, 0.7);
       row.style.background = 'linear-gradient(90deg,' + gc + ' 0%,' + gc + ' 30%,' + rowRgb(mc, 0.7) + ' 100%)';
-    } else { bar = ROW_RED; row.style.background = rowRgb(ROW_RED, 0.6); }
-    row.style.boxShadow = 'inset 8px 0 0 ' + rowRgb(bar, 1);
+    } else { bar = ROW_RED; row.style.background = rowRgb(ROW_RED, pale ? 0.22 : 0.6); }
+    row.style.boxShadow = 'inset 8px 0 0 ' + rowRgb(bar, pale ? 0.5 : 1);
     row.setAttribute('data-hr-fit', plain ? 'same' : st);
     if (pale && !plain && st === 'lifts') row.setAttribute('data-hr-pale', '1'); else row.removeAttribute('data-hr-pale');
   }
@@ -4481,7 +4481,21 @@
     btn.type = 'button';
     btn.style.cssText = 'padding:2px 10px;border-radius:5px;border:0;background:#fff;color:#262A1E;font:600 12.5px system-ui,sans-serif;cursor:pointer;';
     if (lstJob.running) { btn.textContent = 'Stop'; btn.addEventListener('click', function () { lstJob.stop = true; }); bar.appendChild(btn); }
-    else if (known < rows.length) { btn.textContent = 'Load the rest'; btn.addEventListener('click', function () { lstLoadRest(); }); bar.appendChild(btn); }
+    else if (known < rows.length) {
+      btn.textContent = rows.length - known > 40 ? 'Load the next 25' : 'Load the rest';
+      btn.title = 'Reads each horse’s page data, about one a second, from the top of the list';
+      btn.addEventListener('click', function () { lstLoadRest(25); }); bar.appendChild(btn);
+      if (rows.length - known > 40) {
+        var all = document.createElement('button'); all.type = 'button'; all.textContent = 'Load all ' + (rows.length - known);
+        all.title = 'About one horse a second; Stop ends it at any time';
+        all.style.cssText = btn.style.cssText; all.addEventListener('click', function () { lstLoadRest(); }); bar.appendChild(all);
+      }
+    }
+    if (lstCompactOn(state) && rows[0].kind !== 'market') {
+      var lg = document.createElement('span'); lg.style.cssText = 'font-size:12px;opacity:.9;';
+      lg.textContent = 'Row colour = how well the horse fits your criteria; pale = no conformation score known yet';
+      bar.appendChild(lg);
+    }
     lstFacetControls(bar, state);
     if (rows[0] && rows[0].kind === 'horses') {
       var ct = lstCleanText(state);
@@ -4494,12 +4508,94 @@
       bar.appendChild(c);
     }
   }
+  // ---- compact lists (the default): the row itself is coloured by how well the horse fits your criteria, with one short line
+  // in the row; nothing is added under it and the heavy work (the best crosses) is done only when you open a horse's details.
+  // Green-gold = lifts your herd and fits the criteria, red = would not lift it; a pale colour = no conformation score known yet.
+  function lstCompactOn(state) { return !(state.settings && state.settings.listCompact === false); }
+  function lstShortHead(fit) {
+    var m = /fits (\d+) of (\d+)/.exec(fit.head);
+    if (fit.st === 'gold') return '\u2713 fits all ' + (/fits all (\d+)/.exec(fit.head) || [0, ''])[1] + ' criteria \u00b7 would lift your herd';
+    if (fit.st === 'lifts') return '\u2191 fits ' + (m ? m[1] + ' of ' + m[2] : 'some') + ' criteria \u00b7 would lift your herd';
+    return fit.st === 'no' ? '\u2717 would not lift your herd' : fit.head;
+  }
+  function lstChip(host, text, title) {
+    var d = document.createElement('div');
+    d.setAttribute(LST_BOX, '1'); d.className = 'hr-lst-chip';
+    d.style.cssText = 'margin:2px 0 0;font:600 12px/1.4 system-ui,sans-serif;color:#46592C;display:flex;flex-wrap:wrap;gap:0 10px;align-items:center;';
+    var t = document.createElement('span'); t.textContent = text; if (title) t.title = title; d.appendChild(t);
+    host.appendChild(d);
+    return d;
+  }
+  function lstCompactRow(state, r, me) {
+    var life = lstLife(state, r), info = life && state.horseInfo && state.horseInfo[life], el = r.el;
+    el.setAttribute('data-hr-cmp', '1');
+    var rowShown = lstRowShown(state, r);
+    lstMarkUnknown(el, lstFacetOn() && lstRowUnknown(state, r));
+    if (!rowShown) { el.setAttribute('data-hr-hid', '1'); el.style.display = 'none'; }
+    else if (el.getAttribute('data-hr-hid')) { el.removeAttribute('data-hr-hid'); el.style.display = ''; }
+    if (r.kind === 'market') return; // the Market's own rows are already coloured and carry their chips
+    var host = r.kind === 'horses' ? el.querySelector('td.horse-name-cell') : (el.querySelector('a.horse-name') || {}).parentNode;
+    if (!host) return;
+    if (!info || info.geneticPotential == null) { lstChip(host, 'not in the ledger yet', 'Use \u201cLoad\u201d in the bar above, or open the horse once.').firstChild.style.cssText = 'color:#8a8d7a;font-weight:500;'; return; }
+    if (me && String(info.ownerName || '').trim().toLowerCase() === me) return;
+    var fit = lstFit(state, life), meta = (state.horseMeta && state.horseMeta[life]) || {};
+    var noConf = !(HRLib.bestConformation(meta).best > 0);
+    if (fit.st) {
+      paintRow(el, fit.st, fit.frac, false, noConf);
+      if (fit.st === 'no') el.style.background = 'rgba(204,48,40,' + (noConf ? 0.12 : 0.28) + ')'; // a long list should not be a wall of red
+      if (r.kind === 'horses') Array.prototype.forEach.call(el.children, function (td) { td.style.boxShadow = 'none'; td.style.background = 'transparent'; }); // the site's stripes would hide the colour
+    }
+    var chip = lstChip(host, lstShortHead(fit) + (noConf ? ' \u00b7 no conformation score yet' : ''), fit.head);
+    var more = document.createElement('button');
+    more.type = 'button'; more.textContent = 'Details \u25be';
+    more.style.cssText = 'border:0;background:transparent;color:#46592C;text-decoration:underline;cursor:pointer;font:600 12px system-ui,sans-serif;padding:0;';
+    more.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      var open = el.nextElementSibling && el.nextElementSibling.hasAttribute('data-hr-more');
+      if (open) { el.nextElementSibling.remove(); more.textContent = 'Details \u25be'; return; }
+      HRStorage.peekState(function (st2) {
+        var box = lstMakeBox(st2, r, lstLife(st2, r), me);
+        box.setAttribute('data-hr-more', '1');
+        el.parentNode.insertBefore(box, el.nextSibling);
+        more.textContent = 'Details \u25b4';
+      });
+    });
+    chip.appendChild(more);
+  }
+  function lstRenderCompact(rows, state) {
+    var token = ++lstToken, me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+    deepQueryAll('[' + LST_BOX + '],[data-hr-more]').forEach(function (e) { e.remove(); });
+    lstBar(rows, state);
+    var i = 0;
+    (function step() {
+      if (token !== lstToken) return;
+      var t0 = Date.now();
+      while (i < rows.length && Date.now() - t0 < 12) { lstCompactRow(state, rows[i], me); i++; }
+      if (i < rows.length) setTimeout(step, 0);
+    })();
+  }
+  // the box under a row: its numbers against your criteria, the limit pill and the best crosses (made only when asked for)
+  function lstMakeBox(state, r, life, me) {
+    var inner = lstBox(state, r, life, me), box;
+    if (r.kind === 'horses') { box = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 12; td.style.padding = '0 6px'; td.appendChild(inner); box.appendChild(td); }
+    else if (r.kind === 'market') { box = document.createElement('div'); box.style.cssText = 'clear:both;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;'; box.appendChild(inner); }
+    else { box = document.createElement('div'); box.className = 'row'; var col = document.createElement('div'); col.className = 'col-12'; col.appendChild(inner); box.appendChild(col); }
+    return box;
+  }
   function lstRender(force) {
     var kind = lstKind();
     if (!kind) return;
     var rows = lstRows(kind);
     if (!rows.length) return;
     HRStorage.peekState(function (state) {
+      if (lstCompactOn(state)) {
+        var csig = ['c', rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, JSON.stringify(lstFacet), lstJob.running ? lstJob.done : 'idle'].join('#');
+        var cdrawn = rows[0].el.hasAttribute('data-hr-cmp') && rows[rows.length - 1].el.hasAttribute('data-hr-cmp');
+        if (!force && csig === lstSig && cdrawn && document.getElementById(LST_BAR)) return;
+        lstSig = csig;
+        lstRenderCompact(rows, state);
+        return;
+      }
       var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, JSON.stringify(lstFacet), Object.keys(lstFoalMap()).length, lstJob.running ? lstJob.done : 'idle'].join('#');
       var firstNext = rows[0].el.nextElementSibling, lastNext = rows[rows.length - 1].el.nextElementSibling;
       var drawn = !!(firstNext && firstNext.hasAttribute(LST_BOX) && lastNext && lastNext.hasAttribute(LST_BOX));
@@ -4558,7 +4654,7 @@
       return !!info;
     });
   }
-  function lstLoadRest() {
+  function lstLoadRest(limit) {
     if (lstJob.running) return;
     var kind = lstKind();
     if (!kind) return;
@@ -4570,7 +4666,7 @@
         var needMare = !i || i.geneticPotential == null, needFoal = !!r.foal && (!fl || !fi || fi.geneticPotential == null);
         if (needMare || needFoal) todo.push({ life: l, trade: r.trade, foal: !!r.foal, foalLife: fl, needMare: needMare, needFoal: needFoal });
       });
-      todo = todo.slice(0, 200);
+      todo = todo.slice(0, Math.min(Number(limit) || 200, 200));
       if (!todo.length) return;
       lstJob = { running: true, stop: false, done: 0, total: todo.length, note: '' };
       lstSig = ''; lstRender(true);

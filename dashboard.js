@@ -541,7 +541,7 @@
         '<span><strong>' + L.esc(r.name) + '</strong> <a class="mono sub" href="https://www.horsereality.com/horses/' + L.esc(r.life) + '/" target="_blank" rel="noopener">#' + L.esc(r.life) + ' ↗</a>' +
         '<span class="sub" style="display:block;font-size:12.5px;" title="' + L.esc(r.horses.join(', ') + (r.carriers > r.horses.length ? ' and ' + (r.carriers - r.horses.length) + ' more' : '')) + '">in <strong style="color:var(--danger);">' + r.carriers + ' of ' + ov.counted + '</strong> horses (' + r.share + '%), nearest ' + (r.near === 1 ? 'a parent' : r.near === 2 ? 'a grandparent' : r.near + ' generations back') + (r.total > r.carriers ? ', ' + r.total + ' times in all' : '') + (r.inHerd ? ' · one of your horses' : '') + '</span></span>' +
         '<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-        (r.onLimit ? '<span class="sub" style="font-size:12.5px;">On your limit list</span>' : '<button type="button" class="btn btn-sm" data-action="limit-quick" data-life="' + L.esc(r.life) + '" data-name="' + L.esc(r.name) + '">Add to Horses to limit</button>') +
+        '<button type="button" class="btn btn-sm" data-action="limit-quick" data-life="' + L.esc(r.life) + '" data-name="' + L.esc(r.name) + '">Add to Horses to limit</button>' +
         '<button type="button" class="btn btn-sm btn-ghost" data-action="overuse-hide" data-life="' + L.esc(r.life) + '" title="Stop warning about this horse">Hide</button></span></div>';
     });
     if (ov.hiddenCount) h += '<p class="sub" style="margin:6px 0 0;font-size:12.5px;">' + ov.hiddenCount + ' more hidden. <button type="button" class="btn btn-sm btn-ghost" data-action="overuse-unhide">Show again</button></p>';

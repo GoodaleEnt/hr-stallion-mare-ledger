@@ -956,6 +956,7 @@
     Object.keys(carriers).forEach(function (l) {
       var c = carriers[l], share = out.counted ? Math.round(c.n * 100 / out.counted) : 0;
       if (c.n < cfg.min || share < cfg.pct) return;
+      if (limit[l]) return; // already on your limit list: the pills and the Breed page flag it, so it is not warned about again
       if (cfg.hidden.indexOf(l) > -1) { out.hiddenCount++; return; }
       out.rows.push({ life: l, name: ix.names[l] || ancestorName(state, l) || ('#' + l), carriers: c.n, total: c.total, share: share, near: c.near === 99 ? 0 : c.near, onLimit: !!limit[l], inHerd: !!herdLives[l], horses: c.horses.slice(0, 8) });
     });

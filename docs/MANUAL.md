@@ -44,13 +44,14 @@ A visual walkthrough of installing and using the extension. For a quick technica
 36. [Side menu shortcuts](#side-menu-shortcuts)
 37. [Market end times in your time zone](#market-end-times-in-your-time-zone)
 38. [Warning before entering unprepared horses](#warning-before-entering-unprepared-horses)
-39. [Preferred genetics](#preferred-genetics)
-40. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
-41. [Purchase criteria](#purchase-criteria)
-42. [Market board colours](#market-board-colours)
-43. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
-44. [Card colours at a glance](#card-colours-at-a-glance)
-45. [Tags, partners and other tools](#tags-partners-and-other-tools)
+39. [Type to search in long drop-downs](#type-to-search-in-long-drop-downs)
+40. [Preferred genetics](#preferred-genetics)
+41. [Fit summary on Horse Reality pages](#fit-summary-on-horse-reality-pages)
+42. [Purchase criteria](#purchase-criteria)
+43. [Market board colours](#market-board-colours)
+44. [Listing, retiring and selling a horse](#listing-retiring-and-selling-a-horse)
+45. [Card colours at a glance](#card-colours-at-a-glance)
+46. [Tags, partners and other tools](#tags-partners-and-other-tools)
 
 ## Installing
 
@@ -487,6 +488,10 @@ Horse Reality only counts a market listing down (for example *0d 03:12:40*). On 
 ## Warning before entering unprepared horses
 
 On a conformation show's entry page the ledger looks at every horse in the list. A horse that **needs caretaking** or has **no show halter** on gets a small amber badge in its row (*⚠ needs caretaking*, *⚠ no halter*), because it may get a worse result in the show. When you press **Enter for … each**, the ledger first lists the ticked horses that are not ready and asks whether to go on; **Enter ALL** checks every horse in the list instead. Choose **Go back** (or press Esc) to fix them first, or **Enter anyway** to carry on as normal. Nothing is entered until you choose. Turn it off with **Warn me before I enter horses that need caretaking or have no halter on** in **Settings → On Horse Reality → Conformation shows**.
+
+## Type to search in long drop-downs
+
+Horse Reality's horse and breed pickers are plain lists that can run to hundreds of horses. On the **Breed page** (the mare list), the **Fitting Room**, **Foal Pastures**, the **Market** and **Laboratory** forms, and the task pickers, a list of **8 or more** entries gets a box you can type in. Click it and the whole list opens; type to narrow it (every word you type must appear in the name, the life number or the label, so *dah 30* finds *Dahlia 30…*). Use the **arrow keys** and **Enter**, or click, to choose; **Esc** puts your old choice back, and the top *none / select* row clears it. On the Breed page the mares keep the ledger's labels (*IN FOAL*, *COVERED*, *BELOW GOALS*) and colours, so you still see them while you search. The site's own list stays on the page, hidden, and gets the same choice, so everything works as before. Shorter lists are left alone. If you also run HR Toolkit, whichever starts first takes the list and the other leaves it alone. Turn it off with **Let me type to search in those lists** in **Settings → On Horse Reality → Drop-down lists**.
 
 ## Preferred genetics
 

@@ -2476,6 +2476,139 @@
       paintCareBadges(careOn);
     });
   }
+  // ---- type to search in Horse Reality's long drop-downs ----
+  // The horse and breed pickers (Breed page mares, Fitting Room, Foal Pastures, Market and task forms) are plain lists of up to
+  // hundreds of horses. A list of 8 or more entries gets a box you can type in: it narrows as you type (every word must match the
+  // name, the life number or the label), the arrow keys and Enter pick, Esc puts the old choice back. The real list stays on the
+  // page (hidden) and gets the same change, so the site and the ledger carry on as before. The list is read each time it opens,
+  // so the ledger's own labels on the Breed page mares (IN FOAL, COVERED, BELOW GOALS) show here too. Settings turn it off.
+  var TA_SELECTORS = ['horse', 'fittingRoomHorseSelect', 'breed-id', 'breed_id-id', 'horseSelectForMarket', 'itemSelectForMarket', 'horseSelectForLaboratory', 'semenSelectForMarket', 'itemId', 'breed', 'secondhorse'].map(function (id) { return 'select#' + id; }).concat(['select.selectHorseForFoalPasture', 'select[id^="horseSelectForTask-"]']).join(',');
+  var TA_MIN = 8, taOn = true;
+  function taStyleOnce() {
+    if (document.getElementById('hrl-ta-style')) return;
+    var st = document.createElement('style');
+    st.id = 'hrl-ta-style';
+    st.textContent = '.hrl-ta-list{position:absolute;top:100%;left:0;right:0;max-height:300px;overflow-y:auto;background:#fff;color:#222;border:1px solid #bbb;border-top:none;border-radius:0 0 4px 4px;z-index:1000;display:none;box-shadow:0 4px 10px rgba(0,0,0,.18);text-align:left;font-weight:400;}' +
+      '.hrl-ta-item{padding:6px 9px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '.hrl-ta-item:hover{background:#f0f0f0;}.hrl-ta-item.cur{background:#e4ecf3;}.hrl-ta-item[aria-selected="true"]{background:#cfe0f0;}' +
+      '.hrl-ta-item.off{color:#999;cursor:default;}.hrl-ta-item.none{color:#777;font-style:italic;}.hrl-ta-empty{padding:6px 9px;color:#777;font-style:italic;}';
+    document.head.appendChild(st);
+  }
+  function taOptions(sel) {
+    return Array.prototype.map.call(sel.options, function (o, i) {
+      return { i: i, value: o.value, text: (o.textContent || '').replace(/\s+/g, ' ').trim(), color: o.style.color, weight: o.style.fontWeight, off: o.disabled };
+    });
+  }
+  function taUnwrap(box) {
+    var sel = box.nextElementSibling;
+    if (sel && sel.getAttribute('data-hrl-typeahead')) { sel.style.display = ''; sel.removeAttribute('data-hrl-typeahead'); sel.removeAttribute('data-hrtk-typeahead'); }
+    box.remove();
+  }
+  function taSync(sel, box) {
+    var input = box.querySelector('input'), cur = sel.options[sel.selectedIndex], blank = sel.options[0] && sel.options[0].value === '' ? sel.options[0] : null;
+    var text = cur && cur.value !== '' ? (cur.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    var ph = blank ? (blank.textContent || '').replace(/\s+/g, ' ').trim() : 'Type to search...';
+    if (input.placeholder !== ph) input.placeholder = ph;
+    if (document.activeElement !== input && input.value !== text) input.value = text;
+    if (sel.disabled) { input.disabled = true; } else if (input.disabled) input.disabled = false;
+  }
+  function taWrap(sel) {
+    taStyleOnce();
+    var width = sel.offsetWidth;
+    var box = document.createElement('div');
+    box.className = 'hrl-ta';
+    box.style.cssText = 'position:relative;display:inline-block;vertical-align:top;max-width:100%;width:' + (width > 120 ? width + 'px' : '100%') + ';';
+    var input = document.createElement('input');
+    input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false;
+    input.className = String(sel.className || '').split(/\s+/).filter(function (c) { return c && !/^col-/.test(c); }).join(' ');
+    input.style.cssText = 'width:100%;box-sizing:border-box;';
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
+    var list = document.createElement('div');
+    list.className = 'hrl-ta-list'; list.setAttribute('role', 'listbox');
+    box.appendChild(input); box.appendChild(list);
+    sel.parentNode.insertBefore(box, sel);
+    sel.style.display = 'none';
+    // marked as handled, so another extension that offers the same thing does not wrap this list a second time
+    sel.setAttribute('data-hrl-typeahead', '1'); sel.setAttribute('data-hrtk-typeahead', 'true');
+    var shown = [], hi = -1, typed = false;
+    function close() { list.style.display = 'none'; input.setAttribute('aria-expanded', 'false'); hi = -1; }
+    function mark(n) {
+      var rows = list.querySelectorAll('.hrl-ta-item');
+      rows.forEach(function (r) { r.setAttribute('aria-selected', 'false'); });
+      hi = n;
+      if (n >= 0 && n < rows.length) { rows[n].setAttribute('aria-selected', 'true'); if (rows[n].scrollIntoView) rows[n].scrollIntoView({ block: 'nearest' }); }
+    }
+    function pick(o) {
+      if (!o || o.off) return;
+      sel.selectedIndex = o.i;
+      close(); typed = false;
+      input.value = o.value === '' ? '' : o.text;
+      sel.dispatchEvent(new Event('input', { bubbles: true }));
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      input.blur();
+    }
+    function open(q) {
+      var terms = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+      shown = taOptions(sel).filter(function (o) {
+        if (o.value === '') return !terms.length;
+        var hay = (o.text + ' ' + o.value).toLowerCase();
+        return terms.every(function (t) { return hay.indexOf(t) > -1; });
+      }).slice(0, 300);
+      list.textContent = '';
+      var curIdx = sel.selectedIndex;
+      shown.forEach(function (o, n) {
+        var d = document.createElement('div');
+        d.className = 'hrl-ta-item' + (o.i === curIdx ? ' cur' : '') + (o.off ? ' off' : '') + (o.value === '' ? ' none' : '');
+        d.setAttribute('role', 'option'); d.setAttribute('aria-selected', 'false'); d.setAttribute('data-n', String(n));
+        d.textContent = o.text || '—';
+        d.title = o.text;
+        if (o.color) d.style.color = o.color;
+        if (o.weight) d.style.fontWeight = o.weight;
+        list.appendChild(d);
+      });
+      if (!shown.length) { var e = document.createElement('div'); e.className = 'hrl-ta-empty'; e.textContent = 'Nothing matches'; list.appendChild(e); }
+      list.style.display = 'block'; input.setAttribute('aria-expanded', 'true');
+      hi = -1;
+    }
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    list.addEventListener('click', function (e) { var d = e.target.closest ? e.target.closest('.hrl-ta-item') : null; if (d) pick(shown[Number(d.getAttribute('data-n'))]); });
+    input.addEventListener('focus', function () { typed = false; input.select(); open(''); });
+    input.addEventListener('input', function () { typed = true; open(input.value); });
+    input.addEventListener('blur', function () { close(); typed = false; taSync(sel, box); });
+    input.addEventListener('keydown', function (e) {
+      var isOpen = list.style.display === 'block';
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen) { open(typed ? input.value : ''); return; }
+        var n = shown.length; if (!n) return;
+        mark(e.key === 'ArrowDown' ? (hi < n - 1 ? hi + 1 : 0) : (hi > 0 ? hi - 1 : n - 1));
+      } else if (e.key === 'Enter') {
+        if (!isOpen) return;
+        e.preventDefault();
+        if (hi >= 0) pick(shown[hi]); else if (shown.length === 1) pick(shown[0]);
+      } else if (e.key === 'Escape') {
+        if (isOpen) { e.preventDefault(); e.stopPropagation(); close(); typed = false; taSync(sel, box); }
+      }
+    });
+    taSync(sel, box);
+  }
+  function watchTypeahead() {
+    if (!document.querySelector(TA_SELECTORS) && !document.querySelector('.hrl-ta')) return;
+    document.querySelectorAll('.hrl-ta').forEach(function (b) { var n = b.nextElementSibling; if (!n || n.tagName !== 'SELECT' || !n.getAttribute('data-hrl-typeahead')) b.remove(); }); // the page replaced its list
+    HRStorage.peekState(function (state) {
+      taOn = !(state.settings && state.settings.typeahead === false);
+      if (!taOn) { document.querySelectorAll('.hrl-ta').forEach(taUnwrap); return; }
+      document.querySelectorAll(TA_SELECTORS).forEach(function (sel) {
+        if (sel.multiple) return;
+        var prev = sel.previousElementSibling;
+        if (prev && prev.classList.contains('hrl-ta')) { taSync(sel, prev); return; }
+        if (sel.getAttribute('data-hrtk-typeahead') || (prev && /typeahead/.test(prev.className || ''))) return;
+        if (sel.disabled || !sel.offsetParent) return;
+        var real = Array.prototype.filter.call(sel.options, function (o) { return o.value !== ''; }).length;
+        if (real >= TA_MIN) taWrap(sel);
+      });
+    });
+  }
   // ---- the conformation show entry page: who is ranged, and how far the others have to go ----
   // Each horse in the entry list gets its range (highest minus lowest score) out of the full range for its breed, and
   // "Ranged" once it is complete, so the horses that still need showing stand out. A button ticks the ones not ranged yet.
@@ -4464,6 +4597,7 @@
     paintMarketEndTimes();
     injectShortcuts();
     watchShowEntryCare();
+    watchTypeahead();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

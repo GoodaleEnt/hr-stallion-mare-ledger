@@ -3332,6 +3332,59 @@
     });
   }
 
+  // ---- the Pedigree box on a horse's page: repeated horses and horses already traced back to Foundation ----
+  // A horse that shows up in more than one cell gets a coloured edge down the front of each of its cells (one colour per
+  // repeated horse, so the copies can be matched by eye). A horse whose whole line the ledger has traced back to Foundation
+  // horses (or that is a Foundation horse itself) gets a small green tick in the corner of its cell.
+  var PED_COLORS = ['#E6194B', '#3C78D8', '#F5A623', '#8E44AD', '#16A085', '#D35400', '#2E86C1', '#C0392B'];
+  var pedCache = { key: '', at: 0, state: null };
+  function pedNodeLife(node) {
+    var a = node.querySelector('a.pedigree-link[href]');
+    var m = a && /\/horses\/(\d+)/.exec(a.getAttribute('href') || '');
+    return m ? m[1] : '';
+  }
+  function decoratePedigree() {
+    var nodes = deepQueryAll('.pedigree-node');
+    if (!nodes.length) return;
+    var lives = nodes.map(pedNodeLife), counts = {}, colorOf = {}, next = 0;
+    lives.forEach(function (l) { if (l) counts[l] = (counts[l] || 0) + 1; });
+    lives.forEach(function (l) { if (l && counts[l] > 1 && colorOf[l] == null) colorOf[l] = PED_COLORS[next++ % PED_COLORS.length]; });
+    nodes.forEach(function (node, i) {
+      var life = lives[i], col = life && colorOf[life];
+      if (col) {
+        var sh = 'inset 7px 0 0 ' + col;
+        if (node.style.boxShadow !== sh) node.style.boxShadow = sh;
+        node.setAttribute('data-hr-rep', life);
+        node.title = 'HR Ledger \u2014 this horse is in this pedigree ' + counts[life] + ' times';
+      } else if (node.hasAttribute('data-hr-rep')) {
+        node.style.boxShadow = ''; node.removeAttribute('data-hr-rep'); node.removeAttribute('title');
+      }
+    });
+    var key = lives.join(',');
+    function paint(state) {
+      nodes.forEach(function (node, i) {
+        var life = lives[i], kind = '';
+        try { kind = life ? HRLib.pedTraced(state, life) : ''; } catch (e) { kind = ''; }
+        var old = node.querySelector(':scope > [data-hr-traced]');
+        if (!kind) { if (old) old.remove(); return; }
+        if (old && old.getAttribute('data-hr-traced') === kind) return;
+        if (old) old.remove();
+        if (getComputedStyle(node).position === 'static') node.style.position = 'relative';
+        var b = document.createElement('span');
+        b.setAttribute('data-hr-traced', kind);
+        b.textContent = '\u2713';
+        b.title = kind === 'foundation' ? 'HR Ledger \u2014 a Foundation horse (no sire or dam)' : 'HR Ledger \u2014 already traced back to the Foundation horses';
+        b.style.cssText = 'position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-radius:50%;background:#2F7D4A;color:#fff;font:700 12px/18px system-ui,sans-serif;text-align:center;z-index:3;pointer-events:auto;';
+        node.appendChild(b);
+      });
+    }
+    if (pedCache.key === key && pedCache.state && Date.now() - pedCache.at < 4000) { paint(pedCache.state); return; }
+    HRStorage.peekState(function (state) {
+      pedCache = { key: key, at: Date.now(), state: state };
+      paint(state);
+    });
+  }
+
   function onPageReady() {
     scheduleFit();
     scheduleMarket();
@@ -3346,6 +3399,7 @@
     if (refTrade) rememberTrade(refTrade[1], parseHorseIdFromUrl());
     injectLedgerButton();
     injectLimitPill();
+    decoratePedigree();
     healOwnedStubs();
     scrapeHealth();
     scrapeConfoStats();
@@ -3369,6 +3423,7 @@
     }
     injectLedgerButton(); // put it back if the site's own scripts removed it
     injectLimitPill();
+    decoratePedigree();
     scrapeFoalsTab();
     scrapeStatusPills();
     scrapeCoveredPanel();

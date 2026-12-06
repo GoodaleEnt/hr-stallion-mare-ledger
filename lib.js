@@ -814,6 +814,16 @@
     var gapList = Object.keys(gaps);
     return { occ: occ, uniq: Object.keys(occ).length - 1, depth: depth, foundation: Object.keys(foundation), gaps: gapList, complete: !gapList.length && !capped, capped: capped, names: ix.names };
   }
+  // Has this horse been traced all the way back to Foundation horses? 'foundation' = it is one itself (no sire or dam),
+  // 'traced' = every line above it ends at a Foundation horse, '' = some ancestors are not known yet.
+  function pedTraced(state, life) {
+    life = String(life);
+    return memo(state, 'traced:' + life, function () {
+      var ix = pedIndex(state);
+      if (!ix.parents[life]) return ix.foundation[life] ? 'foundation' : '';
+      return fullPedigree(state, life).complete ? 'traced' : '';
+    });
+  }
   // "sire's dam's sire" for a path of S and D letters
   function pedPathText(path) {
     if (!path) return 'the horse itself';
@@ -4759,6 +4769,7 @@
     removeLimitHorse: removeLimitHorse,
     limitReport: limitReport,
     limitHits: limitHits,
+    pedTraced: pedTraced,
     limitSummary: limitSummary,
     stallionHelp: stallionHelp,
     TRAIT_RANK_NAMES: TRAIT_RANK_NAMES,

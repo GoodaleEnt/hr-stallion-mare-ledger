@@ -612,7 +612,7 @@ The pill shows in three places: on **each stallion's page and card in the ledger
 On a horse's own page on Horse Reality, the ledger marks up the **Pedigree** box:
 
 - **A coloured edge on a cell** when that horse appears more than once in the pedigree shown. Horse Reality already draws a blue edge on those cells; the ledger keeps that blue for the first repeated horse and gives each further repeated horse a colour of its own (orange, purple, red and so on), so you can match its cells by eye. The box only shows three generations, so this is about the horses you can see.
-- **A small green tick in the corner of a cell** when the ledger has already traced that horse's whole line back to Foundation horses (or the horse is a Foundation horse itself, with no sire or dam). Hover the tick to see which. A horse without a tick still has ancestors the ledger has not looked at yet; opening its page on Horse Reality fills that in.
+- **A small green tick in the top-right corner of a cell** when the ledger has already traced that horse's whole line back to Foundation horses (or the horse is a Foundation horse itself, with no sire or dam). Hover the tick to see which. A horse without a tick still has ancestors the ledger has not looked at yet; opening its page on Horse Reality fills that in.
 - **Where each third-generation line ends.** On every great-grandparent cell (where the page's pedigree stops), a small blue line says which Foundation horse that line goes back to and how many generations back it is, counted from the horse you are looking at, for example *Foundation: Astro (5 gens back), Honey (6 gens back)*. A Foundation horse says *Foundation horse*; a line with ancestors still to look at says *goes back to ... 2 not traced*; one with nothing known above it says *not traced further yet*. The Breed page's pedigree trees show the same line on their third-generation cells.
 
 ### The Breed page: a proper pedigree and a cross check
@@ -639,6 +639,10 @@ On the **Market** pages (the trade lists and Studs & Semen), and on another play
 - **Best crosses with your herd**: the best three of your own horses to cross it with (your mares for a stallion, your stallions for a mare), each with the expected foal's conformation, genetic potential and inbreeding; hover a cross for the reasons. A horse under 3 is judged as the breeder it will become (the box says *Best crosses once grown*), because what matters when buying is whether it will be worth breeding; it only says it cannot be judged yet when its genetic potential is not known. A horse your notes say not to breed says so instead.
 
 A bar above the list says how many of the page's horses the ledger already knows. Horses it has not seen get a short note, and the bar's **Load the rest** button fetches them one at a time (about one a second, up to 200 at a time; **Stop** ends it) and fills the boxes in as they arrive. On the Sales page each horse's number is read from its sale page first. Nothing is requested until you press the button.
+
+**A mare sold with her foal.** On the Market, a listing with a foal at foot gets a second box, indented, right under the mare's box, with the same information for the foal (it is judged by its crosses once grown). The foal's horse number is only on the sale page, so **Load the rest** reads it (one extra page per mare-and-foal listing) and remembers it; until then the foal's box says so.
+
+**Back button.** If the Market redraws its rows (for example when you come back to the page with the Back button), the ledger notices the unmarked rows within a second or two and colours and boxes them again, so a refresh is no longer needed.
 
 ### Pedigree back to the Foundation horses
 

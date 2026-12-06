@@ -1317,6 +1317,7 @@
       }
       outers.forEach(function (outer) {
         var row = outer.querySelector('.market-office-table-row') || outer;
+        row.setAttribute('data-hr-mk', '1');
         row.style.background = '';
         row.style.boxShadow = '';
         row.removeAttribute('data-hr-fit');
@@ -2067,6 +2068,24 @@
       ranchObserver.observe(grid, { childList: true });
     }
   }
+  // The page can redraw its rows after the ledger has marked them (for example when it is restored with the Back button): any
+  // row without the ledger's mark means the rows are new, so they are marked again.
+  var marketCheckAt = 0;
+  function marketRecheck() {
+    if (!/\/market\//.test(location.pathname) || Date.now() - marketCheckAt < 2500) return;
+    var outers = document.querySelectorAll('.market-office-table-row-outer');
+    if (!outers.length) return;
+    var fresh = [].some.call(outers, function (o) { return !(o.querySelector('.market-office-table-row') || o).hasAttribute('data-hr-mk'); });
+    if (!fresh) return;
+    marketCheckAt = Date.now();
+    highlightMarket(true);
+  }
+  // A page restored from the browser's back/forward cache keeps its scripts but may have lost or redrawn its rows: draw again.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted || !storageAlive()) return;
+    marketCheckAt = 0; lstSig = '';
+    setTimeout(function () { marketRecheck(); lstRender(true); decoratePedigree(); }, 500);
+  });
   function scheduleMarket() {
     marketTimers.forEach(clearTimeout);
     marketTimers = [2000, 6000].map(function (ms) { return setTimeout(function () { whenIdle(highlightMarket); }, ms); });
@@ -2947,7 +2966,7 @@
       '.hr-ped-cell .nm { font-weight: 700; word-break: break-word; }' +
       '.hr-ped-cell .st { color: #52606d; word-break: break-word; }' +
       '.hr-ped-cell .tg { font-size: 10.5px; font-weight: 700; margin-top: 2px; }' +
-      '.hr-ped-cell .tk { position: absolute; right: 4px; bottom: 4px; width: 15px; height: 15px; border-radius: 50%; background: #2F7D4A; color: #fff; font: 700 10px/15px system-ui, sans-serif; text-align: center; }' +
+      '.hr-ped-cell.has-tk { padding-right: 24px; } .hr-ped-cell .tk { position: absolute; right: 4px; top: 4px; width: 15px; height: 15px; border-radius: 50%; background: #2F7D4A; color: #fff; font: 700 10px/15px system-ui, sans-serif; text-align: center; }' +
       '.hr-ped-legend { font-size: 11px; color: #52606d; padding: 2px 6px 8px; }' +
       '#hr-breed-helper .hr-h { font-weight: 700; margin: 10px 0 4px; }' +
       '#hr-breed-helper ul { margin: 2px 0 6px 18px; padding: 0; list-style: disc; }' +
@@ -3024,7 +3043,7 @@
       if (c.img && !/^\s*$/.test(c.img) && span >= 4) { var im = document.createElement('img'); im.src = c.img; im.alt = ''; d.appendChild(im); }
       d.appendChild(txt);
       var kind = ''; try { kind = HRLib.pedTraced(state, c.life); } catch (e) { kind = ''; }
-      if (kind) { var tk = document.createElement('span'); tk.className = 'tk'; tk.textContent = '\u2713'; tk.title = kind === 'foundation' ? 'HR Ledger \u2014 a Foundation horse (no sire or dam)' : 'HR Ledger \u2014 already traced back to the Foundation horses'; d.appendChild(tk); }
+      if (kind) { var tk = document.createElement('span'); tk.className = 'tk'; tk.textContent = '\u2713'; tk.title = kind === 'foundation' ? 'HR Ledger \u2014 a Foundation horse (no sire or dam)' : 'HR Ledger \u2014 already traced back to the Foundation horses'; d.appendChild(tk); d.classList.add('has-tk'); }
       grid.appendChild(d);
     }
     tree.p.forEach(function (c, i) { cell(c, i * 4 + 1, 4); });
@@ -3620,7 +3639,7 @@
         b.setAttribute('data-hr-traced', kind);
         b.textContent = '\u2713';
         b.title = kind === 'foundation' ? 'HR Ledger \u2014 a Foundation horse (no sire or dam)' : 'HR Ledger \u2014 already traced back to the Foundation horses';
-        b.style.cssText = 'position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-radius:50%;background:#2F7D4A;color:#fff;font:700 12px/18px system-ui,sans-serif;text-align:center;z-index:3;pointer-events:auto;';
+        b.style.cssText = 'position:absolute;right:6px;top:6px;width:18px;height:18px;border-radius:50%;background:#2F7D4A;color:#fff;font:700 12px/18px system-ui,sans-serif;text-align:center;z-index:3;pointer-events:auto;';
         node.appendChild(b);
       });
       // the page's rows are a fixed 62px, which clips the extra line: let each row grow to fit its cells instead
@@ -3666,7 +3685,8 @@
         var tm = link && /\/market\/trade\/(\d+)/.exec(link.getAttribute('href') || '');
         if (!tm) return;
         var p = outer.querySelector('.market-office-table-row-horse-info p'), sexImg = outer.querySelector('img.sex');
-        out.push({ el: outer, kind: kind, life: '', trade: tm[1], name: (link.textContent || '').replace(/\s+/g, ' ').trim(), breed: p && p.firstChild ? (p.firstChild.textContent || '').replace(/\s+/g, ' ').trim() : '' });
+        out.push({ el: outer, kind: kind, life: '', trade: tm[1], name: (link.textContent || '').replace(/\s+/g, ' ').trim(), breed: p && p.firstChild ? (p.firstChild.textContent || '').replace(/\s+/g, ' ').trim() : '',
+          foal: !!outer.querySelector('.horse-row-image .container.foal, .horse-row-image-outer .foal') });
       });
     } else {
       deepQueryAll('.sales-table-row').forEach(function (r) {
@@ -3677,6 +3697,26 @@
       });
     }
     return out;
+  }
+  // A mare sold with her foal: the row only shows the pair's picture. The foal's horse number is on the sale page, so it is
+  // read there once (when you press "Load the rest") and kept in this site's local storage, keyed by the sale number.
+  var FOAL_KEY = 'hrTradeFoals';
+  function lstFoalMap() { try { return JSON.parse(localStorage.getItem(FOAL_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function lstFoalLife(trade) { return (trade && lstFoalMap()[trade]) || ''; }
+  function lstRememberFoal(trade, life) {
+    if (!trade || !life) return;
+    var m = lstFoalMap(); m[trade] = life;
+    var keys = Object.keys(m); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(function (k) { delete m[k]; });
+    try { localStorage.setItem(FOAL_KEY, JSON.stringify(m)); } catch (e) { /* storage full or blocked */ }
+  }
+  // the mare and the foal a sale page offers ("View horse" and "View foal" links)
+  function lstTradeHorses(trade) {
+    return fetch('/market/trade/' + trade, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+      html = html || '';
+      var foal = /\/horses\/(\d{6,10})[^"'<>]*["'][^>]*>\s*View foal/i.exec(html);
+      var mare = /\/horses\/(\d{6,10})[^"'<>]*["'][^>]*>\s*View horse/i.exec(html) || /\/horses\/(\d{6,10})/.exec(html);
+      return { mare: mare ? mare[1] : '', foal: foal ? foal[1] : '' };
+    }).catch(function () { return { mare: '', foal: '' }; });
   }
   function lstLife(state, row) {
     if (row.life) return row.life;
@@ -3703,20 +3743,20 @@
       good ? '\u2191 Would lift your herd; fits ' + c.matched + ' of ' + c.total + ' criteria' + (c.missing && c.missing.length ? ' (missing ' + c.missing.slice(0, 3).join(', ') + ')' : '') : '\u2717 Would not lift your herd';
     return { st: st, head: head, frac: frac };
   }
-  function lstBox(state, row, life, me) {
+  function lstBox(state, row, life, me, label) {
     var info = state.horseInfo && state.horseInfo[life];
     var inner = document.createElement('div');
     inner.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;overflow-wrap:anywhere;margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
     function line(parent) { var d = document.createElement('div'); d.style.cssText = 'margin:1px 0;'; parent.appendChild(d); return d; }
     if (!info || info.geneticPotential == null) {
-      line(inner).textContent = 'HR Ledger: this horse is not in the ledger yet' + (row.trade && !life ? ' (its horse number is read from its sale page)' : '') + '. Use \u201cLoad the rest\u201d in the bar above, or open it once.';
+      line(inner).textContent = 'HR Ledger: ' + (label ? 'the foal' : 'this horse') + ' is not in the ledger yet' + (row.trade && !life ? ' (its horse number is read from its sale page)' : '') + '. Use \u201cLoad the rest\u201d in the bar above, or open it once.';
       return inner;
     }
     if (me && String(info.ownerName || '').trim().toLowerCase() === me) { line(inner).textContent = 'HR Ledger: one of your own horses.'; return inner; }
     var fit = lstFit(state, life);
     if (fit.st) paintRow(inner, fit.st, fit.frac, false);
     var l1 = line(inner);
-    var head = document.createElement('strong'); head.textContent = fit.head; l1.appendChild(head);
+    var head = document.createElement('strong'); head.textContent = (label ? label + (info.name ? ' (' + info.name + ')' : '') + ': ' : '') + fit.head; l1.appendChild(head);
     var ri = null; try { ri = HRLib.marketRowInfo(state, life, {}); } catch (e) { ri = null; }
     if (ri) {
       // the Market rows already carry these chips themselves
@@ -3754,7 +3794,13 @@
   }
   function lstBar(rows, state) {
     var bar = document.getElementById(LST_BAR);
-    var known = rows.filter(function (r) { var l = lstLife(state, r), i = l && state.horseInfo[l]; return i && i.geneticPotential != null; }).length;
+    var known = rows.filter(function (r) {
+      var l = lstLife(state, r), i = l && state.horseInfo[l];
+      if (!(i && i.geneticPotential != null)) return false;
+      if (!r.foal) return true;
+      var fl = lstFoalLife(r.trade), fi = fl && state.horseInfo[fl];
+      return !!(fi && fi.geneticPotential != null);
+    }).length;
     var first = rows[0] && rows[0].el;
     if (!first) return;
     if (!bar) {
@@ -3779,7 +3825,7 @@
     var rows = lstRows(kind);
     if (!rows.length) return;
     HRStorage.peekState(function (state) {
-      var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, lstJob.running ? lstJob.done : 'idle'].join('#');
+      var sig = [rows.map(function (r) { return r.life || r.trade; }).join(','), Object.keys(state.horseInfo || {}).length, Object.keys(state.marketTrades || {}).length, HRLib.limitList(state).length, Object.keys(lstFoalMap()).length, lstJob.running ? lstJob.done : 'idle'].join('#');
       var firstNext = rows[0].el.nextElementSibling, lastNext = rows[rows.length - 1].el.nextElementSibling;
       var drawn = !!(firstNext && firstNext.hasAttribute(LST_BOX) && lastNext && lastNext.hasAttribute(LST_BOX));
       if (!force && sig === lstSig && drawn && document.getElementById(LST_BAR)) return;
@@ -3803,6 +3849,19 @@
           }
           box.setAttribute(LST_BOX, '1');
           r.el.parentNode.insertBefore(box, r.el.nextSibling);
+          if (r.foal && r.kind === 'market') {
+            var fl = lstFoalLife(r.trade), fin = document.createElement('div'), fbox = document.createElement('div');
+            if (fl) fin = lstBox(state, r, fl, me, 'Foal');
+            else {
+              fin.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
+              fin.textContent = 'HR Ledger: sold with her foal. Use “Load the rest” in the bar above to read the foal’s details.';
+            }
+            fin.style.marginLeft = '18px';
+            fin.style.width = 'calc(100% - 18px)';
+            fbox.style.cssText = 'clear:both;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;';
+            fbox.appendChild(fin); fbox.setAttribute(LST_BOX, '1');
+            box.parentNode.insertBefore(fbox, box.nextSibling);
+          }
         }
         if (i < rows.length) setTimeout(step, 0);
       })();
@@ -3826,7 +3885,9 @@
       var rows = lstRows(kind), todo = [];
       rows.forEach(function (r) {
         var l = lstLife(state, r), i = l && state.horseInfo[l];
-        if (!i || i.geneticPotential == null) todo.push({ life: l, trade: r.trade });
+        var fl = r.foal ? lstFoalLife(r.trade) : '', fi = fl && state.horseInfo[fl];
+        var needMare = !i || i.geneticPotential == null, needFoal = !!r.foal && (!fl || !fi || fi.geneticPotential == null);
+        if (needMare || needFoal) todo.push({ life: l, trade: r.trade, foal: !!r.foal, foalLife: fl, needMare: needMare, needFoal: needFoal });
       });
       todo = todo.slice(0, 200);
       if (!todo.length) return;
@@ -3838,10 +3899,17 @@
         if (lstJob.stop || location.pathname !== path || !storageAlive()) { finish(lstJob.stop ? 'stopped' : ''); return; }
         if (idx >= todo.length) { finish('done'); return; }
         var t = todo[idx++];
-        var getLife = t.life ? Promise.resolve(t.life) : fetch('/market/trade/' + t.trade, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
-          var m = /\/horses\/(\d{6,10})/.exec(html || ''); if (m) rememberTrade(t.trade, m[1]); return m ? m[1] : '';
-        }).catch(function () { return ''; });
-        getLife.then(function (life) { return life ? lstFetchInfo(life) : false; }).then(function () {
+        // the sale page gives the mare's number, and the foal's when she is sold with one
+        var getLives = (t.life && !(t.foal && !t.foalLife)) ? Promise.resolve({ mare: t.life, foal: t.foalLife }) : lstTradeHorses(t.trade).then(function (h) {
+          if (h.mare && t.trade) rememberTrade(t.trade, h.mare);
+          if (h.foal) lstRememberFoal(t.trade, h.foal);
+          return { mare: t.life || h.mare, foal: h.foal || t.foalLife };
+        });
+        getLives.then(function (h) {
+          return (h.mare && t.needMare ? lstFetchInfo(h.mare) : Promise.resolve(false)).then(function () {
+            return h.foal && t.needFoal ? lstFetchInfo(h.foal) : false;
+          });
+        }).then(function () {
           lstJob.done++;
           if (lstJob.done % 4 === 0) { lstSig = ''; setTimeout(function () { lstRender(true); }, 500); }
           setTimeout(next, 1000);
@@ -3891,6 +3959,7 @@
     injectLimitPill();
     decoratePedigree();
     lstRender();
+    marketRecheck();
     scrapeFoalsTab();
     scrapeStatusPills();
     scrapeCoveredPanel();

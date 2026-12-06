@@ -3050,7 +3050,7 @@
     { id: 'proven', label: 'Proven', re: /proven/ },
     { id: 'clinical', label: 'Clinical Approved', re: /clinical/ }
   ];
-  var ICON_DEFAULTS = { star: '\u2605', proven: '\u2654', clinical: '\u2727', otherpred: '\u25c6', clean: '\u2740', overused: '\u2757' };
+  var ICON_DEFAULTS = { star: '\u2605', proven: '\u2654', clinical: '\u2714', otherpred: '\u25c6', clean: '\u2740', overused: '\u2757' };
   var ICON_LABELS = [['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['otherpred', 'Any other predicate'], ['clean', 'Clean pedigree'], ['overused', 'Overused horse']];
   function presetIcons(state) {
     var mine = (state && state.settings && state.settings.presetIcons) || {}, out = {};

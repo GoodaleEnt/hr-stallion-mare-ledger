@@ -356,6 +356,20 @@
     });
     return total * 100;
   }
+  // How close two horses are, from their common ancestors: generations A is below the shared ancestor plus generations B
+  // is below it, for the nearest one (a mare and her dam = 1 + 0 = 1). 99 when they share nothing saved.
+  function relDistance(common) {
+    var d = 99;
+    common.forEach(function (c) { var t = Math.min.apply(null, c.gensA) + Math.min.apply(null, c.gensB); if (t < d) d = t; });
+    return d;
+  }
+  // "Hide relatives" setting: 0 = off; 1 hides parent / child / sibling (distance 2 or less), 2 also aunts, uncles and first
+  // cousins (4), 3 anything sharing an ancestor within three generations (6).
+  function hideRelativesLevel(state) {
+    var n = parseInt(state && state.settings && state.settings.hideRelatives, 10);
+    return n >= 1 && n <= 3 ? n : 0;
+  }
+  function hiddenAsRelative(state, common) { var n = hideRelativesLevel(state); return n > 0 && relDistance(common) <= 2 * n; }
   function ancestorName(state, life) {
     var horseInfo = (state && state.horseInfo) || {};
     if (horseInfo[life] && horseInfo[life].name) return horseInfo[life].name;
@@ -2083,7 +2097,7 @@
   function breedingSuggestions(state, mareLife, limit) {
     mareLife = String(mareLife || '');
     var mInfo = state.horseInfo && state.horseInfo[mareLife];
-    var out = { mareName: (mInfo && mInfo.name) || ('#' + mareLife), status: mareBreedStatus(state, mareLife), error: '', suggestions: [], considered: 0, noData: 0, tooRelated: 0, notAvailable: 0, byNotes: 0, noteEffects: [] };
+    var out = { mareName: (mInfo && mInfo.name) || ('#' + mareLife), status: mareBreedStatus(state, mareLife), error: '', suggestions: [], considered: 0, noData: 0, tooRelated: 0, hiddenRelated: 0, notAvailable: 0, byNotes: 0, noteEffects: [] };
     var overallRules = overallNoteRules(state), mareRules = horseNoteRules(state, mareLife);
     if (mareRules.noBreed) { out.error = 'no-breed'; return out; }
     var maxFeeNote = overallRules.maxFee, coiLimit = overallRules.avoidInbreeding ? 3.125 : 12.5;
@@ -2119,6 +2133,7 @@
       var common = commonAncestors(mAnc, ancestorMap(state, life, 3));
       var coi = estimateCoi(common);
       if (coi > coiLimit) { out.tooRelated++; return; }
+      if (hiddenAsRelative(state, common)) { out.hiddenRelated++; return; }
       var shared = [], fixes = [], tr = { n: 0, sum: 0, weak: 0, strong: 0 };
       if (mInfo.confTraits && sInfo.confTraits) {
         Object.keys(mInfo.confTraits).forEach(function (t) {
@@ -4015,7 +4030,7 @@
   function pairIdeas(state, life, limit, opts) {
     life = String(life || '');
     var info = state.horseInfo && state.horseInfo[life];
-    var out = { life: life, name: (info && info.name) || ('#' + life), kind: '', mine: [], other: [], error: '', hasGoal: false, notAvailable: 0, byNotes: 0 };
+    var out = { life: life, name: (info && info.name) || ('#' + life), kind: '', mine: [], other: [], error: '', hasGoal: false, notAvailable: 0, byNotes: 0, hiddenRelated: 0 };
     var overallRules = overallNoteRules(state);
     if (horseNoteRules(state, life).noBreed) { out.error = 'no-breed'; return out; }
     if (!info || (info.sex !== 'mare' && info.sex !== 'stallion')) { out.error = 'unknown'; return out; }
@@ -4063,6 +4078,7 @@
       var common = commonAncestors(myAnc, ancestorMap(state, cl, 3));
       var coi = estimateCoi(common);
       if (coi > (overallRules.avoidInbreeding ? 3.125 : 12.5)) return;
+      if (hiddenAsRelative(state, common)) { out.hiddenRelated++; return; }
       var mI = isMare ? info : ci, sI = isMare ? ci : info;
       var shared = [], fixes = [], trq = { n: 0, sum: 0, weak: 0, strong: 0 };
       if (mI.confTraits && sI.confTraits) {
@@ -5091,6 +5107,7 @@
     overuseSettings: overuseSettings,
     herdOveruse: herdOveruse,
     herdRelatedness: herdRelatedness,
+    hideRelativesLevel: hideRelativesLevel,
     horseSummaryText: horseSummaryText,
     overuseIn: overuseIn,
     stallionHelp: stallionHelp,

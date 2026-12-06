@@ -1377,6 +1377,14 @@
     if (!info || info.sex !== 'mare') return '';
     return '<div style="margin:0 0 12px;"><button type="button" class="btn btn-primary btn-sm" data-action="open-suggestions" data-life="' + L.esc(life) + '">Breeding suggestions \u2192</button></div>';
   }
+  // "Hide relatives" menu used above the suggestions (the setting is shared by the breeding suggestions and the Foal Calculator).
+  function hideRelativesHtml() {
+    var n = L.hideRelativesLevel(state);
+    return '<div class="field" style="max-width:300px;margin:0 0 12px;"><label for="hide-relatives">Hide relatives of the horse</label><select id="hide-relatives" data-action="hide-relatives">' +
+      [['0', 'Off'], ['1', 'Parents, children and siblings'], ['2', '+ aunts, uncles and first cousins'], ['3', 'Any shared ancestor (3 generations)']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (String(n) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></div>';
+  }
   function renderSuggestions() {
     var life = suggestLife;
     var r = L.breedingSuggestions(state, life, 10);
@@ -1391,7 +1399,8 @@
     if (r.status.status === 'pregnant') html += '<div class="card" style="padding:10px 14px;margin-bottom:14px;background:#f6dbe9;border-color:#c8588f;color:#8a2a5c;"><strong>\u2665 She is in foal' + (r.status.stallion ? ' to ' + L.esc(r.status.stallion) : '') + (r.status.due ? ' \u2014 ' + L.esc(r.status.due.replace(/^Due /, 'due ')) : '') + '.</strong> These suggestions are for her next breeding.</div>';
     else if (r.status.status === 'covered') html += '<div class="card" style="padding:10px 14px;margin-bottom:14px;background:#f6e4a8;border-color:#d9a21b;color:#6b4f00;"><strong>\u2714 She is already covered' + (r.status.stallion ? ' by ' + L.esc(r.status.stallion) : '') + ' \u2014 waiting for the result.</strong> These suggestions are for her next breeding.</div>';
     html += '<p class="notes-line" style="margin:0 0 10px;">' + r.considered + ' stallion' + (r.considered === 1 ? '' : 's') + ' considered' +
-      (r.noData ? ' \u00b7 ' + r.noData + ' skipped (no genetic potential saved yet)' : '') + (r.tooRelated ? ' \u00b7 ' + r.tooRelated + ' left out (more than 12.5% inbred to her)' : '') + (r.notAvailable ? ' \u00b7 ' + r.notAvailable + ' left out (not active at stud and no semen vials)' : '') + (r.byNotes ? ' \u00b7 ' + r.byNotes + ' left out by your notes' : '') + '.</p>';
+      (r.noData ? ' \u00b7 ' + r.noData + ' skipped (no genetic potential saved yet)' : '') + (r.tooRelated ? ' \u00b7 ' + r.tooRelated + ' left out (more than 12.5% inbred to her)' : '') + (r.notAvailable ? ' \u00b7 ' + r.notAvailable + ' left out (not active at stud and no semen vials)' : '') + (r.hiddenRelated ? ' \u00b7 ' + r.hiddenRelated + ' hidden as relatives' : '') + (r.byNotes ? ' \u00b7 ' + r.byNotes + ' left out by your notes' : '') + '.</p>';
+    html += hideRelativesHtml();
     if (r.noteEffects && r.noteEffects.length) html += '<div class="card" style="padding:8px 14px;margin-bottom:10px;"><strong style="font-size:13px;">From your notes:</strong> <span class="sub">' + r.noteEffects.map(L.esc).join(' \u00b7 ') + '</span></div>';
     if (!r.suggestions.length) return html + '<div class="empty"><h3>No stallions to suggest yet</h3><p>Open some stallions\' pages on Horse Reality (age 3 and over) so the ledger has them saved.</p></div>';
     function suggestionCards(list) {
@@ -2306,13 +2315,13 @@
       }
       var minePick = calcShowAll ? r.mine : betterMine, otherPick = calcShowAll ? r.other : betterOther;
       var summary = head + ' <span class="sub" style="font-size:12.5px;">\u2014 ' + (nAll ? nBetter + ' would give a better foal' + (calcShowAll ? ', showing all ' + nAll : ' (of ' + nAll + ' considered)') : 'none found yet') + '</span>';
-      var inner = '<p class="notes-line" style="margin:8px 0;">A foal counts as <em>better</em> when its expected conformation score, genetic potential and conformation stats are ahead of ' + L.esc(r.name) + '\'s on balance with nothing clearly worse. The numbers in brackets are how far ahead (+) or behind (\u2212) it is.</p>' +
+      var inner = (r.hiddenRelated ? '<p class="notes-line" style="margin:8px 0 0;">' + r.hiddenRelated + ' hidden as relatives of ' + L.esc(r.name) + '.</p>' : '') + '<p class="notes-line" style="margin:8px 0;">A foal counts as <em>better</em> when its expected conformation score, genetic potential and conformation stats are ahead of ' + L.esc(r.name) + '\'s on balance with nothing clearly worse. The numbers in brackets are how far ahead (+) or behind (\u2212) it is.</p>' +
         '<label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:6px;"><input type="checkbox" data-action="calc-show-all"' + (calcShowAll ? ' checked' : '') + '> Also show partners whose foal would only match or fall short</label>' +
         '<div style="display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:8px;">' + col('Your ' + r.kind, minePick, r.mine) + col('Other players\' ' + r.kind, otherPick, r.other) + '</div>';
       return card(summary, inner, !!calcSuggOpen[life]);
     }
     var h = panel(calcMare) + panel(calcStallion);
-    if (h) h = feeBox + h;
+    if (h) h = feeBox + hideRelativesHtml() + h;
     if (!h) return '<p class="notes-line" style="margin:0 0 14px;">Pick a mare or a stallion and the ledger suggests partners from the horses it has saved, split into yours and other players\'.</p>';
     return h;
   }
@@ -4690,6 +4699,10 @@
         var pi = parseInt(t.getAttribute('data-i'), 10);
         if (pt[pi]) pt[pi].done = t.checked;
         state.settings.plan = pt;
+        persist();
+      }
+      else if (action === 'hide-relatives') {
+        state.settings.hideRelatives = parseInt(t.value, 10) || 0;
         persist();
       }
       else if (action === 'update-calc-fee') {

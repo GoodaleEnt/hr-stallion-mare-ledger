@@ -3193,6 +3193,23 @@
     return true;
   }
 
+  // What a horse had scored before one conformation show: { best, low, n } from its other saved show results, the scores typed in
+  // by hand and the all-time high and low unless that high or low was set by this very show. null when nothing earlier is known.
+  function showPrior(state, life, showKey, showName) {
+    var meta = (state.horseMeta && state.horseMeta[life]) || {}, name = String(showName || '').slice(0, 90), scores = [];
+    (Array.isArray(meta.showLog) ? meta.showLog : []).forEach(function (e) { if (e && e.show !== showKey && Number(e.score) > 0) scores.push(Number(e.score)); });
+    (Array.isArray(meta.confScores) ? meta.confScores : []).forEach(function (x) { if (Number(x) > 0) scores.push(Number(x)); });
+    if (Number(meta.confBest) > 0 && meta.confBestEvent !== name) scores.push(Number(meta.confBest));
+    if (Number(meta.confLow) > 0 && meta.confLowEvent !== name) scores.push(Number(meta.confLow));
+    if (!scores.length) return null;
+    return { best: Math.max.apply(null, scores), low: Math.min.apply(null, scores), n: scores.length };
+  }
+  // 'best' when the score beats everything before the show, 'worst' when it is under everything before it, else ''
+  function showVerdict(score, prior) {
+    if (!prior || !(Number(score) > 0)) return '';
+    score = Number(score);
+    return score > prior.best + 1e-9 ? 'best' : score < prior.low - 1e-9 ? 'worst' : '';
+  }
   // ---------- horse tags ----------
   // Up to 10 short tags per horse (horseMeta[life].tags): 2 to 24 characters, lower case, spaces and underscores joined by
   // hyphens ("comp-team", "for-sale"). They group horses beyond breed and status and are searched with #tag in the filter
@@ -4808,6 +4825,8 @@
     presetIcons: presetIcons,
     predicatesOf: predicatesOf,
     predicateList: predicateList,
+    showPrior: showPrior,
+    showVerdict: showVerdict,
     facetMatch: facetMatch,
     facetOn: facetOn,
     cleanTotals: cleanTotals,

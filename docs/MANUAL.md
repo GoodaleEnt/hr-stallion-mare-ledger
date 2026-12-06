@@ -274,7 +274,7 @@ Give a horse up to **10 tags** in the **Tags** box on its page: 2 to 24 characte
 - **Predicate:** *Has any predicate*, *Star*, *Proven*, *Clinical Approved* or *Any other predicate*.
 - **Gene:** pick a gene copy from the list (it holds the genes found in your horses' colour tests and the genes you entered, such as *Extension — E* or *Dun — nd1*). It appears as a chip with its own choice: *has at least one copy*, *has two copies*, *tested, does not have it* or *not tested for it*. Pick **+ Add another gene** to combine several (for example *Extension — E* **and** *Dun — nd1*), and a box appears to say whether a horse must match **all** of the genes or **any** one of them. The ✕ on a chip removes it.
 
-**Clear filters** appears when one is on. The choices stay when you change tab.
+**Clear filters** appears when one is on. The choices stay when you change tab. On **My Herd** the totals above the list (herd size, mares, stallions, in foal, foals born, breeds, average genetic potential) count only the horses that match these three filters, say *(filtered)*, and a note gives how many of how many match. When you have a Horses to limit list, an extra **Clean / not clean** total shows how many of those horses have a clean pedigree and how many do not.
 
 ### Typeahead pickers
 
@@ -517,6 +517,7 @@ When you open a conformation show's **Results** page on Horse Reality (the page 
 - A horse that is yours, or already in the ledger, gets its **top conformation score** raised if the score is higher. The new best is shown as "seen <date>" with the show's name, and Breed Total, the goal boxes and the best-disciplines panel follow from it. A lower score never replaces a higher one.
 - Each horse's page then has a **Show results saved from results pages** panel with the latest shows, the rank, the score and the premium, and a count towards the **Star predicate** (three scores of 80 or more). Only shows whose results page you have opened are counted.
 - A small message in the corner says how many scores were saved. Opening the same results page again changes nothing unless a score changed.
+- **Blue and gold lines.** On a conformation show's results page, the line of one of **your** horses turns **blue** when it scored higher than its best score before that show, and **gold** when it scored lower than its worst score before that show, with a small note under its name (*Best score yet: 73.4 (was 72.9)* or *Lowest score yet: 70.1 (was 70.6)*). "Before" means its other saved show results, scores you typed in and its saved best and lowest, leaving out the show you are looking at, so the colour stays the same when you open the page again. A horse with no earlier score saved, or a score inside its old range, is not coloured.
 
 You can enter a show and open the results as soon as it has finished; there is no need to visit each horse's stats page. (The stats page's "Latest 25 show results" list is still read as well.)
 

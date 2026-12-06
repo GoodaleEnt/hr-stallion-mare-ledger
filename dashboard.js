@@ -1581,9 +1581,20 @@
       return html;
     }
 
-    var stats = L.herdStats(horses, state);
+    // the clean / predicate / gene filters narrow the totals too
+    var facetOn = L.facetOn(facet), totalsHorses = facetOn ? horses.filter(function (h) { return L.facetMatch(state, h.lifeNumber, facet); }) : horses;
+    var stats = L.herdStats(totalsHorses, state), cleanTile = '';
+    if (L.limitList(state).length) {
+      var cl = 0, nc = 0;
+      totalsHorses.forEach(function (h) {
+        if (L.isArchivedHorse(h) || h.meta.status === 'Companion') return;
+        var lim = L.limitSummary(state, h.lifeNumber);
+        if (lim.rows.length || lim.self) nc++; else cl++;
+      });
+      cleanTile = '<div class="stat-tile" title="Clean = none of the horses on your Horses to limit list are in its pedigree (horses you keep)"><div class="num mono">' + cl + ' / ' + nc + '</div><div class="label">Clean / not clean</div></div>';
+    }
     html += '<div class="stats-bar">' +
-      '<div class="stat-tile"><div class="num mono">' + stats.total + '</div><div class="label">Herd size</div></div>' +
+      '<div class="stat-tile"><div class="num mono">' + stats.total + '</div><div class="label">Herd size' + (facetOn ? ' (filtered)' : '') + '</div></div>' + cleanTile +
       '<div class="stat-tile"><div class="num mono">' + stats.mares + '</div><div class="label">Mares</div></div>' +
       '<div class="stat-tile"><div class="num mono">' + stats.stallions + '</div><div class="label">Stallions</div></div>' +
       '<div class="stat-tile"><div class="num mono">' + stats.pregnant + '</div><div class="label">In foal</div></div>' +
@@ -1591,6 +1602,7 @@
       '<div class="stat-tile"><div class="num mono">' + stats.breeds + '</div><div class="label">Breeds</div></div>' +
       '<div class="stat-tile"><div class="num mono">' + (stats.avgGp != null ? stats.avgGp : '—') + '</div><div class="label">Avg genetic potential</div></div>' +
       '</div>';
+    if (facetOn) html += '<p class="sub" style="margin:-6px 0 12px;font-size:12.5px;">The totals count the ' + totalsHorses.length + ' of ' + horses.length + ' horses that match the Pedigree, Predicate and Gene filters above the list.</p>';
 
     var active = horses.filter(function (h) { return !L.isArchivedHorse(h); });
     var archived = horses.filter(L.isArchivedHorse);

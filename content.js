@@ -2347,7 +2347,7 @@
         out.rows.push({
           life: m[1], score: parseFloat(sm[0]), rank: rank, premium: pm ? parseInt(pm[1], 10) : 0,
           category: category, owner: owner ? (owner.textContent || '').trim() : '',
-          mine: tr.classList.contains('mine')
+          mine: tr.classList.contains('mine'), el: tr
         });
       });
     });
@@ -2475,6 +2475,41 @@
       HRLib.refreshBreedTotals(state);
       HRStorage.setState(state, function () {
         showToast('HR Ledger: ' + saved + ' show score' + (saved === 1 ? '' : 's') + ' saved' + (raisedCount ? ' (' + raisedCount + ' new best)' : ''));
+      });
+    });
+  }
+  // ---- the conformation show results page: your horse's line is blue when it beat its best score before this show, gold when it
+  // scored under its worst ----
+  var SHOW_BLUE = ['#B4D2F0', '#3A78C2'], SHOW_GOLD = ['#F5D8A0', '#C99A2E'];
+  function paintShowResults() {
+    if (!(/conformation-shows/.test(location.pathname) && /\/results\/?$/.test(location.pathname))) return;
+    var res = readShowResults();
+    if (!res) return;
+    HRStorage.peekState(function (state) {
+      var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), key = res.showId || res.name;
+      res.rows.forEach(function (r) {
+        var tr = r.el;
+        if (!tr) return;
+        var mine = r.mine || (me && r.owner.toLowerCase() === me), verdict = '', prior = null;
+        if (mine) { prior = HRLib.showPrior(state, r.life, key, res.name); verdict = HRLib.showVerdict(r.score, prior); }
+        var sig = verdict + ':' + r.score + ':' + (prior ? prior.best + '/' + prior.low : '');
+        if ((tr.getAttribute('data-hr-show') || '') === sig) return;
+        tr.setAttribute('data-hr-show', sig);
+        var old = tr.querySelector('[data-hr-show-badge]'); if (old) old.remove();
+        if (!verdict) { tr.style.removeProperty('background'); tr.style.removeProperty('box-shadow'); tr.removeAttribute('title'); return; }
+        var c = verdict === 'best' ? SHOW_BLUE : SHOW_GOLD;
+        tr.style.setProperty('background', c[0], 'important');
+        tr.style.setProperty('box-shadow', 'inset 6px 0 0 ' + c[1], 'important');
+        var text = verdict === 'best' ? 'Best score yet: ' + r.score + ' (was ' + prior.best + ')' : 'Lowest score yet: ' + r.score + ' (was ' + prior.low + ')';
+        tr.title = 'HR Ledger — ' + text;
+        var link = tr.querySelector('a[href*="/horses/"]');
+        if (link && link.parentNode) {
+          var b = document.createElement('div');
+          b.setAttribute('data-hr-show-badge', '1');
+          b.textContent = (verdict === 'best' ? '▲ ' : '▼ ') + text;
+          b.style.cssText = 'font:700 11.5px/1.3 system-ui,sans-serif;color:' + c[1] + ';margin-top:2px;';
+          link.parentNode.appendChild(b);
+        }
       });
     });
   }
@@ -4134,6 +4169,7 @@
     addBreedParentLinks();
     breedPage();
     scrapeShowResults();
+    paintShowResults();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

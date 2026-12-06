@@ -15,8 +15,10 @@
     --shadow: 0 1px 2px rgba(38,42,30,0.06), 0 4px 14px rgba(38,42,30,0.05);
     --near:#3A78C2; --near-bg:#E1ECF8;
   }
+  :root{ color-scheme:light; }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
+      color-scheme:dark;
       --bg:#1B1D15; --surface:#23261C; --surface-2:#2A2D20; --text:#EAE7D6; --text-muted:#9DA48A;
       --border:#3A3D2C; --border-strong:#4A4E37; --accent:#9CBA6C; --accent-strong:#B7CC8C;
       --accent-soft:#2E3B24; --accent-2:#D8B563; --danger:#DB8975; --danger-bg:#3A241E;
@@ -113,6 +115,24 @@
   /* ---- breeding planner (Foal Calculator partner lists) ---- */
   .plan-bar select, .plan-bar input[type=text] { background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: 12.5px; color: var(--text); font-family: inherit; max-width: 100%; }
   .plan-bar .plan-check { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 400; cursor: pointer; }
+  /* ---- polish: form controls, page introductions, colour key, wider Settings ---- */
+  :where(select, input[type=text], input[type=number], input[type=search], textarea){ background-color:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; font-family:inherit; }
+  :where(select){ padding:5px 8px; font-size:13px; }
+  :where(select, input, textarea, button, summary):focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .page-intro{ color:var(--text-muted); font-size:14px; line-height:1.55; margin:-4px 0 14px; max-width:78ch; }
+  .colour-key{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; font-size:12.5px; color:var(--text-muted); margin:0 0 14px; }
+  .colour-key .ck{ display:inline-flex; align-items:center; gap:6px; }
+  .colour-key .sw{ display:inline-block; width:13px; height:13px; border-radius:4px; border:1px solid var(--border-strong); background:var(--surface-2); }
+  .colour-key .sw.ok{ background:var(--success); border-color:var(--success); }
+  .colour-key .sw.bad{ background:var(--danger); border-color:var(--danger); }
+  .colour-key .sw.gold{ background:linear-gradient(#f8ecb8,#f0d878); border-color:#b8921f; }
+  .raw-data pre{ white-space:pre-wrap; word-break:break-all; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:10px; max-height:360px; overflow:auto; font-size:12px; }
+  @media (min-width:1100px){
+    .settings-page{ max-width:none; column-count:2; column-gap:20px; }
+    .settings-page > *{ break-inside:avoid; }
+    .settings-page > .set-intro{ column-span:all; max-width:78ch; }
+    .settings-page details.notes-panel, .settings-page details.goals-panel, .settings-page details.buy-panel{ column-span:all; }
+  }
   /* ---- herd profile (analytics) ---- */
   .hp-row{ display:flex; align-items:center; gap:10px; margin:5px 0; font-size:13px; }
   .hp-l{ flex:0 0 120px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

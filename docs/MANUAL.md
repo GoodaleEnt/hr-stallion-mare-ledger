@@ -199,6 +199,8 @@ Fertility can only be tested from age 3, so for a horse younger than that the Fe
 
 Every horse card, herd row and horse page then shows five labelled boxes above its picture: **Conformation**, **Breed Total**, **Conformation traits**, **Health** and **Fertility**. A box is green if the horse meets that goal, red if it doesn't, and grey if there's no goal set or no data yet. A horse that meets every goal you set is outlined. A **Health** box turns **gold** when more than 3 of the 5 health traits are Excellent, and the **Fertility** box turns gold when fertility is Excellent, whatever your goals say. On a horse's page, each Excellent rating is gold too. Each horse's own page lists its health and fertility ratings once it has had a vet health check (and, for an adult, a fertility test); they are read from the horse's page on Horse Reality. Trait limits are "at or under": a maximum of 2 BA traits accepts horses with 0, 1 or 2.
 
+**Reading the page.** Every page now opens with a line in plain words saying what it is for. On the lists of horses (Stallions, Mares, Colts, Fillies, My Herd and Other Horses) a small **colour key** under it says what the goal boxes mean: green meets your goal, red misses it, gold is excellent, grey means there is no goal or no data yet. **Set your goals** in the key takes you straight to Settings → Goals & buying.
+
 ## Handy extras
 
 - **Breed page links:** on Horse Reality's Breed page, **Open mare ↗** (it follows the mare you pick in the drop-down) and **Open stallion ↗** appear beside the mare selector and open each parent's own page in a new tab.
@@ -414,6 +416,8 @@ A horse already Sold or Retired is never put back to For Sale by an old listing.
 - **Herd relatedness** (Analytics): compares every pair of your active horses using the pedigrees the ledger has saved, three generations back. It finds the nearest ancestor two horses share (a horse counts as its own ancestor, so a mare and her dam are close) and sorts the pair into **Close** (parent, grandparent or sibling), **Cousin** (aunt, uncle or first cousin), **Distant** (a shared great-grandparent) or **Outcross** (nothing shared). The tiles show how many pairs share no ancestor, how many horses have a close relative, the median number of relatives a horse has and your least-related stallion. The table lists each horse's relatives, a bar of its close / cousin / distant / outcross mix against the herd and how many horses of the other sex it is related to (handy when choosing a mate); below it are the ancestors found in the most pedigrees. It only knows the pedigrees saved, so it is not the game's inbreeding figure, and horses without a saved pedigree are left out.
 - **Copy summary** (on a horse's page, next to *View on Horse Reality*): copies a short text description of the horse (name, life number, breed, sex, age, height, genetic potential, conformation, inbreeding, predicates, tested genes, sire and dam, and its link) ready to paste into a chat or forum post.
 - **Colour theme** (button in the top right): cycles **Auto** (follows your computer), **Light** and **Dark**. The choice is kept in this browser.
+- **Raw data** (General, at the bottom): the stored data as text, for tracking down a problem. It used to sit at the foot of the Stallions page; it is only built when you press **Show raw data**, because a large ledger takes a moment to write out.
+- On a wide screen the Settings pages use two columns so more fits without scrolling.
 
 ## Analytics sections
 

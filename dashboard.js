@@ -559,7 +559,7 @@
     });
     var rows = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.mine + b.others) - (a.mine + a.others); });
     if (!rows.length) return '';
-    return '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Breeds in your ledger</strong>' +
+    return '<div class="card set-card"><strong>Breeds in your ledger</strong>' +
       '<p class="notes-line" style="margin:6px 0 10px;">Every horse whose page you have opened is saved, whoever owns it. To clear out a breed you do not keep, remove the other players\u2019 horses of it. Your own horses are never touched here. Removed horses stay in <em>Recently deleted</em> for 30 days and the ledger will not save them again.</p>' +
       '<div style="overflow-x:auto;"><table class="an-table"><thead><tr><th>Breed</th><th class="num">Yours</th><th class="num">Other players\u2019</th><th></th></tr></thead><tbody>' + rows.map(function (g) {
         return '<tr><td>' + L.esc(g.name) + '</td><td class="num mono">' + g.mine + '</td><td class="num mono">' + g.others + '</td><td class="num">' +
@@ -591,7 +591,7 @@
       return '<div class="field" style="min-width:210px;"><label for="star-' + key + '">' + o.label + ' <span class="sub">(' + o.note + ')</span></label><select id="star-' + key + '" data-action="update-star" data-star="' + key + '"><option value="">Off</option>' +
         (o.choices ? o.choices.map(function (c) { return '<option value="' + c[0] + '"' + (String(cfg[key]) === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }) : o.values.map(function (v) { return '<option value="' + v + '"' + (Number(cfg[key]) === v ? ' selected' : '') + '>' + v + '</option>'; })).join('') + '</select></div>';
     }
-    return '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Stars on pictures</strong>' +
+    return '<div class="card set-card"><strong>Stars on pictures</strong>' +
       '<p class="notes-line" style="margin:6px 0 10px;">A star in the top-left corner of a horse\'s picture (on the cards here and the profile, and on your ranch page) shows it clears a limit you choose. <span class="pic-star conf" style="width:auto;height:auto;font-size:15px;line-height:1;">\u2605</span> gold: none of its conformation stats (the trait ratings) is rated lower than the limit; <span class="pic-star gp" style="width:auto;height:auto;font-size:15px;line-height:1;">\u2605</span> teal \u201cGP\u201d: genetic potential at or above its limit; <span class="pic-star bt" style="width:auto;height:auto;font-size:15px;line-height:1;">\u2605</span> violet \u201cBT\u201d: Breed Total at or above its limit. Leave a limit Off for no star.</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:14px;">' + pick('conf') + pick('gp') + pick('bt') + '</div>' +
       '<p class="notes-line" style="margin:8px 0 0;">The conformation star reads the trait ratings of the horse (the 2G 8A 2BA you see on its card): it needs the ratings to be known, and with Average chosen any horse with no Below average trait gets it.</p></div>';
@@ -600,7 +600,7 @@
   function shortcutsPanelHtml() {
     var list = L.shortcutsRaw(state);
     var full = list.length >= L.SHORTCUT_MAX;
-    var html = '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Side menu shortcuts</strong>' +
+    var html = '<div class="card set-card"><strong>Side menu shortcuts</strong>' +
       '<p class="notes-line" style="margin:6px 0 10px;">Up to ' + L.SHORTCUT_MAX + ' links of your own, added as a <em>Shortcuts</em> group above My Estate in Horse Reality\u2019s side menu. Only pages on horsereality.com work. Reload a Horse Reality page after changing them.' + (Array.isArray(state.settings.shortcuts) ? '' : ' These three are a starter set; change or remove them as you like.') + '</p>';
     list.forEach(function (x, i) {
       var ok = !!L.normalizeShortcutUrl(x.url) && String(x.label || '').trim();
@@ -640,14 +640,14 @@
       html += notesPanelHtml();
     } else {
       html += '<p class="set-intro">Who you are, how the ledger looks, and your saved data.</p>';
-      html += '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>You</strong>' +
+      html += '<div class="card set-card"><strong>You</strong>' +
       '<div class="settings-row" style="margin:10px 0 0;">' +
         '<label class="username-setting">My Horse Reality username<input type="text" data-action="update-username" value="' + L.esc(s.myUsername) + '" placeholder="e.g. Nemoriamini"></label>' +
         '<label class="settings-toggle"><input type="checkbox" data-action="toggle-auto-delete"' + (s.autoDeleteRetired ? ' checked' : '') + '> Automatically delete stallions marked Retired</label>' +
       '</div>' +
       '<p class="notes-line" style="margin:8px 0 0;">The username is how the ledger knows which horses are yours rather than a customer\'s or another player\'s.</p></div>';
       html += '<div class="card set-card"><h3>Appearance</h3><div class="settings-row" style="margin:0;"><span class="notes-line" style="margin:0;">Colour theme</span><button type="button" class="btn btn-sm" data-action="theme-cycle" title="Click to change">' + ({ auto: '\u25d0 Follow my computer', light: '\u2600 Light', dark: '\u263e Dark' })[themeMode()] + '</button></div></div>';
-      html += '<div class="card" style="padding:14px 16px;margin-bottom:14px;"><strong>Backup</strong>' +
+      html += '<div class="card set-card"><strong>Backup</strong>' +
       '<p class="notes-line" style="margin:6px 0 10px;">Your ledger lives only in this browser. ' + (s.lastBackupAt ? 'Last backup: ' + L.esc(L.fmtDate(isoFromMs(s.lastBackupAt))) + '.' : 'No backup saved yet.') + ' A backup file holds everything, including the horse pictures, and restores it all.</p>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
         '<button class="btn btn-sm btn-primary" data-action="export-backup" title="Save your entire ledger as a JSON file">Export backup</button>' +
@@ -657,6 +657,7 @@
       html += settingsFileCardHtml();
       html += syncCardHtml();
       html += breedCleanupHtml();
+      html += renderDebugPanel();
     }
     html += '</div>';
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
@@ -1108,13 +1109,28 @@
   // Temporary debug aid — lets raw storage be inspected on the dashboard
   // page itself (Ctrl+F for a life number or name) without needing to find
   // the extension's service worker console.
+  // A plain-language line under a page's title, and the key to the coloured goal boxes on the horse lists
+  function pageIntroHtml(text) { return '<p class="page-intro">' + text + '</p>'; }
+  function colourKeyHtml() {
+    return '<div class="colour-key" role="note"><span>Boxes above each horse:</span>' +
+      '<span class="ck"><i class="sw ok"></i>meets your goal</span><span class="ck"><i class="sw bad"></i>misses it</span>' +
+      '<span class="ck"><i class="sw gold"></i>excellent</span><span class="ck"><i class="sw"></i>no goal or no data yet</span>' +
+      '<button type="button" class="link-btn" data-action="open-goals">Set your goals</button></div>';
+  }
+  // Under Settings, General: the stored data as text, for tracking down a problem. It is only built when asked for, because the
+  // ledger can be very large.
+  var rawDataShown = false;
   function renderDebugPanel() {
     var horseInfoCount = Object.keys(state.horseInfo || {}).length;
-    return '<details style="margin:16px 0;font-size:12px;color:var(--text-muted);">' +
-      '<summary style="cursor:pointer;">Debug: raw storage state (' + state.stallions.length + ' stallions, ' + horseInfoCount + ' cached passports)</summary>' +
-      '<pre style="white-space:pre-wrap;word-break:break-all;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:400px;overflow:auto;">' +
-        L.esc(JSON.stringify(state, null, 2)) +
-      '</pre></details>';
+    var body;
+    if (rawDataShown) {
+      var text = JSON.stringify(state, null, 2), cut = text.length > 400000;
+      body = '<pre>' + L.esc(cut ? text.slice(0, 400000) : text) + '</pre>' + (cut ? '<p class="notes-line" style="margin:6px 0 0;">Only the first 400,000 characters are shown; Export backup has everything.</p>' : '') +
+        '<button type="button" class="btn btn-sm" data-action="raw-hide" style="margin-top:8px;">Hide raw data</button>';
+    } else {
+      body = '<button type="button" class="btn btn-sm" data-action="raw-show">Show raw data</button>';
+    }
+    return '<div class="card set-card raw-data"><h3>Raw data</h3><p class="notes-line" style="margin:0 0 8px;">For tracking down a problem: the ledger’s stored data as text (' + state.stallions.length + ' stallions, ' + horseInfoCount + ' saved horses). Use the browser’s Find to look for a life number or a name.</p>' + body + '</div>';
   }
 
   // Stallions created as a lightweight stub just to anchor a mare's
@@ -1255,7 +1271,6 @@
     var fillyTally = goalTally(activeFillies.map(function (h) { return h.lifeNumber; }));
 
     var html = topHeaderHtml();
-    html += renderDebugPanel();
 
     html += '<div class="stats-bar">' +
       '<div class="stat-tile"><div class="num mono">' + activeStallions.length + '</div><div class="label">Active stallions</div>' + goalTallyHtml(stallionTally) + '</div>' +
@@ -1271,6 +1286,7 @@
         '<button class="btn btn-sm" data-action="toggle-import">' + (importingBreeding ? 'Close' : 'Import') + '</button>' +
         '<button class="btn btn-primary btn-sm" data-action="toggle-add-stallion">' + (addingStallion ? 'Close' : '+ Add Stallion') + '</button>' +
       '</div></div>';
+    html += pageIntroHtml('Your stallions with their stud fees, what they have earned and how each measures up to your goals. Click a stallion for his full breeding history.') + colourKeyHtml();
 
     if (!(state.settings.myUsername || '').trim()) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--accent-2);">Set your Horse Reality username under <button type="button" class="link-btn" data-action="show-tab" data-tab="settings">Settings</button> so the ledger knows which horses are yours.</div>';
 
@@ -1501,6 +1517,7 @@
 
     html += breedingCalendarHtml();
     html += '<div class="section-head"><h2>Mares</h2></div>';
+    html += pageIntroHtml('Your mares and their breeding history: foals due, mares ready to breed, and each mare\u2019s record. Click a mare to see her foals and which stallions suit her.') + colourKeyHtml();
 
     if (!maresIndex.length) {
       html += '<div class="empty"><h3>No mares of yours recorded yet</h3>' +
@@ -1554,6 +1571,7 @@
 
     var shown = only === 'mare' ? fillies : colts, word = only === 'mare' ? 'Fillies' : 'Colts';
     html += '<div class="section-head"><h2>' + word + '</h2></div>';
+    html += pageIntroHtml('Your young ' + word.toLowerCase() + ', under 3 years old and not yet breeding, with how they measure up to your goals so you can see which are worth keeping.') + colourKeyHtml();
 
     if (!shown.length) {
       html += '<div class="empty"><h3>No ' + word.toLowerCase() + ' cached yet</h3>' +
@@ -1694,7 +1712,7 @@
     var p = L.studBookProfile(state), items = L.studBookStallions(state), MAX = L.STUDBOOK_MAX;
     var listed = items.filter(function (x) { return x.listing.listed; });
     html += '<div class="section-head"><h2>Stud book</h2></div>';
-    html += '<p class="notes-line" style="margin:-4px 0 14px;max-width:70ch;">Choose which of your stallions are at stud, add terms for guests, and copy the list for Discord or the forum, or save it as a page you can keep or send. ' +
+    html += '<p class="page-intro">Choose which of your stallions are at stud, add terms for guests, and copy the list for Discord or the forum, or save it as a page you can keep or send. ' +
       'Nothing is uploaded: the list is built here from the fees and scores the ledger has read from each stallion\'s page.</p>';
     if (!p.player) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--accent-2);">Set your Horse Reality username under <button type="button" class="link-btn" data-action="show-tab" data-tab="settings">Settings</button> so the list can carry your name.</div>';
     html += '<div class="card sb-card"><strong>Your estate</strong><div class="sb-grid">' +
@@ -2070,6 +2088,7 @@
     html += '<div class="section-head"><h2>My Herd</h2>' +
       (archived.length ? '<button class="btn btn-sm" data-action="toggle-archive">' + (showArchive ? 'Hide archive' : 'Show archive (' + archived.length + ')') + '</button>' : '') +
       '</div>';
+    html += pageIntroHtml('Every horse you own in one list. Give each a role, a status and a project, and note its show scores. Use Select horses to tag to put a tag on several at once.') + colourKeyHtml();
     html += '<div class="herd-filters">' +
       '<label>Role <select data-action="herd-filter-role">' + optionsHtml(L.HERD_ROLES, herdRoleFilter, 'All roles') + '</select></label>' +
       '<label>Project <select data-action="herd-filter-project">' + optionsHtml(projects, herdProjectFilter, 'All projects') + '</select></label>' +
@@ -2325,6 +2344,7 @@
       return html + '<div class="empty"><h3>Nothing to analyse yet</h3><p>Analytics appear once the ledger has your stallions, mares and breedings. Browse your bank page and horses on Horse Reality and they fill in automatically.</p></div>';
     }
     html += '<div class="section-head"><h2>Analytics</h2></div>';
+    html += pageIntroHtml('How your breeding is going: results, suggestions and breakdowns of your herd. The buttons below jump to a section.');
     html += '<div class="stats-bar">' +
       '<div class="stat-tile"><div class="num mono">' + o.breedings + '</div><div class="label">Breedings logged</div></div>' +
       '<div class="stat-tile"><div class="num mono">' + pct(o.successRate) + '</div><div class="label">Success rate</div></div>' +
@@ -2872,6 +2892,7 @@
     var cols = tableColsOn();
     var horses = tableSorted(tableHorses().filter(function (c) { return lifeBreedOk(c.life); }));
     html += '<div class="section-head"><h2>Table</h2><span class="sub" id="table-count" style="margin-left:10px;"></span></div>';
+    html += pageIntroHtml('Every horse as one table. Choose which columns to show, click a heading to sort, and export the lot to a spreadsheet.');
     html += '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;">' +
       '<label for="table-scope" style="font-weight:600;font-size:13px;">Show</label><select id="table-scope" data-action="table-scope">' + TABLE_SCOPES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === tableScope ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<details class="calc-cols" style="position:relative;"><summary class="btn btn-sm" style="cursor:pointer;list-style:none;">Columns</summary><div class="card" style="position:absolute;z-index:5;padding:10px 14px;min-width:250px;max-height:420px;overflow:auto;">' +
@@ -2916,6 +2937,7 @@
     var horses = L.trackedOtherHorses(state).filter(function (h) { return !soldLives[h.lifeNumber]; })
       .concat(soldHorses.map(function (h) { return Object.assign({ lifeNumber: h.lifeNumber }, h.info, { sold: true }); }));
     html += '<div class="section-head"><h2>Other Horses</h2><span class="sub" id="others-count" style="margin-left:10px;"></span></div>';
+    html += pageIntroHtml('Horses that belong to other players, saved when you add them from their pages on Horse Reality, so you can compare them with your own and look for partners.') + colourKeyHtml();
     if (!horses.length) {
       return html + removedHorsesHtml() + '<div class="empty"><h3>No other horses yet</h3><p>Open a horse that isn\'t yours on Horse Reality and choose "Add to ledger" in the box that appears.</p></div>';
     }
@@ -3691,6 +3713,7 @@
   function renderCalculator() {
     var html = topHeaderHtml();
     html += '<div class="section-head"><h2>Foal Calculator</h2><button type="button" class="btn btn-sm" data-action="calc-refresh" title="Reload the saved horses and recalculate. Your mare and stallion stay selected.">Refresh</button></div>';
+    html += pageIntroHtml('Pick a mare and a stallion to see the foal to expect: its scores, colour chances and pedigree. Or pick just one and the partners that suit her or him are ranked.');
     html += '<div class="card" style="padding:12px 16px;margin-bottom:12px;max-width:380px;"><label for="calc-breed" style="font-weight:600;">Breed</label>' + breedSelectHtml('calc-breed', 'calc-breed', calcBreed) + '</div>';
     html += breedNoteHtml(breedInForce(calcBreed, calcMare || calcStallion), calcBreed, calcMare || calcStallion);
     html += '<div class="card" style="padding:16px;margin-bottom:16px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));">' +
@@ -5345,6 +5368,9 @@
         var scf = syncUi.conflicts[Number(t.getAttribute('data-i'))];
         if (scf) { L.syncSetValue(state, scf, scf.remote); syncUi.conflicts.splice(Number(t.getAttribute('data-i')), 1); persist(function () { syncRun(true); }); }
       }
+      else if (action === 'raw-show') { rawDataShown = true; render(); }
+      else if (action === 'raw-hide') { rawDataShown = false; render(); }
+      else if (action === 'open-goals') { activeTab = 'settings'; settingsSub = 'goals'; selectedMareKey = null; selectedId = null; selectedPassportLife = null; suggestLife = null; saveUi(); render(); }
       else if (action === 'export-settings') { exportSettingsFile(); }
       else if (action === 'export-debug') { exportDebugInfo(); }
       else if (action === 'import-settings') {

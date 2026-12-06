@@ -75,6 +75,55 @@
     if (savedUi.an && typeof savedUi.an === 'object') anOpen = savedUi.an;
   } catch (e) {}
 
+  // ---------- where you are: kept across a refresh ----------
+  // The tab, the horse or list you have open and how far down the page you are are kept for this browser tab only
+  // (sessionStorage), so a refresh puts you back where you were. A new dashboard tab still starts as before.
+  var VIEW_KEY = 'hrLedgerView';
+  var restoredView = null, lastViewSig = '', viewScrollTimer = null;
+  function viewSig() { return [activeTab, herdSub, selectedId, selectedMareKey, selectedPassportLife, suggestLife].join('|'); }
+  function saveView(y) {
+    try {
+      sessionStorage.setItem(VIEW_KEY, JSON.stringify({ tab: activeTab, herdSub: herdSub, id: selectedId, mare: selectedMareKey, passport: selectedPassportLife, sugg: suggestLife, y: y }));
+    } catch (e) {}
+  }
+  try {
+    var rv = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null');
+    if (rv && typeof rv === 'object') {
+      restoredView = rv;
+      if (rv.tab) activeTab = String(rv.tab);
+      herdSub = rv.herdSub || '';
+      selectedId = rv.id || null; selectedMareKey = rv.mare || null; selectedPassportLife = rv.passport || null; suggestLife = rv.sugg || null;
+    }
+  } catch (e) {}
+  // Forget a saved horse or stallion that is no longer in the ledger
+  function checkRestoredView() {
+    if (!restoredView) return;
+    if (selectedId && !state.stallions.some(function (x) { return x.id === selectedId; })) selectedId = null;
+    if (selectedMareKey && !maresIndex.some(function (m) { return m.key === selectedMareKey; })) selectedMareKey = null;
+    if (selectedPassportLife && !(state.horseInfo && state.horseInfo[selectedPassportLife])) selectedPassportLife = null;
+    if (suggestLife && !(state.horseInfo && state.horseInfo[suggestLife])) suggestLife = null;
+  }
+  // After a refresh the page is drawn more than once (pictures arrive later), and a draw can shorten the page for a moment, so
+  // the saved position is held until you scroll or click yourself (or 2.5 seconds pass), and put back after each draw.
+  var pendingY = null, pendingTimer = null;
+  function restoreScroll() {
+    var y = restoredView && Number(restoredView.y);
+    restoredView = null;
+    // opening a horse from Horse Reality starts at the top
+    if (/(horse|tab)=/.test(location.hash || '')) return;
+    if (y > 0) {
+      pendingY = y;
+      window.scrollTo(0, y);
+      clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(function () { pendingY = null; }, 2500);
+    }
+  }
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, function () { pendingY = null; }, { passive: true }); });
+  window.addEventListener('scroll', function () {
+    clearTimeout(viewScrollTimer);
+    viewScrollTimer = setTimeout(function () { if (state) saveView(window.scrollY); }, 150);
+  }, { passive: true });
+
   // ---------- derived data ----------
   function recompute() {
     allBreedingsFlat = HRStorage.allBreedingsFlat(state);
@@ -394,6 +443,11 @@
     wireEvents();
     applyListSort();
     applyListFilter();
+    var sig = viewSig();
+    // the first draw after a refresh keeps the saved position (the scroll is restored just after it)
+    saveView(sig === lastViewSig ? (pendingY != null ? pendingY : window.scrollY) : (restoredView && Number(restoredView.y)) || 0);
+    lastViewSig = sig;
+    if (pendingY != null && Math.abs(window.scrollY - pendingY) > 4) window.scrollTo(0, pendingY);
     if (activeTab === 'analytics' && !suggestLife && !selectedPassportLife && !selectedId && !selectedMareKey) enhanceAnalytics();
   }
 
@@ -652,6 +706,7 @@
     '</div>';
     html += herdControlsPanelHtml(selectedPassportLife);
     html += geneDetailsHtml(selectedPassportLife);
+    html += limitPanelHtml(selectedPassportLife);
     html += keeperPanelHtml(selectedPassportLife) + saleHistoryPanelHtml(selectedPassportLife) + geneticsPanelHtml(selectedPassportLife) + statsPanelHtml(selectedPassportLife) + producerPanelHtml(selectedPassportLife) + healthPanelHtml(selectedPassportLife) + disciplinePanelHtml(selectedPassportLife) + showLogPanelHtml(selectedPassportLife);
     html += studProfilePanelHtml(selectedPassportLife);
     html += removeHorsePanelHtml(selectedPassportLife, info.name);
@@ -864,6 +919,7 @@
           '<h3>' + L.esc(s.name) + '</h3>' +
           (s.lifeNumber ? '<div class="lifenum mono">#' + L.esc(s.lifeNumber) + '</div>' : '') +
           '<div class="meta">' + L.esc([s.breed, s.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +
+          (limitTagHtml(s.lifeNumber) ? '<div style="margin:0 0 6px;">' + limitTagHtml(s.lifeNumber) + '</div>' : '') +
           '<div class="row"><span>Public fee</span><span class="v fee mono">' + L.moneyLine(pubFee) + '</span></div>' +
           '<div class="row"><span>Private fee</span><span class="v fee mono">' + L.moneyLine(privFee) + '</span></div>' +
           studSemenRowHtml(s.lifeNumber) +
@@ -2509,6 +2565,46 @@
       '<p class="notes-line" style="margin-bottom:16px;">A foal can get either parent\'s rating for a trait, so a trait where he is stronger gives her foals a chance at the better rating. The overall figures are for the two parents, not the foal.</p>';
   }
 
+  // ---------- stallions: the horses on your limit list ----------
+  function limitTextOf(sum) {
+    return sum.rows.map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', ');
+  }
+  // A small tag for a stallion: the listed horses he carries (and how many times), or Clean pedigree. Nothing when the list is empty.
+  function limitTagHtml(life) {
+    if (!life || !state.horseInfo[life] || state.horseInfo[life].sex !== 'stallion') return '';
+    var sum = L.limitSummary(state, life);
+    if (!sum.listed) return '';
+    if (sum.rows.length || sum.self) {
+      var shown = sum.rows.slice(0, 2).map(function (r) { return L.esc(r.ref) + ' \u00d7' + r.n; }).join(', ') + (sum.rows.length > 2 ? ' +' + (sum.rows.length - 2) + ' more' : '');
+      return '<span class="tag" style="color:var(--danger);border-color:var(--danger);font-weight:700;" title="' + L.esc('On your limit list: ' + (sum.self ? 'he is on the list himself. ' : '') + limitTextOf(sum)) + '">\u26A0 ' + (sum.self && !sum.rows.length ? 'On your limit list' : shown) + '</span>';
+    }
+    return '<span class="tag" style="color:var(--success);border-color:var(--success);font-weight:700;" title="' + L.esc('None of the ' + sum.listed + ' horses on your limit list are in his pedigree' + (sum.complete ? '.' : ', as far as the ledger can see (' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet).')) + '">\u2713 Clean pedigree' + (sum.complete ? '' : ' (so far)') + '</span>';
+  }
+  // The panel on a stallion's page
+  function limitPanelHtml(life) {
+    var info = state.horseInfo[life];
+    if (!life || !info || info.sex !== 'stallion') return '';
+    var sum = L.limitSummary(state, life);
+    var title, body = '';
+    if (!sum.listed) {
+      title = 'Horses to limit \u2014 your list is empty';
+      body = '<p class="notes-line" style="margin:8px 0 0;">Add the horses you think are overused in the <button type="button" class="link-btn" data-action="show-tab" data-tab="calc">Foal Calculator</button> (<em>Horses to limit</em>). Each stallion\'s page then shows which of them are in his pedigree and how many times.</p>';
+    } else if (sum.rows.length || sum.self) {
+      title = 'Horses to limit \u2014 <span style="color:var(--danger);">' + sum.total + ' time' + (sum.total === 1 ? '' : 's') + ' in his pedigree</span>';
+      if (sum.self) body += '<div style="margin:8px 0 0;padding:7px 10px;border-radius:8px;background:var(--danger-bg);box-shadow:inset 3px 0 0 var(--danger);font-size:13px;"><strong>He is on your list himself.</strong></div>';
+      sum.rows.forEach(function (r) {
+        body += '<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:7px;font-size:13.5px;"><strong>' + L.esc(r.ref) + '</strong> ' + (r.name && r.name !== r.ref ? '<span class="sub">' + L.esc(r.name) + '</span> ' : '') +
+          '<a class="mono sub" href="https://www.horsereality.com/horses/' + L.esc(r.life) + '/" target="_blank" rel="noopener">#' + L.esc(r.life) + ' \u2197</a> \u2014 <strong style="color:var(--danger);">' + r.n + ' time' + (r.n === 1 ? '' : 's') + '</strong>' +
+          '<div class="sub" style="font-size:12.5px;">' + L.esc(pedHitsText(r.hits, r.n, 'he')) + '</div></div>';
+      });
+    } else {
+      title = 'Horses to limit \u2014 <span style="color:var(--success);">clean pedigree</span>';
+      body = '<p class="notes-line" style="margin:8px 0 0;">None of the ' + sum.listed + ' horse' + (sum.listed === 1 ? '' : 's') + ' on your list ' + (sum.listed === 1 ? 'is' : 'are') + ' in his pedigree' + (sum.complete ? ', and every line is traced back to a Foundation horse.' : ', as far as the ledger can see.') + '</p>';
+    }
+    if (sum.listed && !sum.complete && sum.gaps) body += '<p class="notes-line" style="margin:8px 0 0;">' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? ' has' : 's have') + ' not been looked at yet, so one of your listed horses could still be behind ' + (sum.gaps === 1 ? 'it' : 'them') + '. The Foal Calculator\'s <em>Pedigree back to the Foundation horses</em> lists which ones to open on Horse Reality.</p>';
+    return '<details class="profile-block" style="margin:0 0 16px;"' + (sum.rows.length || sum.self ? ' open' : '') + '><summary style="cursor:pointer;font-size:13.5px;"><strong>' + title + '</strong></summary>' + body + '</details>';
+  }
+
   // ---------- Foal Calculator: horses to limit (watch list) ----------
   function pedHitsText(hits, count, who) {
     var bits = hits.map(function (x) { return x.gen === 0 ? 'is ' + who : L.pedGenLabel(x.gen) + ' (' + L.pedPathText(x.path) + ')'; });
@@ -3669,6 +3765,8 @@
     if (extraGenes) tags.push('<span class="tag mono" title="Entered by hand">' + L.esc(extraGenes) + '</span>');
     var paidTags = info.lifeNumber ? purchaseTagsHtml(info.lifeNumber) : '';
     if (paidTags) tags.push(paidTags);
+    var limTag = info.lifeNumber ? limitTagHtml(info.lifeNumber) : '';
+    if (limTag) tags.push(limTag);
     var earnTxt = info.lifeNumber ? L.moneyText(L.horseEarnings(state, info.lifeNumber).total) : '';
     if (earnTxt) tags.push('<span class="tag mono" style="font-weight:600;" title="Stud fees plus competition winnings (see the Earnings panel)">Earned ' + L.esc(earnTxt) + '</span>');
     if (info.lifeNumber && lifeStatus(info.lifeNumber) === 'For Sale') tags.push('<span class="tag" style="background:#f1e6c9;border-color:#a9822f;color:#6b4f00;font-weight:600;">$ For sale</span>');
@@ -3789,6 +3887,7 @@
     }
 
     html += geneDetailsHtml(s.lifeNumber);
+    html += limitPanelHtml(s.lifeNumber);
     html += keeperPanelHtml(s.lifeNumber) + saleHistoryPanelHtml(s.lifeNumber) + geneticsPanelHtml(s.lifeNumber) + statsPanelHtml(s.lifeNumber) + healthPanelHtml(s.lifeNumber) + disciplinePanelHtml(s.lifeNumber) + showLogPanelHtml(s.lifeNumber);
     html += purchaseDetailsHtml(s.lifeNumber) + scoreDetailsHtml(s.lifeNumber) + compPanelHtml(s.lifeNumber) + earningsPanelHtml(s.lifeNumber) + tagsPanelHtml(s.lifeNumber);
     html += saleDetailsHtml(s.lifeNumber);
@@ -4488,15 +4587,22 @@
     else horseSearchQuery = life;
     render();
     window.scrollTo(0, 0);
+    // the pictures arrive and draw the page again a moment later: stay at the top until you scroll yourself
+    pendingY = 0;
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(function () { pendingY = null; }, 2500);
   };
   function openFromHash() {
     var m = /horse=([0-9]+)/.exec(location.hash || '');
-    if (m) { window.HRLedgerOpenProfile(m[1]); return; }
+    // the address is cleaned once it has been acted on: a refresh keeps you where you are instead of reopening that horse
+    function consumeHash() { restoredView = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+    if (m) { consumeHash(); window.HRLedgerOpenProfile(m[1]); return; }
     var t = /tab=(\w+)/.exec(location.hash || '');
     var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'analytics', 'calc', 'settings'];
     if (t && tabs.indexOf(t[1]) > -1) {
       activeTab = t[1]; herdSub = '';
       if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; } selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null;
+      consumeHash();
       saveUi(); render();
     }
   }
@@ -4505,10 +4611,13 @@
   // ---------- boot ----------
   HRStorage.getState(function (loaded) {
     state = loaded;
+    recompute();
+    checkRestoredView();
     var scoresChanged = L.refreshBreedTotals(state) + L.dedupeFoals(state) + L.purgeIgnored(state) + L.purgeTrash(state) + L.repairSwappedBreedings(state) + L.mergeFoalCoverings(state) + L.settleCoverings(state);
-    if (L.adoptOwnedStallions(state) || scoresChanged) { persist(function () { openFromHash(); bringInImages(); }); return; }
+    if (L.adoptOwnedStallions(state) || scoresChanged) { persist(function () { restoreScroll(); openFromHash(); bringInImages(); }); return; }
     recompute();
     render();
+    restoreScroll();
     openFromHash();
     bringInImages();
   });

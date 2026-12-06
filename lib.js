@@ -884,6 +884,27 @@
     });
     return { rows: rows, mare: mp, stud: sp, found: rows.filter(function (r) { return r.mareCount || r.studCount; }).length };
   }
+  // One horse against the limit list, for the pills and the stallion pages:
+  // { listed: horses on the list, rows: [{ life, ref, name, n, hits }] (n = times it is among his ancestors), total: all those
+  // times added up, self: he is on the list himself, gaps: ancestors not traced back yet, complete: every line reaches a
+  // Foundation horse }. listed is 0 when nothing is on the list (no pill is shown then).
+  function limitSummary(state, life) {
+    var list = limitList(state), out = { listed: list.length, rows: [], total: 0, self: false, gaps: 0, complete: true };
+    if (!list.length) return out;
+    var p = fullPedigree(state, life), ix = pedIndex(state);
+    out.gaps = p.gaps.length; out.complete = p.complete;
+    list.forEach(function (w) {
+      var l = String(w.life), o = p.occ[l];
+      if (!o) return;
+      var self = o.hits.some(function (h) { return h.gen === 0; });
+      if (self) out.self = true;
+      var n = o.n - (self ? 1 : 0);
+      if (n > 0) out.rows.push({ life: l, ref: w.ref || ix.names[l] || ('#' + l), name: ix.names[l] || '', n: n, hits: o.hits.filter(function (h) { return h.gen > 0; }) });
+      out.total += n;
+    });
+    out.rows.sort(function (a, b) { return b.n - a.n; });
+    return out;
+  }
   // The watch-list horses that appear in one horse's pedigree (for tagging stallions in a list)
   function limitHits(state, life) {
     var list = limitList(state);
@@ -4703,6 +4724,7 @@
     removeLimitHorse: removeLimitHorse,
     limitReport: limitReport,
     limitHits: limitHits,
+    limitSummary: limitSummary,
     stallionHelp: stallionHelp,
     TRAIT_RANK_NAMES: TRAIT_RANK_NAMES,
     MAX_LIMIT_HORSES: MAX_LIMIT_HORSES,

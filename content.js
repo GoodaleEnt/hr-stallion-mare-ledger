@@ -2059,11 +2059,11 @@
   }
   function scheduleRanch() {
     ranchTimers.forEach(clearTimeout);
-    ranchTimers = [2000].map(function (ms) { return setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(renderRanchAdvice); }, ms); });
+    ranchTimers = [2000].map(function (ms) { return setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(renderRanchAdvice); whenIdle(renderRanchLimitPills); }, ms); });
     var grid = document.querySelector('ul.horse-grid, ul.horses');
     if (grid && !ranchObserver) {
       // the list can be redrawn (filters, search): watch its direct children only, so adding our block never retriggers it
-      ranchObserver = new MutationObserver(function () { clearTimeout(ranchDebounce); ranchDebounce = setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(renderRanchAdvice); }, 900); });
+      ranchObserver = new MutationObserver(function () { clearTimeout(ranchDebounce); ranchDebounce = setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(renderRanchAdvice); whenIdle(renderRanchLimitPills); }, 900); });
       ranchObserver.observe(grid, { childList: true });
     }
   }
@@ -3240,6 +3240,90 @@
     host.appendChild(edge);
   }
 
+  // ---- limit list: a pill for each stallion ----
+  // The horses you put on the ledger's limit list (Foal Calculator > Horses to limit) are looked for in a stallion's whole
+  // pedigree. A stallion that has any gets a red pill with each horse's name and how many times it appears; one that has
+  // none gets a green "Clean pedigree" pill. Shown under the status pills on his own page and on his card on a ranch page.
+  // Nothing shows while the list is empty.
+  var LIMIT_PILL_ID = 'hr-ledger-limit-pill';
+  function limitPillSpec(state, life) {
+    var info = state.horseInfo && state.horseInfo[life];
+    if (!info || info.sex !== 'stallion') return null;
+    var sum = HRLib.limitSummary(state, life);
+    if (!sum.listed) return null;
+    if (sum.rows.length || sum.self) {
+      var txt = sum.rows.slice(0, 2).map(function (r) { return r.ref + ' \u00d7' + r.n; }).join(', ') + (sum.rows.length > 2 ? ' +' + (sum.rows.length - 2) + ' more' : '');
+      return {
+        text: '\u26A0 ' + (txt || 'On your limit list'), bg: '#B03A2E',
+        title: 'HR Ledger \u2014 your limit list\n' + (sum.self ? 'He is on the list himself\n' : '') + sum.rows.map(function (r) { return r.ref + (r.name && r.name !== r.ref ? ' (' + r.name + ')' : '') + ': ' + r.n + ' time' + (r.n === 1 ? '' : 's') + ' in his pedigree'; }).join('\n') + (sum.gaps ? '\n(' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet)' : '')
+      };
+    }
+    return {
+      text: '\u2713 Clean pedigree' + (sum.complete ? '' : ' (so far)'), bg: '#2F7D4A',
+      title: 'HR Ledger \u2014 none of the ' + sum.listed + ' horse' + (sum.listed === 1 ? '' : 's') + ' on your limit list ' + (sum.listed === 1 ? 'is' : 'are') + ' in his pedigree' + (sum.complete ? '' : ', as far as the ledger can see (' + sum.gaps + ' ancestor' + (sum.gaps === 1 ? '' : 's') + ' not traced back yet)')
+    };
+  }
+  function limitPillEl(spec, life, big) {
+    var el = document.createElement('span');
+    if (big) el.id = LIMIT_PILL_ID;
+    el.setAttribute('data-hr-limit-text', spec.text);
+    el.textContent = spec.text;
+    el.title = spec.title + (big ? '\n\nClick to open him in the ledger' : '');
+    el.style.cssText = 'display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:' + (big ? '0 14px;height:30px' : '1px 9px') + ';border-radius:999px;background:' + spec.bg + ';color:#fff;font:' + (big ? '600 13px' : '700 12px/1.4') + ' system-ui,sans-serif;white-space:normal;text-align:center;' + (big ? 'cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);' : '');
+    if (big) el.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openInLedger(life); });
+    return el;
+  }
+  // on the stallion's own page: its own line under the status pills (Stud or semen, Open in Ledger)
+  var limitPillCache = { life: '', at: 0, spec: null };
+  function removeLimitPill() { deepQueryAll('#' + LIMIT_PILL_ID).forEach(function (el) { el.remove(); }); }
+  function placeLimitPill(spec, life) {
+    var existing = deepQuery('#' + LIMIT_PILL_ID);
+    if (!spec) { if (existing) existing.remove(); return; }
+    var area = areaFailed ? null : deepQuery('div.horse-status'), picture = deepQuery('#top');
+    if (!area && !picture) return;
+    if (existing && existing.getAttribute('data-hr-limit-text') !== spec.text) { existing.remove(); existing = null; }
+    var el = existing || limitPillEl(spec, life, true);
+    if (area && area.parentNode) {
+      el.style.margin = '6px 0 0 8px'; el.style.position = ''; el.style.display = 'flex'; el.style.width = 'max-content';
+      if (el.parentNode !== area.parentNode || el.previousSibling !== area) area.parentNode.insertBefore(el, area.nextSibling);
+    } else if (picture) {
+      el.style.cssText += ';position:absolute;left:16px;top:56px;z-index:5;margin:0;';
+      if (el.parentNode !== picture) picture.appendChild(el);
+    }
+  }
+  function injectLimitPill() {
+    var life = parseHorseIdFromUrl();
+    if (!life) { removeLimitPill(); return; }
+    if (limitPillCache.life === life && Date.now() - limitPillCache.at < 4000) { placeLimitPill(limitPillCache.spec, life); return; }
+    HRStorage.peekState(function (state) {
+      var spec = null;
+      try { spec = limitPillSpec(state, life); } catch (e) { /* no pill */ }
+      limitPillCache = { life: life, at: Date.now(), spec: spec };
+      if (parseHorseIdFromUrl() === life) placeLimitPill(spec, life);
+    });
+  }
+  // on a ranch page: a row at the bottom of each stallion's card, above the ledger's own advice block
+  function renderRanchLimitPills() {
+    var items = document.querySelectorAll('li.horse-item[data-horse]');
+    if (!items.length) return;
+    HRStorage.peekState(function (state) {
+      items.forEach(function (li) { li.querySelectorAll('[data-hr-limit]').forEach(function (e) { e.remove(); }); });
+      if (state.settings && state.settings.ranchAdvice === false) return;
+      items.forEach(function (li) {
+        var life = li.getAttribute('data-horse'), spec;
+        try { spec = limitPillSpec(state, life); } catch (e) { spec = null; }
+        if (!spec) return;
+        var host = li.querySelector('.content-wrapper') || li.querySelector('.content') || li;
+        var box = document.createElement('div');
+        box.setAttribute('data-hr-limit', '1');
+        box.style.cssText = 'display:flex;justify-content:center;padding:4px 6px 0;margin:0;position:relative;z-index:2;clear:both;flex:0 0 auto;';
+        box.appendChild(limitPillEl(spec, life, false));
+        var adv = host.querySelector('[data-hr-advice]');
+        if (adv && adv.parentNode === host) host.insertBefore(box, adv); else host.appendChild(box);
+      });
+    });
+  }
+
   function onPageReady() {
     scheduleFit();
     scheduleMarket();
@@ -3253,6 +3337,7 @@
     var refTrade = parseHorseIdFromUrl() && /\/market\/trade\/(\d+)/.exec(document.referrer || '');
     if (refTrade) rememberTrade(refTrade[1], parseHorseIdFromUrl());
     injectLedgerButton();
+    injectLimitPill();
     healOwnedStubs();
     scrapeHealth();
     scrapeConfoStats();
@@ -3275,6 +3360,7 @@
       return;
     }
     injectLedgerButton(); // put it back if the site's own scripts removed it
+    injectLimitPill();
     scrapeFoalsTab();
     scrapeStatusPills();
     scrapeCoveredPanel();

@@ -2516,6 +2516,50 @@
       link.parentNode.appendChild(b);
     }
   }
+  // ---------- market listings: when each one ends, in your own time ----------
+  // Horse Reality only counts a listing down ("0d 03:12:40"; "This trade will expire in 2 hours from now"). Next to it we write
+  // the clock time it ends at in the computer's own time zone. The end moment is worked out once, from the count when the
+  // row was first seen, and kept; if the count later disagrees by more than a minute (the listing was extended) it is redone.
+  function endClock(ms) {
+    var d = new Date(ms), now = new Date();
+    var day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    var diff = Math.round((day(d) - day(now)) / 86400000);
+    var t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (diff === 0) return 'today ' + t;
+    if (diff === 1) return 'tomorrow ' + t;
+    return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + t;
+  }
+  function stampEnd(el, remainingMs, host) {
+    var end = Date.now() + remainingMs, kept = Number(el.getAttribute('data-hrl-end') || 0);
+    if (!kept || Math.abs(kept - end) > 60000) { kept = end; el.setAttribute('data-hrl-end', String(kept)); }
+    var sp = host.querySelector(':scope > .hrl-endtime');
+    if (!sp) { sp = document.createElement('span'); sp.className = 'hrl-endtime'; sp.style.cssText = 'margin-left:6px;font-size:11px;font-weight:600;color:#2F6B8A;white-space:nowrap;'; host.appendChild(sp); }
+    var txt = 'ends ' + endClock(kept);
+    if (sp.textContent !== txt) sp.textContent = txt;
+    sp.title = 'This listing ends ' + new Date(kept).toLocaleString() + ' in your own time zone';
+  }
+  function paintMarketEndTimes() {
+    var rows = deepQueryAll('.market-office-table-row-timer'), alerts = /\/market\/trade\//.test(location.pathname) ? Array.prototype.slice.call(document.querySelectorAll('.alert')).filter(function (a) { return /will expire in/i.test(a.textContent || ''); }) : [];
+    if (!rows.length && !alerts.length) return;
+    HRStorage.peekState(function (state) {
+      var on = !(state.settings && state.settings.marketEndTimes === false);
+      if (!on) { document.querySelectorAll('.hrl-endtime').forEach(function (e) { e.remove(); }); return; }
+      rows.forEach(function (el) {
+        var m = /(\d+)\s*d\s*(\d+):(\d{2}):(\d{2})/.exec((el.textContent || '').replace(/\s+/g, ' '));
+        if (!m) return;
+        stampEnd(el, (((Number(m[1]) * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4])) * 1000, el);
+      });
+      alerts.forEach(function (el) {
+        var kept = Number(el.getAttribute('data-hrl-end') || 0);
+        if (kept) { var hh = el.querySelector('.hrl-endtime-wrap') || el.appendChild(document.createElement('div')); hh.className = 'hrl-endtime-wrap'; stampEnd(el, kept - Date.now(), hh); return; }
+        var mm = /will expire in\s+(.+?)\s+from now/i.exec((el.textContent || '').replace(/\s+/g, ' '));
+        if (!mm) return;
+        var ms = 0, found = false;
+        mm[1].replace(/(\d+)\s*(day|hour|minute|second)s?/gi, function (_, n, u) { found = true; ms += Number(n) * ({ day: 86400, hour: 3600, minute: 60, second: 1 })[u.toLowerCase()] * 1000; return ''; });
+        if (found) { var host = document.createElement('div'); host.className = 'hrl-endtime-wrap'; el.appendChild(host); stampEnd(el, ms, host); }
+      });
+    });
+  }
   // the "Latest 25 competition results" block on one of your horse's Stats tab: each line is judged against the same horse's OLDER
   // results in that discipline that are listed in the block (by date; by position, newest first, when a line has no date)
   function paintCompetitionStatsRows() {
@@ -4242,6 +4286,7 @@
     paintShowResults();
     paintCompetitionResults();
     paintCompetitionStatsRows();
+    paintMarketEndTimes();
     annotateShowEntry();
     scrapeCompetitionResults();
     scrapeCompetitionStats();

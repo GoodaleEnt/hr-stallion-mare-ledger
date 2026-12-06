@@ -3358,6 +3358,7 @@
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-refresh-pictures"' + (state.settings.refreshPictures === false ? '' : ' checked') + '> Refresh the pictures of horses that have grown up (a few at a time while I browse Horse Reality)</label>' + picturesStatusHtml() +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-learn"' + (state.settings.learn === false ? '' : ' checked') + '> Let the ledger learn from my foals, sales and bids to improve its breeding and purchase suggestions</label>' +
       '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-highlight"' + (state.settings.marketHighlight === false ? '' : ' checked') + '> Colour market rows green or red for horses I have looked at (would lift my herd or not)</label>' +
+      '<label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="update-market-end"' + (state.settings.marketEndTimes === false ? '' : ' checked') + '> Show when each market listing ends, in my own time zone</label>' +
       overuseSettingsHtml();
     return html + '</details>';
   }
@@ -4741,6 +4742,7 @@
       else if (action === 'update-ranch-advice') { state.settings.ranchAdvice = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-learn') { state.settings.learn = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-market-highlight') { state.settings.marketHighlight = !!t.checked; notesOpen = true; persist(); }
+      else if (action === 'update-market-end') { state.settings.marketEndTimes = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-fit-banner') { state.settings.fitBanner = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'pref-scope') { prefScope = t.value; notesOpen = true; render(); }
       else if (action === 'update-prefer-gene') {

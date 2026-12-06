@@ -836,6 +836,7 @@
     if (!t) return '';
     if (t.kind === 'foundation') return '★ Foundation horse';
     if (t.kind === 'unknown') return '↳ not traced further yet';
+    if (!t.list.length) return '↳ not traced to a Foundation horse yet' + (t.gaps ? ' · ' + t.gaps + ' ancestor' + (t.gaps === 1 ? '' : 's') + ' to look at' : '');
     var bits = t.list.slice(0, 2).map(function (f) { return f.name + ' (' + f.gen + (f.gen === 1 ? ' gen' : ' gens') + ' back)'; });
     if (t.list.length > 2) bits.push('+' + (t.list.length - 2) + ' more');
     return '↳ ' + (t.kind === 'traced' ? 'Foundation: ' : 'goes back to ') + (bits.join(', ') || 'none found') + (t.kind === 'partial' && t.gaps ? ' · ' + t.gaps + ' not traced' : '');

@@ -3572,7 +3572,7 @@
     if (!cur) {
       cur = document.createElement('div');
       cur.setAttribute('data-hr-trail', '1');
-      cur.style.cssText = 'margin-top:2px;font:600 10.5px/1.3 system-ui,sans-serif;color:#2F6B8A;';
+      cur.style.cssText = 'margin-top:2px;font:600 10.5px/1.3 system-ui,sans-serif;color:#2F6B8A;white-space:normal;overflow-wrap:anywhere;';
       var host = node.querySelector('.ancestor-text') || node.querySelector('.ancestor-info') || node;
       host.appendChild(cur);
     }
@@ -3623,6 +3623,12 @@
         b.style.cssText = 'position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-radius:50%;background:#2F7D4A;color:#fff;font:700 12px/18px system-ui,sans-serif;text-align:center;z-index:3;pointer-events:auto;';
         node.appendChild(b);
       });
+      // the page's rows are a fixed 62px, which clips the extra line: let each row grow to fit its cells instead
+      var grid = nodes[0] && nodes[0].parentElement;
+      if (grid && /pedigree-grid/.test(grid.className)) {
+        var want = nodes.some(function (n) { return n.querySelector('[data-hr-trail]'); }) ? 'repeat(8, minmax(62px, auto))' : '';
+        if (grid.style.gridTemplateRows !== want) grid.style.gridTemplateRows = want;
+      }
     }
     if (pedCache.key === key && pedCache.state && Date.now() - pedCache.at < 4000) { paint(pedCache.state); return; }
     HRStorage.peekState(function (state) {
@@ -3700,7 +3706,7 @@
   function lstBox(state, row, life, me) {
     var info = state.horseInfo && state.horseInfo[life];
     var inner = document.createElement('div');
-    inner.style.cssText = 'margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
+    inner.style.cssText = 'box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;overflow-wrap:anywhere;margin:2px 0 6px;padding:6px 10px;border-radius:6px;background:#f3f1e8;font:12.5px/1.5 system-ui,sans-serif;color:#262A1E;';
     function line(parent) { var d = document.createElement('div'); d.style.cssText = 'margin:1px 0;'; parent.appendChild(d); return d; }
     if (!info || info.geneticPotential == null) {
       line(inner).textContent = 'HR Ledger: this horse is not in the ledger yet' + (row.trade && !life ? ' (its horse number is read from its sale page)' : '') + '. Use \u201cLoad the rest\u201d in the bar above, or open it once.';
@@ -3726,6 +3732,7 @@
     if (spec) { var pill = limitPillEl(spec, life, false); pill.style.marginLeft = '8px'; l1.appendChild(pill); }
     // the best crosses with your own horses
     var l2 = line(inner), ideas = null;
+    l2.style.cssText = 'margin:1px 0;display:flex;flex-wrap:wrap;gap:0 12px;min-width:0;';
     try { ideas = HRLib.pairIdeas(state, life, 3, { young: true }); } catch (e) { ideas = null; }
     var label = document.createElement('span'); label.style.cssText = 'font-weight:600;white-space:nowrap;';
     l2.appendChild(label);
@@ -3736,7 +3743,7 @@
       label.textContent = (ideas.young ? 'Best crosses once grown, with your ' : 'Best crosses with your ') + ideas.kind + ':';
       ideas.mine.slice(0, 3).forEach(function (s, i) {
         var a = document.createElement('span');
-        a.style.cssText = 'margin-left:8px;white-space:nowrap;cursor:help;';
+        a.style.cssText = 'cursor:help;min-width:0;';
         var f = s.foal || {};
         a.textContent = (i + 1) + '. ' + s.name + ' (foal ' + (f.conf != null ? f.conf + ' conf, ' : '') + 'GP ' + f.gp + (s.coi ? ', COI ' + s.coi + '%' : '') + ')';
         a.title = (s.reasons || []).join('\n');
@@ -3790,7 +3797,7 @@
           if (r.kind === 'horses') {
             box = document.createElement('tr'); var td = document.createElement('td'); td.colSpan = 12; td.style.padding = '0 6px'; td.appendChild(inner); box.appendChild(td);
           } else if (r.kind === 'market') {
-            box = document.createElement('div'); box.style.cssText = 'clear:both;padding:0 6px;'; box.appendChild(inner);
+            box = document.createElement('div'); box.style.cssText = 'clear:both;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:0 6px;'; box.appendChild(inner);
           } else {
             box = document.createElement('div'); box.className = 'row'; var col = document.createElement('div'); col.className = 'col-12'; col.appendChild(inner); box.appendChild(col);
           }

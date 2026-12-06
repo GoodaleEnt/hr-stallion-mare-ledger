@@ -631,7 +631,7 @@
     html += '<div class="settings-page">';
     if (settingsSub === 'site') {
       html += '<p class="set-intro">What the ledger adds to Horse Reality\u2019s own pages, and what it does in the background while you browse.</p>';
-      html += pageSwitchesHtml() + shortcutsPanelHtml() + starsPanelHtml() + presetsPanelHtml();
+      html += pageSwitchesHtml() + shortcutsPanelHtml() + addressBarCardHtml() + starsPanelHtml() + presetsPanelHtml();
     } else if (settingsSub === 'goals') {
       html += '<p class="set-intro">What a good horse is for you: the goals your horses are checked against, and what a horse should have before you buy it.</p>';
       html += goalsPanelHtml() + purchasePanelHtml();
@@ -4077,6 +4077,13 @@
         '<input type="file" id="settings-file-input" accept="application/json,.json" style="display:none;">' +
       '</div>' +
       (fileNote.text ? '<p class="notes-line" style="margin:8px 0 0;' + (fileNote.bad ? 'color:var(--danger);' : '') + '" role="status">' + L.esc(fileNote.text) + '</p>' : '') + '</div>';
+  }
+  // The address-bar keyword (background.js, hr-commands.js)
+  function addressBarCardHtml() {
+    var url = (chrome.runtime.getURL && chrome.runtime.getURL('commands.html')) || 'commands.html';
+    return '<div class="card set-card"><h3>Address-bar commands</h3>' +
+      '<p class="notes-line" style="margin:0 0 8px;">Click your browser\u2019s address bar, type <span class="mono">hrl</span>, press Tab, then a command and Enter. <span class="mono">hrl vet</span>, <span class="mono">hrl bank</span>, <span class="mono">hrl sales</span> or <span class="mono">hrl comps arabian</span> open that page of Horse Reality; <span class="mono">hrl mares</span>, <span class="mono">hrl calc</span> or a horse\u2019s name open that part of the ledger. Alt+Enter opens it in a new tab.</p>' +
+      '<a class="btn btn-sm" style="text-decoration:none;" href="' + L.esc(url) + '" target="_blank" rel="noopener">See every command</a></div>';
   }
   function pageSwitchesHtml() {
     var st = state.settings || {};

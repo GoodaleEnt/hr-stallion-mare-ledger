@@ -1,4 +1,4 @@
-importScripts('lib.js', 'storage.js');
+importScripts('lib.js', 'storage.js', 'hr-commands.js');
 
 // Pending coverings this old have certainly resolved in-game one way or the
 // other, but the stud owner never gets the "covering has failed"
@@ -99,17 +99,36 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
 
 // ---------- address-bar search: type "hrl", press Tab, then a horse's name or a tab ----------
 // "hrl Dark Knight" opens that horse in the ledger; "hrl mares", "hrl stallions", "hrl colts", "hrl fillies", "hrl herd",
-// "hrl analytics", "hrl calc" open that tab; "hrl panel" opens the ledger in Chrome's side panel.
+// "hrl analytics", "hrl calc" open that tab; "hrl panel" opens the ledger in Chrome's side panel. Horse Reality's own pages work
+// too ("hrl vet", "hrl bank", "hrl comps arabian", "hrl shows club friesian lowest entry"; "hrl commands" lists them all,
+// see hr-commands.js). The ledger's own words come first: "hrl settings" is the ledger's Settings ("hrl account" is the game's).
+// A horse's name or life number is looked for when the text is neither.
 var OMNI_TABS = { stallions: 'stallions', mares: 'mares', colts: 'colts', fillies: 'fillies', herd: 'herd', retired: 'retired', others: 'others', analytics: 'analytics', calc: 'calc', calculator: 'calc', settings: 'settings' };
 function omniEscape(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function omniNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9# ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-chrome.omnibox.setDefaultSuggestion({ description: 'Open the ledger, or type a horse name, a life number, or mares, stallions, colts, fillies, herd, analytics, calc, panel' });
+var OMNI_HINT = 'Open the ledger, or type a horse name, a life number, mares, stallions, herd, calc, panel — or a game page: vet, bank, shows, comps, sales, studs, commands';
+chrome.omnibox.setDefaultSuggestion({ description: OMNI_HINT });
+function omniCommandSuggestions(text) {
+  var club = HRCommands.clubSuggest(text);
+  var found = club.length ? club : HRCommands.search(text, 5);
+  // the ledger's own words ("settings", "calc" ...) belong to the ledger, so the game page of the same name is left out
+  found = found.filter(function (c) { return !OMNI_TABS[c.comm] && c.comm !== 'panel'; });
+  return found.map(function (c) { return { content: 'go:' + c.comm, description: '<match>' + omniEscape(c.comm) + '</match> <dim>' + omniEscape(c.desc) + '</dim>' }; });
+}
 chrome.omnibox.onInputChanged.addListener(function (text, suggest) {
   var q = omniNorm(text), out = [];
   Object.keys(OMNI_TABS).concat(['panel']).forEach(function (c) {
     if (!q || c.indexOf(q) === 0) out.push({ content: 'tab:' + c, description: 'Open <match>' + omniEscape(c) + '</match> in the ledger' });
   });
-  if (!q) { suggest(out.slice(0, 8)); return; }
+  if (!q) {
+    suggest(out.slice(0, 5).concat(['vet', 'shows', 'sales', 'studs', 'commands'].map(function (c) { return { content: 'go:' + c, description: '<match>' + c + '</match> <dim>Horse Reality page</dim>' }; })));
+    return;
+  }
+  var cmds = omniCommandSuggestions(text);
+  out = cmds.slice(0, 4).concat(out);
+  // pressing Enter on what is typed goes to a game page when it is exactly one
+  var ledgerWord = OMNI_TABS[q] || q === 'panel';
+  chrome.omnibox.setDefaultSuggestion({ description: ledgerWord ? 'Open <match>' + omniEscape(q) + '</match> in the ledger' : HRCommands.resolve(text, true) && cmds.length ? cmds[0].description : OMNI_HINT });
   HRStorage.getState(function (state) {
     var hits = [];
     Object.keys(state.horseInfo || {}).forEach(function (life) {
@@ -125,18 +144,30 @@ chrome.omnibox.onInputChanged.addListener(function (text, suggest) {
     suggest(out.slice(0, 8));
   });
 });
-chrome.omnibox.onInputEntered.addListener(function (text) {
+// a page of Horse Reality opens where the address bar says (this tab, or a new one for Alt+Enter and the like)
+function openGamePage(hit, disposition) {
+  if (hit.page === 'commands') { chrome.tabs.create({ url: chrome.runtime.getURL('commands.html') }); return; }
+  if (disposition === 'newForegroundTab') chrome.tabs.create({ url: hit.url });
+  else if (disposition === 'newBackgroundTab') chrome.tabs.create({ url: hit.url, active: false });
+  else chrome.tabs.update({ url: hit.url });
+}
+chrome.omnibox.onInputEntered.addListener(function (text, disposition) {
   var t = String(text || '').trim(), m;
   if ((m = /^horse:(\d+)$/.exec(t))) { openDashboard(m[1]); return; }
   if ((m = /^tab:(\w+)$/.exec(t))) { openCommand(m[1]); return; }
+  if ((m = /^go:(.+)$/.exec(t))) { var picked = HRCommands.resolve(m[1], true); if (picked) { openGamePage(picked, disposition); return; } }
   if (!t) { openDashboard(''); return; }
   var low = omniNorm(t);
   if (OMNI_TABS[low] || low === 'panel') { openCommand(low); return; }
+  var exact = HRCommands.resolve(t, true);
+  if (exact) { openGamePage(exact, disposition); return; }
   if ((m = /^#?(\d{6,})$/.exec(t))) { openDashboard(m[1]); return; }
-  // a name: the first saved horse that matches
+  // a name: the first saved horse that matches; failing that the first game page that starts with the text ("comps arab")
   HRStorage.getState(function (state) {
     var found = Object.keys(state.horseInfo || {}).find(function (life) { return omniNorm(state.horseInfo[life].name).indexOf(low) > -1; });
-    if (found) openDashboard(found); else openDashboard('');
+    if (found) { openDashboard(found); return; }
+    var near = HRCommands.resolve(t);
+    if (near) openGamePage(near, disposition); else openDashboard('');
   });
 });
 function openCommand(cmd) {

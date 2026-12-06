@@ -3285,6 +3285,15 @@
     if (pk) out += '<span class="tag" style="margin:0;white-space:nowrap;" title="Peacock expressed' + (pk.strength != null ? ', line strength estimate ' + pk.strength + '%' : '') + '">Peacock' + (pk.strength != null ? ' ' + L.esc(pk.strength) + '%' : '') + '</span>';
     return out;
   }
+  // The icons the predicate and clean-pedigree tokens put into a name
+  function iconsEditorHtml() {
+    var cur = L.presetIcons(state);
+    return '<div style="margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;"><strong style="font-size:13px;">Icons for names</strong>' +
+      '<p class="notes-line" style="margin:4px 0 8px;">Used by <code>{star}</code> <code>{proven}</code> <code>{clinical}</code> <code>{preds}</code> (the predicates on the horse\'s page: Star, Proven, Clinical Approved), <code>{clean}</code> (none of the horses on your limit list in its pedigree) and <code>{overused}</code> (it carries one). Change them to any symbol, up to 4 characters. Symbols already used in horse names on Horse Reality include \u2605 \u2606 \u2661 \u2654 \u2726 \u2727 \u2740 \u2757 \u22c6 \u263e.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:10px;">' + L.ICON_LABELS.map(function (x) {
+        return '<label style="font-size:12.5px;">' + L.esc(x[1]) + '<br><input type="text" data-action="preset-icon" data-key="' + x[0] + '" value="' + L.esc(cur[x[0]]) + '" maxlength="8" style="width:80px;font-size:16px;text-align:center;"></label>';
+      }).join('') + '<div style="align-self:end;"><button type="button" class="btn btn-sm" data-action="preset-icons-reset">Back to the starting icons</button></div></div></div>';
+  }
   // ---- Settings: presets for the Update horse form on Horse Reality ----
   function presetsPanelHtml() {
     var list = L.presetsOf(state);
@@ -3299,6 +3308,7 @@
     return '<details class="card" style="padding:14px 16px;margin-bottom:14px;"><summary style="cursor:pointer;font-weight:600;">Presets for the Update horse form on Horse Reality (' + list.length + ')</summary>' +
       '<p class="notes-line" style="margin:8px 0;">On a horse\'s Update horse page, the Change name, Change tagline, Private notes and Public notes fields get a <em>Ledger preset</em> box. Choosing one fills the field from the template, with each <code>{token}</code> replaced by what the ledger knows about that horse. Unknown tokens are left as written.</p>' +
       '<p class="notes-line" style="margin:0 0 8px;">Tokens: ' + L.PRESET_TOKENS.map(function (t) { return '<code>{' + t[0] + '}</code> ' + L.esc(t[1]); }).join(' \u00b7 ') + '</p>' +
+      iconsEditorHtml() +
       rows + '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-primary" data-action="preset-add">+ Add a preset</button> <button type="button" class="btn btn-sm" data-action="preset-reset">Back to the starting presets</button></div></details>';
   }
   // The conformation stats (each trait's grade and the number range behind it) and the genetic potential stats (each stat's
@@ -4044,6 +4054,7 @@
       else if (action === 'preset-add') { var np = L.presetsOf(state).slice(); np.push({ id: 'p' + Date.now(), kind: 'tagline', title: 'New preset', template: '{tagline}' }); state.settings.presets = np; persist(); }
       else if (action === 'preset-del') { var did = t.getAttribute('data-id'); state.settings.presets = L.presetsOf(state).filter(function (p) { return p.id !== did; }); persist(); }
       else if (action === 'preset-reset') { delete state.settings.presets; persist(); }
+      else if (action === 'preset-icons-reset') { delete state.settings.presetIcons; persist(); }
       else if (action === 'sugg-expand-all' || action === 'sugg-collapse-all') { var open = action === 'sugg-expand-all'; document.querySelectorAll('details.sugg-card').forEach(function (e) { e.open = open; }); }
       else if (action === 'calc-pick-mare') { calcMare = t.getAttribute('data-life'); saveUi(); render(); }
       else if (action === 'calc-pick-stallion') { calcStallion = t.getAttribute('data-life'); saveUi(); render(); }
@@ -4376,6 +4387,12 @@
           deleteStallionRec(sid3);
           if (selectedId === sid3) selectedId = null;
         }
+      }
+      else if (action === 'preset-icon') {
+        var ik = t.getAttribute('data-key'), icons = Object.assign({}, state.settings.presetIcons);
+        var iv = t.value.trim();
+        if (iv) icons[ik] = Array.from(iv).slice(0, 4).join(''); else delete icons[ik];
+        state.settings.presetIcons = icons; persist();
       }
       else if (action === 'preset-edit') {
         var pid = t.getAttribute('data-id'), pf = t.getAttribute('data-field');

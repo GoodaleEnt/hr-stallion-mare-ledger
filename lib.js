@@ -2857,13 +2857,17 @@
     ['gp', 'genetic potential'], ['bt', 'Breed Total (rounded)'], ['bt1', 'Breed Total, one decimal'], ['conf', 'top conformation score'], ['high', 'highest score, 2 decimals'],
     ['low', 'lowest score, 2 decimals'], ['range', 'high minus low'], ['health', 'five health letters, like GEGGG'], ['fertility', 'fertility letter'],
     ['earned', 'total earned (stud fees + competition winnings), like 12,500 HRC'], ['studearned', 'stud fees earned'], ['compearned', 'competition winnings you entered'],
-    ['genes', 'genes that show, with copy counts, like E¹ A¹ nd1¹'], ['allgenes', 'every known gene with copy counts, like E¹e¹ A¹a¹'], ['ext', 'Extension that shows, like E¹'], ['agouti', 'Agouti that shows, like A¹'], ['hidden', 'hidden colour genes, like STY?'], ['colour', 'tested colour genes'], ['breed', 'breed'], ['age', 'age'], ['sire', 'sire name'], ['dam', 'dam name'], ['discipline', 'trained discipline']
+    ['genes', 'genes that show, with copy counts, like E¹ A¹ nd1¹'], ['allgenes', 'every known gene with copy counts, like E¹e¹ A¹a¹'], ['ext', 'Extension that shows, like E¹'], ['agouti', 'Agouti that shows, like A¹'], ['hidden', 'hidden colour genes, like STY?'], ['colour', 'tested colour genes'], ['breed', 'breed'], ['age', 'age'], ['sire', 'sire name'], ['dam', 'dam name'],
+    ['predicates', 'predicates it has earned, like Star, Clinical Approved'], ['preds', 'an icon for each predicate it has (set the icons below)'],
+    ['star', 'the Star icon, if it has that predicate'], ['proven', 'the Proven icon, if it has that predicate'], ['clinical', 'the Clinical Approved icon, if it has that predicate'],
+    ['clean', 'the clean-pedigree icon, when none of the horses on your limit list are in its pedigree'], ['overused', 'the warning icon and the names on your limit list it carries, like Caesar\u00d72'], ['discipline', 'trained discipline']
   ];
   function defaultPresets() {
     return [
       { id: 'd-name', kind: 'name', title: 'Number + hidden genes', template: '{ln}|{hidden}' },
       { id: 'd-genes', kind: 'name', title: 'Number + genes that show (E¹ A¹ nd1¹)', template: '{ln}|{genes}' },
       { id: 'd-colour', kind: 'name', title: 'Number + tested colours', template: '{ln}|{colour}' },
+      { id: 'd-icons', kind: 'name', title: 'Number + predicate icons + clean pedigree', template: '{ln}|{preds}{clean}' },
       { id: 'd-tagline', kind: 'tagline', title: 'Stats tagline (HRToolkit style)', template: '{tagline}' },
       { id: 'd-private', kind: 'private', title: 'Score range + health', template: '{high}-{low}|{health}' },
       { id: 'd-public', kind: 'public', title: 'Breeding summary', template: 'GP {gp} \u00b7 BT {bt1} \u00b7 top conformation {conf} \u00b7 {counts}' },
@@ -2948,6 +2952,26 @@
     return true;
   }
   function moneyText(totals) { var t = moneyLine(totals); return t === '\u2014' ? '' : t; }
+  // Predicates (Star, Proven, Clinical Approved) and the icons that stand for them in a name. Horse Reality keeps the predicates
+  // as one text on the horse ("clinicallyapproved"), so the words are looked for in it. The icons are symbols Horse Reality
+  // already accepts in names (settings.presetIcons holds your own choices).
+  var PRED_DEFS = [
+    { id: 'star', label: 'Star', re: /star/ },
+    { id: 'proven', label: 'Proven', re: /proven/ },
+    { id: 'clinical', label: 'Clinical Approved', re: /clinical/ }
+  ];
+  var ICON_DEFAULTS = { star: '\u2605', proven: '\u2654', clinical: '\u2727', clean: '\u2726', overused: '\u2757' };
+  var ICON_LABELS = [['star', 'Star'], ['proven', 'Proven'], ['clinical', 'Clinical Approved'], ['clean', 'Clean pedigree'], ['overused', 'Overused horse']];
+  function presetIcons(state) {
+    var mine = (state && state.settings && state.settings.presetIcons) || {}, out = {};
+    Object.keys(ICON_DEFAULTS).forEach(function (k) { var v = mine[k]; out[k] = typeof v === 'string' && v.length && Array.from(v).length <= 4 ? v : ICON_DEFAULTS[k]; });
+    return out;
+  }
+  function predicatesOf(info) {
+    var text = String((info && info.predicates) || '').toLowerCase().replace(/[^a-z]/g, ''), out = {};
+    PRED_DEFS.forEach(function (d) { out[d.id] = d.re.test(text); });
+    return out;
+  }
   function presetTokens(state, life) {
     life = String(life || '');
     var info = (state.horseInfo && state.horseInfo[life]) || {}, meta = (state.horseMeta && state.horseMeta[life]) || {};
@@ -2963,6 +2987,13 @@
       sire: (info.sire && info.sire.name) || '', dam: (info.dam && info.dam.name) || '', discipline: String(info.training || '').split(',')[0].replace(/\s*-\s*Level.*$/i, '').trim()
     };
     tokens.tagline = [counts, tokens.gp, tokens.bt, tokens.conf].filter(Boolean).join('|');
+    var icons = presetIcons(state), preds = predicatesOf(info);
+    PRED_DEFS.forEach(function (d) { tokens[d.id] = preds[d.id] ? icons[d.id] : ''; });
+    tokens.preds = PRED_DEFS.filter(function (d) { return preds[d.id]; }).map(function (d) { return icons[d.id]; }).join('');
+    tokens.predicates = PRED_DEFS.filter(function (d) { return preds[d.id]; }).map(function (d) { return d.label; }).join(', ');
+    var lim = limitSummary(state, life);
+    tokens.clean = lim.listed && !lim.rows.length && !lim.self ? icons.clean : '';
+    tokens.overused = lim.rows.length ? icons.overused + lim.rows.map(function (r) { return r.ref + '\u00d7' + r.n; }).join(' ') : '';
     return tokens;
   }
   function presetRender(template, tokens) {
@@ -4582,6 +4613,10 @@
     defaultPresets: defaultPresets,
     presetsOf: presetsOf,
     presetTokens: presetTokens,
+    presetIcons: presetIcons,
+    predicatesOf: predicatesOf,
+    ICON_DEFAULTS: ICON_DEFAULTS,
+    ICON_LABELS: ICON_LABELS,
     presetRender: presetRender,
     toolkitCounts: toolkitCounts,
     showSummary: showSummary,

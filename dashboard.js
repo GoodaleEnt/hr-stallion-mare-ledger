@@ -1724,6 +1724,21 @@
     }
     app.setAttribute('data-an', '1');
   }
+  // Analytics lists only the horses that are still part of your program; retired and sold horses and ones you no longer
+  // own are hidden (their breedings, fees and foals still count in every total). The checkbox under each table brings them back.
+  var anShowFormer = false;
+  function anFormer(life, recStatus, recOwned) {
+    if (recOwned === false || recStatus === 'Retired' || recStatus === 'Sold' || recStatus === 'Deceased') return true;
+    if (!life) return false;
+    var st = lifeStatus(life);
+    if (st === 'Retired' || st === 'Sold' || st === 'Deceased') return true;
+    var info = state.horseInfo && state.horseInfo[life], me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+    return !!(info && me && info.ownerName && String(info.ownerName).trim().toLowerCase() !== me);
+  }
+  function anFormerNote(hidden) {
+    if (!hidden && !anShowFormer) return '';
+    return '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin:8px 0 0;cursor:pointer;color:var(--text-muted);"><input type="checkbox" data-action="an-former"' + (anShowFormer ? ' checked' : '') + '> Show horses I no longer have (retired, sold or owned by someone else)' + (hidden ? ' · ' + hidden + ' hidden, still counted in the totals' : '') + '</label>';
+  }
   // How closely related the horses in your herd are (from the saved pedigrees, three generations back).
   function relatednessCardHtml() {
     var r = L.herdRelatedness(state);
@@ -1844,46 +1859,49 @@
 
     // stallion table
     html += '<div class="an-card" style="margin-bottom:18px;"><h3>Stallions <span class="sub" style="font-size:12px;color:var(--text-muted);font-weight:400;">3 years and older</span></h3>';
-    if (!a.stallions.length) {
-      html += '<p class="notes-line" style="margin:0;">No stallions yet.</p>';
+    var anStallions = a.stallions.filter(function (x) { return anShowFormer || !anFormer(x.lifeNumber, x.status); }), hidStallions = a.stallions.length - anStallions.length;
+    if (!anStallions.length) {
+      html += '<p class="notes-line" style="margin:0;">' + (hidStallions ? 'No current stallions.' : 'No stallions yet.') + '</p>' + anFormerNote(hidStallions);
     } else {
       html += '<div style="overflow-x:auto;"><table class="an-table"><thead><tr>' + sortHead('stallions', 'name', 'Stallion') + sortHead('stallions', 'breedings', 'Breedings', 'num') + sortHead('stallions', 'successRate', 'Success', 'num') + sortHead('stallions', 'failed', 'Failed', 'num') + sortHead('stallions', 'pending', 'Pending', 'num') + sortHead('stallions', 'foals', 'Foals', 'num') + sortHead('stallions', 'avgScore', 'Avg foal /100', 'num', 'Average foal score, out of 100') + sortHead('stallions', 'bestScore', 'Best foal /100', 'num', 'Highest foal score, out of 100') + sortHead('stallions', 'earned', 'Earned', 'num') + sortHead('stallions', 'last', 'Last bred') + '</tr></thead><tbody>';
-      sortList('stallions', a.stallions, { name: function (s) { return String(s.name || ''); }, breedings: function (s) { return s.breedings; }, successRate: function (s) { return s.successRate; }, failed: function (s) { return s.failed; }, pending: function (s) { return s.pending; }, foals: function (s) { return s.foals; }, avgScore: function (s) { return s.avgScore; }, bestScore: function (s) { return s.bestScore; }, earned: function (s) { return totalEarned(s.earned) || null; }, last: function (s) { return s.last || null; } }).forEach(function (s) {
+      sortList('stallions', anStallions, { name: function (s) { return String(s.name || ''); }, breedings: function (s) { return s.breedings; }, successRate: function (s) { return s.successRate; }, failed: function (s) { return s.failed; }, pending: function (s) { return s.pending; }, foals: function (s) { return s.foals; }, avgScore: function (s) { return s.avgScore; }, bestScore: function (s) { return s.bestScore; }, earned: function (s) { return totalEarned(s.earned) || null; }, last: function (s) { return s.last || null; } }).forEach(function (s) {
         html += '<tr><td><button type="button" class="link-btn" data-action="open-stallion" data-id="' + L.esc(s.id) + '">' + L.esc(s.name) + '</button></td>' +
           '<td class="num mono">' + s.breedings + '</td><td class="num mono">' + pct(s.successRate) + '</td><td class="num mono">' + s.failed + '</td><td class="num mono">' + s.pending + '</td><td class="num mono">' + s.foals + '</td>' +
           '<td class="num mono">' + (s.avgScore != null ? Math.round(s.avgScore * 10) / 10 : '\u2014') + '</td><td class="num mono">' + (s.bestScore != null ? s.bestScore : '\u2014') + '</td>' +
           '<td class="num mono">' + L.esc(L.moneyLine(s.earned)) + '</td><td>' + (s.last ? L.fmtDate(s.last) : '\u2014') + '</td></tr>';
       });
-      html += '</tbody></table></div><p class="notes-line" style="margin:8px 0 0;">Success rate = foals and in-foal results out of every covering with a known result (pending ones are left out). Foal scores are out of 100.</p>';
+      html += '</tbody></table></div><p class="notes-line" style="margin:8px 0 0;">Success rate = foals and in-foal results out of every covering with a known result (pending ones are left out). Foal scores are out of 100.</p>' + anFormerNote(hidStallions);
     }
     html += '</div>';
 
     // mares table
     html += '<div class="an-card" style="margin-bottom:18px;"><h3>Your mares <span class="sub" style="font-size:12px;color:var(--text-muted);font-weight:400;">3 years and older</span></h3>';
-    var adultMares = a.mares.filter(function (m) { return !m.young; });
+    var allAdultMares = a.mares.filter(function (m) { return !m.young; });
+    var adultMares = allAdultMares.filter(function (m) { return anShowFormer || !anFormer(m.life); }), hidMares = allAdultMares.length - adultMares.length;
     if (!adultMares.length) {
-      html += '<p class="notes-line" style="margin:0;">No adult mares (3+) of yours cached yet.</p>';
+      html += '<p class="notes-line" style="margin:0;">No adult mares (3+) of yours cached yet.</p>' + anFormerNote(hidMares);
     } else {
       html += '<div style="overflow-x:auto;"><table class="an-table"><thead><tr>' + sortHead('mares', 'name', 'Mare') + sortHead('mares', 'breedings', 'Breedings', 'num') + sortHead('mares', 'foals', 'Foals', 'num') + sortHead('mares', 'last', 'Last bred') + sortHead('mares', 'status', 'Status') + '</tr></thead><tbody>';
       sortList('mares', adultMares, { name: function (m) { return String(m.name || ''); }, breedings: function (m) { return m.breedings; }, foals: function (m) { return m.foals; }, last: function (m) { return m.last || null; }, status: function (m) { var b = L.mareBreedStatus(state, m.life).status; return b === 'pregnant' || m.pregnant ? 'In foal' : b === 'covered' ? 'Covered' : 'Open'; } }).forEach(function (m) {
         html += '<tr><td><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(m.life) + '">' + L.esc(m.name) + '</button></td>' +
           '<td class="num mono">' + m.breedings + '</td><td class="num mono">' + m.foals + '</td><td>' + (m.last ? L.fmtDate(m.last) : '\u2014') + '</td><td>' + (function () { var b = L.mareBreedStatus(state, m.life).status; return b === 'pregnant' || m.pregnant ? 'In foal' : b === 'covered' ? 'Covered' : 'Open'; })() + '</td></tr>';
       });
-      html += '</tbody></table></div>';
+      html += '</tbody></table></div>' + anFormerNote(hidMares);
     }
     html += '</div>';
 
     // under 3: colts and fillies
     html += '<div class="an-card"><h3>Colts &amp; Fillies <span class="sub" style="font-size:12px;color:var(--text-muted);font-weight:400;">under 3 years</span></h3>';
-    if (!a.young.length) {
-      html += '<p class="notes-line" style="margin:0;">No colts or fillies of yours cached yet.</p>';
+    var anYoung = a.young.filter(function (y) { return anShowFormer || !anFormer(y.life); }), hidYoung = a.young.length - anYoung.length;
+    if (!anYoung.length) {
+      html += '<p class="notes-line" style="margin:0;">No colts or fillies of yours cached yet.</p>' + anFormerNote(hidYoung);
     } else {
       html += '<div style="overflow-x:auto;"><table class="an-table"><thead><tr>' + sortHead('young', 'name', 'Horse') + sortHead('young', 'kind', 'Colt / Filly') + sortHead('young', 'ageMonths', 'Age') + sortHead('young', 'gp', 'GP', 'num') + sortHead('young', 'conf', 'Top conformation', 'num') + sortHead('young', 'bt', 'Breed Total', 'num') + '</tr></thead><tbody>';
-      sortList('young', a.young, { name: function (y) { return String(y.name || ''); }, kind: function (y) { return y.kind; }, ageMonths: function (y) { return y.ageMonths; }, gp: function (y) { return y.gp != null ? Number(y.gp) : null; }, conf: function (y) { return y.conf; }, bt: function (y) { return y.bt; } }).forEach(function (y) {
+      sortList('young', anYoung, { name: function (y) { return String(y.name || ''); }, kind: function (y) { return y.kind; }, ageMonths: function (y) { return y.ageMonths; }, gp: function (y) { return y.gp != null ? Number(y.gp) : null; }, conf: function (y) { return y.conf; }, bt: function (y) { return y.bt; } }).forEach(function (y) {
         html += '<tr><td><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(y.life) + '">' + L.esc(y.name) + '</button></td><td><span class="tag">' + y.kind + '</span></td><td>' + L.esc(y.age || '\u2014') + '</td>' +
           '<td class="num mono">' + (y.gp != null ? L.esc(y.gp) : '\u2014') + '</td><td class="num mono">' + (y.conf != null ? Math.round(y.conf * 1000) / 1000 : '\u2014') + '</td><td class="num mono">' + (y.bt ? Math.round(y.bt * 1000) / 1000 : '\u2014') + '</td></tr>';
       });
-      html += '</tbody></table></div>';
+      html += '</tbody></table></div>' + anFormerNote(hidYoung);
     }
     html += '</div>';
 
@@ -4701,6 +4719,7 @@
         state.settings.plan = pt;
         persist();
       }
+      else if (action === 'an-former') { anShowFormer = t.checked; render(); }
       else if (action === 'hide-relatives') {
         state.settings.hideRelatives = parseInt(t.value, 10) || 0;
         persist();

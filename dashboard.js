@@ -1262,7 +1262,7 @@
       L.CURRENCIES.forEach(function (c) { if (a.totals && a.totals[c]) totalsAll[c] = (totalsAll[c] || 0) + a.totals[c]; });
     });
     var totalEarnedLine = L.moneyLine(totalsAll);
-    var activeStallions = ownedStallions.filter(function (s) { return !movedOut(s.lifeNumber); });
+    var activeStallions = ownedStallions.filter(function (s) { return !stallionMovedOut(s); });
     var activeMares = maresIndex.filter(function (m) { return !movedOut(m.mareLifeNumber) && lifeBreedOk(m.mareLifeNumber); });
     var stallionTally = goalTally(activeStallions.map(function (s) { return s.lifeNumber; }));
     var mareTally = goalTally(activeMares.map(function (m) { return m.mareLifeNumber; }));
@@ -1295,7 +1295,7 @@
     if (importingBreeding) html += renderImportForm(null);
     if (addingStallion) html += renderStallionForm();
 
-    var shownStallions = ownedStallions.filter(function (s) { return !movedOut(s.lifeNumber); });
+    var shownStallions = ownedStallions.filter(function (s) { return !stallionMovedOut(s); });
     if (shownStallions.length === 0 && !addingStallion) {
       html += '<div class="empty"><h3>No stallions yet</h3>' +
         '<p>Browse to your bank page or a stallion\'s offspring page on Horse Reality and they\'ll appear here automatically — or add one by hand.</p>' +
@@ -2730,10 +2730,19 @@
     if (s && s.status && s.status !== 'Active') return s.status;
     return 'Active';
   }
+  // Either place saying Retired/Sold is enough: lifeStatus() lets a herd tag such as
+  // For Sale win over a stallion record that says Retired or Sold, which would keep
+  // the horse on the working lists.
+  // a stallion record also counts when it has no life number to look up
+  function stallionMovedOut(s) { return movedOut(s.lifeNumber) || s.status === 'Retired' || s.status === 'Sold'; }
   function movedOut(life) {
     if (!life) return false;
     var st = lifeStatus(life);
-    return st === 'Retired' || st === 'Sold';
+    if (st === 'Retired' || st === 'Sold') return true;
+    var m = state.horseMeta && state.horseMeta[life];
+    if (m && (m.status === 'Retired' || m.status === 'Sold')) return true;
+    var s = state.stallions.find(function (x) { return x.lifeNumber && String(x.lifeNumber) === String(life); });
+    return !!(s && (s.status === 'Retired' || s.status === 'Sold'));
   }
   function setLifeStatus(life, status) {
     if (!life) return;

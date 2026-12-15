@@ -1349,7 +1349,13 @@
         var b = HRLib.herdBenefit(state, life);
         var ri = HRLib.marketRowInfo(state, life, { asking: rowMoney(outer, '.market-office-table-row-autobuy'), highest: rowMoney(outer, '.market-office-table-row-highestbid') });
         if (ri) infoBadge(outer, ri, b);
-        if (b.verdict === 'unknown') { if (ri) row.title = ri.hover; return; }
+        if (b.verdict === 'unknown') {
+          // say why the row isn't coloured (usually: fewer than 3 of your horses of this breed are saved)
+          var why = b.lines && b.lines.length ? b.lines[0].text : 'the ledger cannot compare this horse with your herd yet';
+          var herdNote = '\nNot coloured: ' + why + ' (' + (HRLib.ownedHorses ? HRLib.ownedHorses(state).length + ' of your horses saved' : 'your herd') + ', username "' + ((state.settings && state.settings.myUsername) || '') + '").';
+          if (ri) row.title = ri.hover + herdNote;
+          return;
+        }
         var good = b.verdict === 'helps' || b.verdict === 'maybe';
         var counts = HRLib.fitSummary(state, life).counts;
         var judged = counts.total > 0;

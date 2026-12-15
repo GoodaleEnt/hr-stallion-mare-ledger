@@ -693,9 +693,9 @@
     else if (activeTab === 'mares') html = renderMaresList();
     else if (activeTab === 'colts') html = renderYoungList('stallion');
     else if (activeTab === 'fillies') html = renderYoungList('mare');
-    else if (activeTab === 'herd') html = herdSub === 'retired' ? renderRetiredList() : renderHerdList();
+    else if (activeTab === 'herd') html = renderHerdList();
     else if (activeTab === 'others') html = renderOthersList();
-    else if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; html = renderRetiredList(); }
+    else if (activeTab === 'retired') html = renderRetiredList();
     else if (activeTab === 'analytics') html = renderAnalytics();
     else if (activeTab === 'table') html = renderTable();
     else if (activeTab === 'calc') html = renderCalculator();
@@ -863,18 +863,20 @@
     html += backupReminderHtml();
     // Five main tabs; the horse lists sit under "Horses" as a second row (like HRToolkit's Estate Data).
     var HORSE_TABS = [['stallions', 'Stallions'], ['mares', 'Mares'], ['colts', 'Colts'], ['fillies', 'Fillies'], ['herd', 'My Herd'], ['others', 'Other Horses'], ['table', 'Table']];
-    var inHorses = HORSE_TABS.some(function (x) { return x[0] === activeTab; }) || activeTab === 'retired';
-    if (inHorses) lastHorseTab = activeTab === 'retired' ? 'herd' : activeTab;
+    var inHorses = HORSE_TABS.some(function (x) { return x[0] === activeTab; });
+    if (inHorses) lastHorseTab = activeTab;
+    var retiredCount = horsesWithStatus('Retired').length;
     html += '<div class="tabs">' +
         '<button class="tab-btn' + (inHorses ? ' active' : '') + '" data-action="show-tab" data-tab="' + L.esc(lastHorseTab) + '" title="Stallions, mares, colts, fillies, your herd and other horses">Horses</button>' +
         '<button class="tab-btn' + (activeTab === 'analytics' ? ' active' : '') + '" data-action="show-tab" data-tab="analytics">Analytics</button>' +
         '<button class="tab-btn' + (activeTab === 'studbook' ? ' active' : '') + '" data-action="show-tab" data-tab="studbook" title="Your stallions at stud, as a list to share">Stud book</button>' +
         '<button class="tab-btn' + (activeTab === 'calc' ? ' active' : '') + '" data-action="show-tab" data-tab="calc">Foal Calculator</button>' +
+        '<button class="tab-btn' + (activeTab === 'retired' ? ' active' : '') + '" data-action="show-tab" data-tab="retired" title="Horses you have retired, kept apart from your working lists">Retired' + (retiredCount ? ' (' + retiredCount + ')' : '') + '</button>' +
         '<button class="tab-btn' + (activeTab === 'settings' ? ' active' : '') + '" data-action="show-tab" data-tab="settings" title="Username, goals, notes, purchase criteria, breeder focus, partners and backups">⚙ Settings</button>' +
       '</div>';
     if (inHorses) {
       html += '<nav class="subtabs" aria-label="Horse lists">' + HORSE_TABS.map(function (x) {
-        var on = x[0] === activeTab || (x[0] === 'herd' && activeTab === 'retired');
+        var on = x[0] === activeTab;
         return '<button type="button" class="subtab-btn' + (on ? ' active' : '') + '"' + (on ? ' aria-current="page"' : '') + ' data-action="show-tab" data-tab="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</nav>';
     }
@@ -884,7 +886,7 @@
       if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(b); }
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
-    var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'others', 'table'].indexOf(activeTab) > -1;
+    var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table'].indexOf(activeTab) > -1;
     if (activeTab !== 'settings' && activeTab !== 'studbook' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
@@ -1062,7 +1064,7 @@
     var info = state.horseInfo[selectedPassportLife];
     if (!info) { selectedPassportLife = null; return renderStallionsList(); }
     var href = L.safeUrl('https://www.horsereality.com/horses/' + selectedPassportLife + '/');
-    var html = '<button class="back-link" data-action="close-passport">' + (activeTab === 'herd' ? (herdSub === 'retired' ? '← Back to retired' : '← Back to herd') : activeTab === 'others' ? '← Back to other horses' : '← Back to search') + '</button>';
+    var html = '<button class="back-link" data-action="close-passport">' + (activeTab === 'herd' ? '← Back to herd' : activeTab === 'retired' ? '← Back to retired' : activeTab === 'others' ? '← Back to other horses' : '← Back to search') + '</button>';
     html += suggestionsLinkHtml(selectedPassportLife);
     html += goalStripHtml(selectedPassportLife);
     html += '<div class="detail-head profile-goal' + goalClass(selectedPassportLife) + '"><div class="name-row">' +
@@ -2030,15 +2032,8 @@
     '</div>';
   }
 
-  // My Herd's submenu: the herd, and the retired horses
-  function herdSubTabsHtml() {
-    var n = horsesWithStatus('Retired').length;
-    return '<div style="display:flex;gap:6px;margin:0 0 12px;">' +
-      '<button type="button" class="btn btn-sm' + (herdSub !== 'retired' ? ' btn-primary' : '') + '" data-action="herd-sub" data-sub="">Herd</button>' +
-      '<button type="button" class="btn btn-sm' + (herdSub === 'retired' ? ' btn-primary' : '') + '" data-action="herd-sub" data-sub="retired">Retired' + (n ? ' (' + n + ')' : '') + '</button></div>';
-  }
   function renderHerdList() {
-    var html = topHeaderHtml() + herdSubTabsHtml();
+    var html = topHeaderHtml();
     var myName = (state.settings.myUsername || '').trim();
     if (!myName) {
       html += '<div class="empty"><h3>Set your username first</h3>' +
@@ -2726,7 +2721,7 @@
   // ---------- Retired / Sold: horses that leave the working lists ----------
   // A horse's status can be set on its herd row/page (horseMeta.status) or, for
   // a stallion, on the Stallions tab (record status). Either one counts. Retired
-  // horses move to My Herd → Retired; Sold horses move to Other Horses. Nothing is
+  // horses move to the Retired tab; Sold horses move to Other Horses. Nothing is
   // deleted - setting the status back to Active returns the horse.
   function lifeStatus(life) {
     var m = state.horseMeta && state.horseMeta[life];
@@ -2763,7 +2758,7 @@
     if (!life) return '';
     return '<div class="card" style="padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;">' +
       '<label for="mare-status" style="color:var(--text-muted);font-size:13px;">Status</label>' + statusSelectHtml(life, 'mare-status') +
-      '<span class="notes-line" style="margin:0;">Sold mares move to Other Horses; retired mares move to My Herd → Retired.</span></div>';
+      '<span class="notes-line" style="margin:0;">Sold mares move to Other Horses; retired mares move to the Retired tab.</span></div>';
   }
 
   // every horse the ledger knows with this status, as { lifeNumber, info, meta }
@@ -2780,7 +2775,7 @@
     }).sort(function (a, b) { return String(a.info.name || '').localeCompare(String(b.info.name || '')); });
   }
   function renderRetiredList() {
-    var html = topHeaderHtml() + herdSubTabsHtml();
+    var html = topHeaderHtml();
     var horses = horsesWithStatus('Retired');
     html += '<div class="section-head"><h2>Retired</h2></div>';
     if (!horses.length) {
@@ -5208,7 +5203,6 @@
           render();
         });
       }
-      else if (action === 'herd-sub') { activeTab = 'herd'; herdSub = t.getAttribute('data-sub') === 'retired' ? 'retired' : ''; listFilterText = ''; selectedMareKey = null; selectedId = null; selectedPassportLife = null; suggestLife = null; saveUi(); render(); }
       else if (action === 'copy-summary') {
         var cl = t.getAttribute('data-life'), ctxt = L.horseSummaryText(state, cl);
         var cdone = function () { var o = t.textContent; t.textContent = 'Copied \u2713'; setTimeout(function () { t.textContent = o; }, 1600); };
@@ -5222,7 +5216,6 @@
       }
       else if (action === 'show-tab') {
         activeTab = t.getAttribute('data-tab');
-        if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; } else if (activeTab === 'herd') herdSub = '';
         listFilterText = '';
         saveUi();
         selectedMareKey = null; selectedId = null; selectedPassportLife = null; suggestLife = null;
@@ -5895,7 +5888,7 @@
     var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table', 'analytics', 'calc', 'settings'];
     if (t && tabs.indexOf(t[1]) > -1) {
       activeTab = t[1]; herdSub = '';
-      if (activeTab === 'retired') { activeTab = 'herd'; herdSub = 'retired'; } selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null;
+      selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null;
       consumeHash();
       saveUi(); render();
     }

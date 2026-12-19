@@ -1329,6 +1329,25 @@
     out.rows.sort(function (a, b) { return b.n - a.n; });
     return out;
   }
+  // The mark put on a stallion in a list of studs, from your Horses to limit list:
+  //   'clean' - none of those horses are in his pedigree
+  //   'x'     - one is within the first 6 generations (or he is one himself)
+  //   'deep'  - the first 6 generations are clean, but one is further back
+  // Nothing (null) when the limit list is empty or his pedigree is not saved yet, so a bare "clean" is never guessed.
+  var MARK_GENS = 6;
+  function limitMark(state, life) {
+    var list = limitList(state);
+    if (!list.length) return null;
+    life = String(life);
+    if (!pedIndex(state).parents[life]) return null;
+    var near = fullPedigree(state, life, MARK_GENS), close = [];
+    list.forEach(function (w) { if (near.occ[String(w.life)]) close.push(w); });
+    var sum = limitSummary(state, life), kind = 'clean', hit = [];
+    if (close.length) { kind = 'x'; hit = close; }
+    else if (sum.rows.length || sum.self) { kind = 'deep'; hit = sum.rows; }
+    var names = hit.map(function (w) { return w.ref || w.name || ('#' + w.life); });
+    return { kind: kind, names: names, complete: sum.complete, gens: MARK_GENS };
+  }
   // The watch-list horses that appear in one horse's pedigree (for tagging stallions in a list)
   function limitHits(state, life) {
     var list = limitList(state);
@@ -6002,6 +6021,7 @@
     removeLimitHorse: removeLimitHorse,
     limitReport: limitReport,
     limitHits: limitHits,
+    limitMark: limitMark,
     pedTraced: pedTraced,
     pedTrail: pedTrail,
     pedTrailText: pedTrailText,

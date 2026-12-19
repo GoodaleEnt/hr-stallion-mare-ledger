@@ -1664,6 +1664,7 @@
     if (!m) return;
     var info = state.horseInfo && state.horseInfo[m[1]];
     if (!info || (me && String(info.ownerName || '').trim().toLowerCase() === me)) return;
+    cleanMark(row, HRLib.limitMark(state, m[1]), HRLib.presetIcons(state));
     var fees = {};
     [['hrc', 'HRC'], ['dp', 'DP'], ['ft', 'FT'], ['wt', 'WT']].forEach(function (p) {
       var td = outer.querySelector('tr.market-item-price td.item-price-' + p[0]);
@@ -1674,6 +1675,24 @@
     infoBadge(outer, ri, null);
     row.title = ri.hover;
     if (ri.paint) paintRow(row, ri.paint.state, ri.paint.frac, ri.paint.plain, !!ri.noConf);
+  }
+  // the clean-pedigree mark in the upper left of a stud's row: the clean icon (clean), a red X (a horse on your limit list
+  // is within 6 generations) or an orange circle (the first 6 generations are clean, but one is further back)
+  function cleanMark(row, mk, icons) {
+    if (!mk) return;
+    var el = document.createElement('span');
+    el.setAttribute('data-hr-info', '1');
+    el.setAttribute('data-hr-clean', mk.kind);
+    var who = mk.names.slice(0, 4).join(', ') + (mk.names.length > 4 ? ' and ' + (mk.names.length - 4) + ' more' : '');
+    var look = mk.kind === 'clean' ? { t: icons.clean, bg: '#fff', fg: '#1E8449', bd: '#1E8449' } : mk.kind === 'x' ? { t: 'X', bg: '#C0281E', fg: '#fff', bd: '#C0281E' } : { t: '', bg: '#EC8C1E', fg: '#fff', bd: '#EC8C1E' };
+    el.textContent = look.t;
+    el.title = 'HR Ledger: ' + (mk.kind === 'clean' ? 'clean pedigree - none of the horses on your limit list are in it' + (mk.complete ? '' : ' (so far: some ancestors are not saved yet)') :
+      mk.kind === 'x' ? 'not clean - ' + who + ' on your limit list within ' + mk.gens + ' generations' :
+      'the first ' + mk.gens + ' generations are clean, but ' + who + ' on your limit list is further back');
+    el.style.cssText = 'position:absolute;left:12px;top:4px;z-index:3;box-sizing:border-box;width:22px;height:22px;line-height:18px;text-align:center;border-radius:50%;font:700 14px system-ui,sans-serif;pointer-events:auto;' +
+      'background:' + look.bg + ';color:' + look.fg + ';border:2px solid ' + look.bd + ';box-shadow:0 0 0 2px #fff;';
+    if (getComputedStyle(row).position === 'static') row.style.position = 'relative';
+    row.appendChild(el);
   }
   function rowMoney(outer, sel) {
     var el = outer.querySelector(sel);

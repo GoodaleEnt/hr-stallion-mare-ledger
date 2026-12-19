@@ -1262,7 +1262,7 @@
       L.CURRENCIES.forEach(function (c) { if (a.totals && a.totals[c]) totalsAll[c] = (totalsAll[c] || 0) + a.totals[c]; });
     });
     var totalEarnedLine = L.moneyLine(totalsAll);
-    var activeStallions = ownedStallions.filter(function (s) { return !stallionMovedOut(s); });
+    var activeStallions = ownedStallions.filter(function (s) { return !stallionOffList(s); });
     var activeMares = maresIndex.filter(function (m) { return !movedOut(m.mareLifeNumber) && lifeBreedOk(m.mareLifeNumber); });
     var stallionTally = goalTally(activeStallions.map(function (s) { return s.lifeNumber; }));
     var mareTally = goalTally(activeMares.map(function (m) { return m.mareLifeNumber; }));
@@ -1295,7 +1295,7 @@
     if (importingBreeding) html += renderImportForm(null);
     if (addingStallion) html += renderStallionForm();
 
-    var shownStallions = ownedStallions.filter(function (s) { return !stallionMovedOut(s); });
+    var shownStallions = ownedStallions.filter(function (s) { return !stallionOffList(s); });
     if (shownStallions.length === 0 && !addingStallion) {
       html += '<div class="empty"><h3>No stallions yet</h3>' +
         '<p>Browse to your bank page or a stallion\'s offspring page on Horse Reality and they\'ll appear here automatically — or add one by hand.</p>' +
@@ -2735,6 +2735,14 @@
   // the horse on the working lists.
   // a stallion record also counts when it has no life number to look up
   function stallionMovedOut(s) { return movedOut(s.lifeNumber) || s.status === 'Retired' || s.status === 'Sold'; }
+  // The Stallions list is the stallions you stand: one listed For Sale that has no stud fee or
+  // semen saved is not standing, so it stays on My Herd and Other lists only. If he is offered
+  // at stud while for sale he stays here.
+  function stallionOffList(s) {
+    if (stallionMovedOut(s)) return true;
+    var forSale = s.status === 'For Sale' || lifeStatus(s.lifeNumber) === 'For Sale';
+    return forSale && !(s.lifeNumber && L.stallionAvailable(state, String(s.lifeNumber)));
+  }
   function movedOut(life) {
     if (!life) return false;
     var st = lifeStatus(life);

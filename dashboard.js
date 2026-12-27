@@ -1306,7 +1306,7 @@
         var a = aggregates[s.id] || { count: 0, totals: {} };
         var pubFee = L.feeObj(s, 'Public'), privFee = L.feeObj(s, 'Private');
         html += '<div class="card stallion-card' + goalClass(s.lifeNumber) + '" data-action="open-stallion" data-id="' + s.id + '">' +
-          goalStripHtml(s.lifeNumber) + preferredGeneTagHtml(s.lifeNumber) +
+          goalStripHtml(s.lifeNumber) + preferredGeneTagHtml(s.lifeNumber) + replaceTagHtml(s.lifeNumber) +
           (s.status && s.status !== 'Active' ? '<span class="pill corner-badge ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') +
           (s.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(s.imageUrl) + '" alt="">', s.lifeNumber) : '') +
           '<h3>' + L.esc(s.name) + '</h3>' +
@@ -1532,7 +1532,7 @@
         var breedMisses = breedSt.status ? L.goalMisses(state, m.mareLifeNumber) : [];
         html += '<div class="card stallion-card' + goalClass(m.mareLifeNumber) + (breedSt.status ? ' mare-' + breedSt.status : '') + (breedMisses.length ? ' mare-below' : '') + '" data-action="open-mare" data-key="' + L.esc(m.key) + '">' +
           mareBreedBadgeHtml(breedSt, breedMisses) +
-          goalStripHtml(m.mareLifeNumber) + improverTagHtml(m.mareLifeNumber) + preferredGeneTagHtml(m.mareLifeNumber) +
+          goalStripHtml(m.mareLifeNumber) + improverTagHtml(m.mareLifeNumber) + preferredGeneTagHtml(m.mareLifeNumber) + replaceTagHtml(m.mareLifeNumber) +
           (mareInfo && mareInfo.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(mareInfo.imageUrl) + '" alt="">', m.mareLifeNumber) : '') +
           '<h3>' + L.esc(m.mareName) + '</h3>' +
           (m.mareLifeNumber ? '<div class="lifenum mono">#' + L.esc(m.mareLifeNumber) + '</div>' : '') +
@@ -1585,7 +1585,7 @@
       var out = '<div class="stallion-grid">';
       list.forEach(function (h) {
         out += '<div class="card stallion-card' + goalClass(h.lifeNumber) + '" data-action="open-passport" data-life="' + L.esc(h.lifeNumber) + '">' +
-          goalStripHtml(h.lifeNumber) +
+          goalStripHtml(h.lifeNumber) + replaceTagHtml(h.lifeNumber) +
           (h.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(h.imageUrl) + '" alt="">', h.lifeNumber) : '') +
           '<h3>' + L.esc(h.name || 'Unnamed horse') + '</h3>' +
           '<div class="lifenum mono">#' + L.esc(h.lifeNumber) + '</div>' +
@@ -1953,7 +1953,7 @@
     var pic = horsePictureUrl(h.lifeNumber);
     return '<div class="herd-row' + goalClass(h.lifeNumber) + '">' +
       goalStripHtml(h.lifeNumber) + '<div class="herd-pic">' + (pic ? '<img src="' + L.esc(pic) + '" alt="" width="200" height="200" loading="lazy" referrerpolicy="no-referrer">' : '<div class="nopic">No picture yet</div>') + picStarsHtml(h.lifeNumber) + '</div>' +
-      '<div class="name" data-label="Horse"><span>' + (bulkMode ? '<input type="checkbox" data-action="bulk-pick" data-life="' + life + '" aria-label="Select ' + L.esc(info.name || 'horse') + '"' + (bulkSel[h.lifeNumber] ? ' checked' : '') + ' style="margin-right:6px;"> ' : '') + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span>' + purchaseSubHtml(h.lifeNumber) + '</span>' + (L.tagsOf(state, h.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(h.lifeNumber, false) + '</div>' : '') + '</div>' +
+      '<div class="name" data-label="Horse"><span>' + (bulkMode ? '<input type="checkbox" data-action="bulk-pick" data-life="' + life + '" aria-label="Select ' + L.esc(info.name || 'horse') + '"' + (bulkSel[h.lifeNumber] ? ' checked' : '') + ' style="margin-right:6px;"> ' : '') + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span>' + purchaseSubHtml(h.lifeNumber) + '</span>' + (L.tagsOf(state, h.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(h.lifeNumber, false) + '</div>' : '') + replaceTagHtml(h.lifeNumber) + '</div>' +
       '<div data-label="Details"><span>' + L.esc(detail || '—') + (info.geneticPotential != null ? ' <span class="mono sub">GP ' + L.esc(info.geneticPotential) + '</span>' : '') + (info.conformation ? '<br><span class="mono sub">Conformation ' + L.esc(L.confStatText(info)) + '</span>' : '') + '</span></div>' +
       '<div data-label="Role"><select class="role-select" data-action="herd-role" data-life="' + life + '">' + optionsHtml(L.HERD_ROLES, meta.role, '—') + '</select></div>' +
       '<div data-label="Status"><select class="pill-select ' + L.herdStatusClass(meta.status) + '" data-action="herd-status" data-life="' + life + '">' + optionsHtml(L.HERD_STATUSES, meta.status) + '</select></div>' +
@@ -4294,7 +4294,7 @@
     try { adv = L.herdAdvice(state, [life])[life]; } catch (e) { return ''; }
     if (!adv) return '';
     var colours = { top: 'var(--success)', keep: 'var(--success)', middle: 'var(--text-muted)', consider: '#B9770E', sell: 'var(--danger)', forsale: 'var(--text-muted)', nodata: 'var(--text-muted)' };
-    return '<details class="card profile-block" style="padding:12px 16px;margin-bottom:16px;"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><strong>Keep or sell</strong> <span class="tag" style="color:' + (colours[adv.action] || 'inherit') + ';">' + (adv.protectedHorse ? '\u2605 ' : '') + L.esc(adv.label) + (adv.rank && adv.of ? ' \u00b7 ' + adv.rank + '/' + adv.of : '') + '</span></summary>' +
+    return replacePanelHtml(life) + '<details class="card profile-block" style="padding:12px 16px;margin-bottom:16px;"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px;"><strong>Keep or sell</strong> <span class="tag" style="color:' + (colours[adv.action] || 'inherit') + ';">' + (adv.protectedHorse ? '\u2605 ' : '') + L.esc(adv.label) + (adv.rank && adv.of ? ' \u00b7 ' + adv.rank + '/' + adv.of : '') + '</span></summary>' +
       '<div style="margin-top:10px;white-space:pre-wrap;font-size:12.5px;line-height:1.55;">' + adv.reasons.map(function (t) { return L.esc(t); }).join('\n') + '</div>' +
       '<p class="notes-line" style="margin:8px 0 0;">The same information is in the hover on the ranch page cards. It is worked out again from your ledger each time.</p></details>';
   }
@@ -4552,6 +4552,24 @@
     var r = L.producerRecord(state, life);
     if (!r.improver) return '';
     return '<div style="margin:0 0 6px;"><span class="tag" style="color:var(--success);border-color:var(--success);" title="' + L.esc('Her ' + r.scored + ' scored foals average ' + r.avgFoal + ', ' + r.avgDelta + ' above her own ' + r.mareScore + '; ' + r.better + ' of ' + r.scored + ' beat her') + '">\u2605 Out-produces herself +' + r.avgDelta + '</span></div>';
+  }
+  // "A daughter outdoes her, OK to sell?" on a mare, and "keep him" for an exceptional colt
+  function replaceTagHtml(life) {
+    var badges = life ? L.replacementBadges(state, life) : [];
+    if (!badges.length) return '';
+    return '<div style="margin:0 0 6px;">' + badges.map(function (b) {
+      var colour = b.kind === 'sell' ? '#B9770E' : 'var(--success)';
+      return '<span class="tag" style="margin:0 6px 2px 0;white-space:normal;color:' + colour + ';border-color:' + colour + ';font-weight:600;" title="' + L.esc(b.title) + '">' + L.esc(b.text) + '</span>';
+    }).join('') + '</div>';
+  }
+  // the same marks written out with their reasons, for a horse's profile page
+  function replacePanelHtml(life) {
+    var badges = L.replacementBadges(state, life);
+    return badges.map(function (b) {
+      var colour = b.kind === 'sell' ? '#B9770E' : 'var(--success)';
+      return '<div class="card profile-block" style="padding:12px 16px;margin-bottom:16px;border-color:' + colour + ';border-left-width:6px;"><strong style="color:' + colour + ';">' + L.esc(b.text) + '</strong>' +
+        '<div style="margin-top:6px;white-space:pre-wrap;font-size:13px;line-height:1.5;">' + L.esc(b.title) + '</div></div>';
+    }).join('');
   }
   // The mare's producer record and what to look for in a stallion.
   function producerPanelHtml(life) {

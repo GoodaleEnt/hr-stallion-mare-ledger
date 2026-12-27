@@ -356,6 +356,17 @@ For a mare they also list **her foals as keepers**, for foals of hers that you o
 
 A foal's own page and card show how she or he compares with the dam.
 
+## When a daughter replaces her dam
+
+A mare of yours is marked **OK to sell?** when a daughter you own is better than she is and should produce better:
+
+- the daughter beats her in Breed Total (by at least 0.5) and in conformation or genetic potential, and has at least as much genetic potential; or
+- the daughter's own foals already average at least 1 point above her dam's foals (2 scored foals each).
+
+A son never replaces her: you still need a daughter for that. The mark **Keep her colt** (and **Exceptional colt: keep him** on the colt) appears only for a son who would make your stallions better, has more genetic potential than his dam and beats every other colt and stallion of yours of the breed in Breed Total or genetic potential.
+
+The marks show on your mare, stallion, young-horse and My Herd cards, on the horse's page in the ledger (with the reasons), on your ranch cards on Horse Reality and in the small box on the horse's page there (that box follows the **fit summary** setting, the ranch cards the **ranch advice** setting). Daughters and sons that are sold, retired, deceased, for sale or companions are not counted. A keep note on the mare stops the mark. Warnings are listed with it: the daughter is still a filly, the mare is in foal, she carries a gene you keep that the daughter does not show, or her own foals still average above her.
+
 ## Breeder focus
 
 Under **My notes** tick what you breed for: **Conformation**, **Genetic potential**, **Breed Total**, **Competition** (pick a discipline, or leave it as whichever suits each horse best), **Health & fertility**, **Colour & preferred genes**, **Proven producers**, and **Buying & selling for profit**. You can tick several. A focus rates horses that are strong in it a bit higher and weak ones a bit lower: Sell ideas are less likely to suggest selling a horse in the top quarter of your herd for that, a missed goal in that area counts for more, partners strong in it rank higher in the breeding suggestions, a horse to buy counts for more when it is strong in it, and the ranch card level weighs it 1.6 times as much. The profit focus raises the margin kept in the suggested top bid to at least 25%.

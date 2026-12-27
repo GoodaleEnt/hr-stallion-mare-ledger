@@ -2050,6 +2050,9 @@
         }
         pill((a.protectedHorse ? '\u2605 ' : '') + a.label + (a.price ? ' \u00b7 ~' + a.price.toLocaleString('en-US') : '') + (a.infoal ? ' \u00b7 ' + a.infoal : ''), COL[a.action] || COL.nodata);
         if (a.ranged) pill('\u25C6 Ranged', '#3A78C2');
+        var rb = [];
+        try { rb = HRLib.replacementBadges(state, li.getAttribute('data-horse')); } catch (e) { /* the mark is optional */ }
+        rb.forEach(function (b) { pill(b.text, b.kind === 'sell' ? '#B9770E' : '#1E8449'); });
         var tcg = HRLib.traitCounts(state.horseInfo && state.horseInfo[li.getAttribute('data-horse')]);
         if (tcg && tcg.GP > 0) pill('G+ \u00d7' + tcg.GP, HRLib.gradeColour('G+'), null, '#1b1b1b');
         if (tcg && tcg.VG > 0) pill('VG \u00d7' + tcg.VG, HRLib.gradeColour('VG'), null, '#1b1b1b');
@@ -2164,8 +2167,10 @@
     if (fitDismissed === life) return;
     HRStorage.peekState(function (state) {
       if (state.settings && state.settings.fitBanner === false) { removeFitBanner(); return; }
-      var f = HRLib.fitSummary(state, life);
-      if (f.verdict === 'nogoals') { removeFitBanner(); return; }
+      var f = HRLib.fitSummary(state, life), marks = [];
+      try { marks = HRLib.replacementBadges(state, life); } catch (e) { /* the mark is optional */ }
+      var noGoals = f.verdict === 'nogoals';
+      if (noGoals && !marks.length) { removeFitBanner(); return; }
       var colours = { fits: '#4C7A52', near: '#3A78C2', misses: '#9C4A3B', unknown: '#6E7260' };
       var open = false;
       try { open = sessionStorage.getItem('hrFitOpen') === '1'; } catch (e) { /* no storage */ }
@@ -2179,7 +2184,7 @@
       head.style.cssText = 'display:flex;gap:8px;align-items:center;padding:8px 10px;cursor:pointer;';
       var title = document.createElement('div');
       title.style.cssText = 'flex:1;font-weight:600;';
-      title.textContent = 'HR Ledger: ' + f.headline;
+      title.textContent = noGoals ? 'HR Ledger' : 'HR Ledger: ' + f.headline;
       var arrow = document.createElement('span');
       arrow.textContent = open ? '\u25be' : '\u25b8';
       var close = document.createElement('span');
@@ -2195,7 +2200,20 @@
         renderFitBanner();
       });
       box.appendChild(head);
-      if (open) {
+      marks.forEach(function (b) {
+        var mark = document.createElement('div');
+        mark.style.cssText = 'margin:0 10px 8px;padding:3px 9px;border-radius:8px;font-weight:600;color:#fff;background:' + (b.kind === 'sell' ? '#B9770E' : '#1E8449') + ';';
+        mark.textContent = b.text;
+        mark.title = b.title;
+        box.appendChild(mark);
+        if (open) {
+          var why = document.createElement('div');
+          why.style.cssText = 'margin:-4px 10px 8px;white-space:pre-wrap;font-size:12px;';
+          why.textContent = b.title;
+          box.appendChild(why);
+        }
+      });
+      if (open && !noGoals) {
         var list = document.createElement('div');
         list.style.cssText = 'padding:0 10px 8px;border-top:1px solid #EEE9D6;';
         f.lines.forEach(function (l) {

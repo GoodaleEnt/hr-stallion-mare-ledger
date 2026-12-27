@@ -2081,6 +2081,85 @@
     out.foals.sort(function (a, b) { return rank[a.verdict] - rank[b.verdict]; });
     return out;
   }
+  // ---------- has a mare been replaced? ----------
+  // A mare of yours is potentially OK to sell when a daughter is better than she is and should produce better:
+  //  - the daughter beats her on Breed Total and on conformation or genetic potential, and her genetic potential (what is
+  //    passed on) is at least the mare's; or
+  //  - the daughter's own foals already average above the mare's foals.
+  // A son never replaces her (you still need a daughter for that), but the best exceptional one is suggested to keep: he
+  // helps your stallions, has more genetic potential than his dam and beats every other colt and stallion of yours of the
+  // breed on Breed Total or genetic potential. Your own keep notes always win.
+  function replacementAdvice(state, damLife) { damLife = String(damLife); return memo(state, 'replace:' + damLife, function () { return replacementRaw(state, damLife); }); }
+  function replacementRaw(state, damLife) {
+    var out = { ok: false, daughters: [], colt: null, cautions: [] };
+    var info = state.horseInfo && state.horseInfo[damLife];
+    var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
+    if (!info || info.sex !== 'mare' || !me || String(info.ownerName || '').trim().toLowerCase() !== me) return out;
+    var statusOf = function (l) { return ((state.horseMeta && state.horseMeta[l]) || {}).status || ''; };
+    var gone = function (l) { var st = statusOf(l); return isSoldLife(state, l) || st === 'Sold' || st === 'Retired' || st === 'Deceased' || st === 'For Sale' || st === 'Companion'; };
+    if (gone(damLife)) return out;
+    var fk = foalKeeperInfo(state, damLife);
+    if (!fk.foals.length) return out;
+    var dGP = Number(info.geneticPotential) || 0, better = {};
+    fk.betterProducers.forEach(function (b) { better[b.life] = b; });
+    fk.foals.forEach(function (f) {
+      if (f.sex !== 'mare' || gone(f.life)) return;
+      var why = '';
+      if (better[f.life]) why = 'her foals average ' + better[f.life].avgFoal + ', above this mare\u2019s ' + better[f.life].damAvg;
+      else if (f.verdict === 'keeper' && dGP > 0 && f.gp >= dGP) why = f.why.replace('better than her dam', 'better than this mare');
+      if (why) out.daughters.push({ life: f.life, name: f.name, young: f.young, bt: f.bt, proven: !!better[f.life], why: why });
+    });
+    // proven producers first, then grown mares, then the highest Breed Total
+    out.daughters.sort(function (a, b) { return (b.proven - a.proven) || (a.young - b.young) || (b.bt - a.bt); });
+    var sons = fk.foals.filter(function (f) { return f.sex === 'stallion' && f.verdict === 'keeper' && !gone(f.life) && dGP > 0 && f.gp > dGP; });
+    if (sons.length) {
+      var mine = ownedHorses(state).filter(function (h) { return h.info.sex === 'stallion' && !gone(String(h.lifeNumber)) && !isArchivedHorse(h); });
+      var exceptional = sons.filter(function (f) {
+        var rivals = mine.filter(function (h) { return String(h.lifeNumber) !== f.life && sameBreed(h.info, state.horseInfo[f.life]); });
+        if (!rivals.length) return false;
+        var topBT = 0, topGP = 0;
+        rivals.forEach(function (h) { topBT = Math.max(topBT, horseBT(state, String(h.lifeNumber)) || 0); topGP = Math.max(topGP, Number(h.info.geneticPotential) || 0); });
+        f.beats = [];
+        if (f.bt > 0 && f.bt > topBT) f.beats.push('Breed Total ' + Math.round(f.bt * 10) / 10);
+        if (f.gp > topGP) f.beats.push('genetic potential ' + f.gp);
+        return f.beats.length > 0;
+      }).sort(function (a, b) { return (b.bt - a.bt) || (b.gp - a.gp); });
+      if (exceptional.length) out.colt = { life: exceptional[0].life, name: exceptional[0].name, young: exceptional[0].young, why: 'highest ' + exceptional[0].beats.join(' and ') + ' of your colts and stallions of the breed' };
+    }
+    if (out.daughters.length) {
+      var keepNote = horseNoteRules(state, damLife).keep || overallNoteRules(state).keepGroups.mare;
+      if (keepNote) out.cautions.push('your notes say to keep her, so she is not marked OK to sell');
+      out.ok = !keepNote;
+      var mine2 = preferredGenesOf(state, damLife).filter(function (g) { return g.level === 'keep' && !g.suspected; });
+      var lost = mine2.filter(function (g) { return !out.daughters.some(function (d) { return preferredGenesOf(state, d.life).some(function (x) { return x.name === g.name && !x.suspected; }); }); });
+      if (lost.length) out.cautions.push('she carries ' + lost.map(function (g) { return g.name; }).join(', ') + ', a gene you keep, that the daughter does not show');
+      if (out.daughters.every(function (d) { return d.young; })) out.cautions.push('the daughter is still a filly: wait until she is old enough to breed');
+      if (mareBreedStatus(state, damLife).status === 'pregnant') out.cautions.push('she is in foal: wait for the foal');
+      var own = producerRecord(state, damLife);
+      if (own.improver) out.cautions.push('her own foals still average above her (' + own.avgFoal + ' against ' + own.mareScore + '), so keeping both is also reasonable');
+    }
+    return out;
+  }
+  // The dam's advice seen from the colt it names, or null
+  function exceptionalColt(state, life) {
+    var info = state.horseInfo && state.horseInfo[life], dl = info && info.sex === 'stallion' && info.dam && info.dam.lifeNumber;
+    if (!dl) return null;
+    var c = replacementAdvice(state, dl).colt;
+    return c && c.life === String(life) ? c : null;
+  }
+  // The marks for a card, a profile or the horse's page: [{ kind: 'sell' | 'keep', text, title }]
+  function replacementBadges(state, life) {
+    life = String(life || '');
+    var out = [], ra = replacementAdvice(state, life), ec = exceptionalColt(state, life);
+    if (ra.ok) {
+      var d = ra.daughters[0];
+      out.push({ kind: 'sell', text: 'OK to sell? ' + (d.young ? 'Filly' : 'Daughter') + ' outdoes her',
+        title: ra.daughters.map(function (x) { return x.name + ': ' + x.why; }).concat(ra.cautions.map(function (c) { return 'Note: ' + c; })).join('\n') });
+    }
+    if (ra.colt) out.push({ kind: 'keep', text: '\u2605 Keep her ' + (ra.colt.young ? 'colt' : 'son') + ' ' + ra.colt.name, title: ra.colt.name + ': ' + ra.colt.why });
+    if (ec) out.push({ kind: 'keep', text: '\u2605 Exceptional ' + (ec.young ? 'colt' : 'stallion') + ': keep him', title: ec.why });
+    return out;
+  }
   // Plain lines for the card hover and the horse's ledger page: her foals as keepers (for a mare) or how a foal compares
   // with its dam and herd (for a foal of a mare of yours).
   function keeperLines(state, life) {
@@ -2089,7 +2168,16 @@
     if (!info) return lines;
     var tag = { keeper: '✓ keeper', maybe: '• maybe', no: '✗ not needed', unknown: '• not clear yet' };
     var fmt = function (f) { return (f.name) + ' (' + (f.sex === 'stallion' ? (f.young ? 'colt' : 'stallion') : (f.young ? 'filly' : 'mare')) + '): ' + tag[f.verdict] + ' — ' + f.why + (f.producer ? '; ' + f.producer : ''); };
+    var ec = exceptionalColt(state, life);
+    if (ec) lines.push('\u2605 EXCEPTIONAL: worth keeping (' + ec.why + ')');
     if (info.sex === 'mare') {
+      var ra = replacementAdvice(state, life);
+      if (ra.daughters.length) {
+        lines.push(ra.ok ? 'POTENTIALLY OK TO SELL: a daughter replaces her' : 'A DAUGHTER COULD REPLACE HER');
+        ra.daughters.slice(0, 3).forEach(function (d) { lines.push('   ' + d.name + (d.young ? ' (filly)' : ' (mare)') + ': ' + d.why); });
+        ra.cautions.forEach(function (c) { lines.push('   Note: ' + c); });
+      }
+      if (ra.colt) lines.push('\u2605 KEEP HER COLT ' + ra.colt.name + ': ' + ra.colt.why);
       var fk = foalKeeperInfo(state, life);
       if (fk.foals.length) {
         lines.push('HER FOALS AS KEEPERS (a colt must make your stallions better; a filly must be better than her)');
@@ -5932,6 +6020,9 @@
     markStable: markStable,
     foalKeeperInfo: foalKeeperInfo,
     keeperLines: keeperLines,
+    replacementAdvice: replacementAdvice,
+    exceptionalColt: exceptionalColt,
+    replacementBadges: replacementBadges,
     herdRanking: herdRanking,
     focusOf: focusOf,
     FOCUS_TYPES: FOCUS_TYPES,

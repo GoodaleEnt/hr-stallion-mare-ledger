@@ -19,7 +19,7 @@ All of this is kept in your browser's local extension storage. It is not sent to
 
 ## HR Breeding Partners
 
-If you also install the separate HR Breeding Partners tool, the ledger passes it your saved horse details (names, breed, scores, genetics, pedigree and owner name) when it asks, inside your own browser. It does not pass earnings, prices, notes or breeding records. That tool has its own privacy notes about what it shares with partners.
+If you also install the separate HR Breeding Partners tool, the ledger passes it your saved horse details (names, breed, scores, tested and hand-entered genetics, health tests, fertility, pedigree, owner name and private stud fee) when it asks, inside your own browser. It does not pass earnings, purchase prices, notes or breeding records. That tool has its own privacy notes about what it shares with partners.
 
 ## Sharing and sale
 

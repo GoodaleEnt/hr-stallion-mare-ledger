@@ -2178,7 +2178,7 @@
       if (!box) { box = document.createElement('div'); box.id = 'hr-fit-banner'; document.body.appendChild(box); }
       else { open = box.getAttribute('data-open') === '1'; }
       box.setAttribute('data-open', open ? '1' : '0');
-      box.style.cssText = 'position:fixed;left:12px;bottom:12px;max-width:340px;z-index:2147483646;background:#fff;color:#262A1E;border:1px solid #DBD5BE;border-left:6px solid ' + (colours[f.verdict] || colours.unknown) + ';border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.2);font:13px/1.4 system-ui,sans-serif;';
+      box.style.cssText = 'position:fixed;left:12px;bottom:64px;max-width:340px;z-index:2147483646;background:#fff;color:#262A1E;border:1px solid #DBD5BE;border-left:6px solid ' + (colours[f.verdict] || colours.unknown) + ';border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.2);font:13px/1.4 system-ui,sans-serif;';
       while (box.firstChild) box.removeChild(box.firstChild);
       var head = document.createElement('div');
       head.style.cssText = 'display:flex;gap:8px;align-items:center;padding:8px 10px;cursor:pointer;';

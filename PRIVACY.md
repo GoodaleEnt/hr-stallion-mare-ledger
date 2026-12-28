@@ -17,6 +17,10 @@ All of this is kept in your browser's local extension storage. It is not sent to
 - **horsereality.com** — it reads the pages you open and asks Horse Reality's own API for details of the horse you are viewing, using your existing Horse Reality login in your browser.
 - **Google Fonts** — the dashboard page loads its fonts from Google, which means Google receives your IP address with that request, as with any web font.
 
+## HR Breeding Partners
+
+If you also install the separate HR Breeding Partners tool, the ledger passes it your saved horse details (names, breed, scores, genetics, pedigree and owner name) when it asks, inside your own browser. It does not pass earnings, prices, notes or breeding records. That tool has its own privacy notes about what it shares with partners.
+
 ## Sharing and sale
 
 Your data is never sold, shared or used for anything other than showing you your ledger.

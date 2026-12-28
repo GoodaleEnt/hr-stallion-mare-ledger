@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Stallion & Mare Ledger (Mobile)
 // @namespace    https://github.com/GoodaleEnt/hr-stallion-mare-ledger
-// @version      1.18.59
+// @version      1.18.60
 // @description  Mobile port of HR Stallion & Mare Ledger — auto-tracks Horse Reality stud earnings and breeding history via a userscript manager (Userscripts on iOS, Tampermonkey/Violentmonkey on Firefox Android). Private, no account needed.
 // @author       GoodaleEnt
 // @match        *://*.horsereality.com/*
@@ -12,6 +12,7 @@
 // @require      https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/lib.js
 // @require      https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/storage.js
 // @require      https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/content.js
+// @require      https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/partners-bridge.js
 // @require      https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/dashboard.js
 // @require      https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/controls.js
 // @updateURL    https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/hr-ledger.user.js

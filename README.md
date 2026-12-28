@@ -39,6 +39,8 @@ Click the toolbar icon to open the full dashboard — a proper tab, not a crampe
 - **Herd profile** — a group of horses (yours, other players' you saved, or both; one breed; stallions or mares) summed up by conformation scores, trait grades, genetic potential, health tests, tested colour genes, COI and discipline affinity, all from numbers already in the ledger (Analytics tab)
 - **Stud book** — pick which of your stallions are at stud, add terms for guests and your Discord, then copy the list for Discord or the forum or save it as a web page; built from the fees and scores already in the ledger, nothing uploaded (Stud book tab)
 
+- **Works with HR Breeding Partners** — if you have that separate tool, it reads your horses from the ledger, so no backup file is needed
+
 ## Installing
 
 1. On this repository's GitHub page, click the green **Code** button, then **Download ZIP**. (Or `git clone` it, if you'd rather.)

@@ -6,7 +6,7 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $version = (Get-Content manifest.json -Raw | ConvertFrom-Json).version
 $files = @(
-  'manifest.json', 'background.js', 'content.js', 'lib.js', 'storage.js',
+  'manifest.json', 'background.js', 'content.js', 'lib.js', 'storage.js', 'partners-bridge.js',
   'dashboard.html', 'dashboard.js', 'manual.html', 'commands.html', 'commands-page.js', 'hr-commands.js',
   'icons/16.png', 'icons/32.png', 'icons/48.png', 'icons/128.png'
 )

@@ -2856,26 +2856,41 @@
       });
     });
   }
-  // ---- the conformation show results page: your horse's line is blue when it beat its best score before this show, gold when it
-  // scored under its worst ----
+  // ---- the conformation show results page: your horse's line is blue when it matches the highest score the ledger has recorded
+  // for it, gold when it matches the lowest ----
   var SHOW_BLUE = ['#B4D2F0', '#3A78C2'], SHOW_GOLD = ['#F5D8A0', '#C99A2E'];
   function paintShowResults() {
     if (!(/conformation-shows/.test(location.pathname) && /\/results\/?$/.test(location.pathname))) return;
     var res = readShowResults();
     if (!res) return;
     HRStorage.peekState(function (state) {
-      var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), key = res.showId || res.name;
+      var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
       res.rows.forEach(function (r) {
-        var mine = r.mine || (me && r.owner.toLowerCase() === me), prior = null;
-        if (mine) prior = HRLib.showPrior(state, r.life, key, res.name);
-        paintScoreRow(r.el, mine ? HRLib.showVerdict(r.score, prior) : '', prior, r.score);
+        var mine = r.mine || (me && r.owner.toLowerCase() === me), record = null;
+        if (mine) {
+          record = HRLib.showRecord(state, r.life);
+          // the horse's tagline on this row carries its top score too, which may not be saved yet
+          var top = rowTopScore(r.el);
+          if (top) record = { best: Math.max(top, record ? record.best : top), low: record ? record.low : r.score };
+        }
+        paintScoreRow(r.el, mine ? HRLib.showVerdict(r.score, record) : '', record, r.score);
       });
     });
   }
-  // colour one results line: blue for a new best, gold for a new lowest, with a note under the horse's name
-  function paintScoreRow(tr, verdict, prior, score) {
+  // the top conformation score written in a row's tagline (like 2G|9A|1BA|585|65|72.398), 0 when there is none
+  function rowTopScore(tr) {
+    var els = tr.querySelectorAll('*'), top = 0;
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].children.length) continue;
+      var tag = HRLib.parseToolkitTagline(els[i].textContent);
+      if (tag && tag.conf > top) top = tag.conf;
+    }
+    return top;
+  }
+  // colour one results line: blue for the highest recorded score, gold for the lowest, with a note under the horse's name
+  function paintScoreRow(tr, verdict, record, score) {
     if (!tr) return;
-    var sig = verdict + ':' + score + ':' + (prior ? prior.best + '/' + prior.low : '');
+    var sig = verdict + ':' + score + ':' + (record ? record.best + '/' + record.low : '');
     if ((tr.getAttribute('data-hr-show') || '') === sig) return;
     tr.setAttribute('data-hr-show', sig);
     var old = tr.querySelector('[data-hr-show-badge]'); if (old) old.remove();
@@ -2883,7 +2898,7 @@
     var c = verdict === 'best' ? SHOW_BLUE : SHOW_GOLD;
     tr.style.setProperty('background', c[0], 'important');
     tr.style.setProperty('box-shadow', 'inset 6px 0 0 ' + c[1], 'important');
-    var text = verdict === 'best' ? 'Best score yet: ' + score + ' (was ' + prior.best + ')' : 'Lowest score yet: ' + score + ' (was ' + prior.low + ')';
+    var text = (verdict === 'best' ? 'Highest' : 'Lowest') + ' recorded score: ' + score;
     tr.title = 'HR Ledger — ' + text;
     var link = tr.querySelector('a[href*="/horses/"]');
     if (link && link.parentNode) {
@@ -2976,8 +2991,9 @@
       });
     });
   }
-  // the "Latest 25 competition results" block on one of your horse's Stats tab: each line is judged against the same horse's OLDER
-  // results in that discipline that are listed in the block (by date; by position, newest first, when a line has no date)
+  // the "Latest 25 competition results" block on one of your horse's Stats tab: each line is judged against the highest and lowest
+  // score the ledger has recorded for the horse in that discipline (and the lines listed here, in case they are not saved yet):
+  // blue matches the highest, gold the lowest
   function paintCompetitionStatsRows() {
     var id = parseHorseIdFromUrl();
     if (!id) return;
@@ -2994,23 +3010,31 @@
         if (!/\d{1,2}-\d{1,2}-\d{4}/.test(dateText)) { level = dateText; dateText = ''; }
         if (!vm) return;
         var cm = /^\s*([A-Za-z]{2,5})\s*-/.exec(level);
-        lines.push({ el: row, cell: cols[2], score: parseFloat(vm[0]), date: isoFromDmy(dateText), idx: lines.length, group: HRLib.disciplineNameOf(level) || blockDisc || (cm ? cm[1].toUpperCase() : '') });
+        lines.push({ el: row, cell: cols[2], score: parseFloat(vm[0]), date: isoFromDmy(dateText), idx: lines.length, named: HRLib.disciplineNameOf(level) || blockDisc, code: cm ? cm[1].toUpperCase() : '' });
       });
     });
     if (!lines.length) return;
     HRStorage.peekState(function (state) {
       var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase(), info = (state.horseInfo && state.horseInfo[id]) || {};
       var mine = !!me && String(info.ownerName || '').trim().toLowerCase() === me;
+      // the same discipline names the scraper saves the scores under
+      var meta = (state.horseMeta && state.horseMeta[id]) || {}, codes = (state.settings && state.settings.compCodes) || {};
+      var trained = String(info.training || '').split(',').map(function (t) { return HRLib.disciplineNameOf(t); }).filter(Boolean);
       lines.forEach(function (ln) {
-        var verdict = '', prior = null;
+        ln.group = ln.named || (ln.code && codes[ln.code]) || (trained.length === 1 ? trained[0] : '') || (ln.code ? 'Other (' + ln.code + ')' : '');
+      });
+      lines.forEach(function (ln) {
+        var verdict = '', high = 0, low = 0;
         if (mine) {
-          var older = lines.filter(function (o) {
-            if (o === ln || o.group !== ln.group) return false;
-            return o.date && ln.date ? o.date < ln.date : o.idx > ln.idx;
-          });
-          if (older.length) { var sc = older.map(function (o) { return o.score; }); prior = { best: Math.max.apply(null, sc), low: Math.min.apply(null, sc), n: sc.length }; verdict = HRLib.showVerdict(ln.score, prior); }
+          var rec = (meta.comp && meta.comp.by && meta.comp.by[ln.group]) || {};
+          var sc = lines.filter(function (o) { return o.group === ln.group; }).map(function (o) { return o.score; });
+          if (Number(rec.high) > 0) sc.push(Number(rec.high));
+          if (Number(rec.low) > 0) sc.push(Number(rec.low));
+          high = Math.max.apply(null, sc); low = Math.min.apply(null, sc);
+          // nothing to compare while there is only one score
+          if (high > low) verdict = ln.score >= high - 1e-9 ? 'best' : ln.score <= low + 1e-9 ? 'worst' : '';
         }
-        var sig = verdict + ':' + ln.score + ':' + (prior ? prior.best + '/' + prior.low : '');
+        var sig = verdict + ':' + ln.score + ':' + high + '/' + low;
         if ((ln.el.getAttribute('data-hr-show') || '') === sig) return;
         ln.el.setAttribute('data-hr-show', sig);
         var old = ln.cell.querySelector('[data-hr-show-badge]'); if (old) old.remove();
@@ -3018,7 +3042,7 @@
         var c = verdict === 'best' ? SHOW_BLUE : SHOW_GOLD;
         ln.el.style.setProperty('background', c[0], 'important');
         ln.el.style.setProperty('box-shadow', 'inset 6px 0 0 ' + c[1], 'important');
-        ln.el.title = 'HR Ledger — ' + (verdict === 'best' ? 'Best score yet: ' + ln.score + ' (was ' + prior.best + ')' : 'Lowest score yet: ' + ln.score + ' (was ' + prior.low + ')') + ', compared with this horse’s older results here';
+        ln.el.title = 'HR Ledger — ' + (verdict === 'best' ? 'Highest ' : 'Lowest ') + 'score the ledger has recorded for this horse in this discipline: ' + ln.score;
         var b = document.createElement('span');
         b.setAttribute('data-hr-show-badge', '1');
         b.textContent = (verdict === 'best' ? ' ▲' : ' ▼');
@@ -3037,9 +3061,9 @@
         var tr = r.el;
         if (!tr || done.some(function (d) { return d.contains(tr) || tr.contains(d); })) return;
         done.push(tr);
-        var mine = r.mine || (me && r.owner.toLowerCase() === me), prior = null;
-        if (mine) prior = HRLib.compPrior(state, r.life, res.id, res.discipline, res.name);
-        paintScoreRow(tr, mine ? HRLib.showVerdict(r.score, prior) : '', prior, r.score);
+        var mine = r.mine || (me && r.owner.toLowerCase() === me), record = null;
+        if (mine) record = HRLib.compRecord(state, r.life, res.discipline);
+        paintScoreRow(tr, mine ? HRLib.showVerdict(r.score, record) : '', record, r.score);
       });
     });
   }

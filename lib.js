@@ -3681,35 +3681,32 @@
     return true;
   }
 
-  // What a horse had scored before one conformation show: { best, low, n } from its other saved show results, the scores typed in
-  // by hand and the all-time high and low unless that high or low was set by this very show. null when nothing earlier is known.
-  function showPrior(state, life, showKey, showName) {
-    var meta = (state.horseMeta && state.horseMeta[life]) || {}, name = String(showName || '').slice(0, 90), scores = [];
-    (Array.isArray(meta.showLog) ? meta.showLog : []).forEach(function (e) { if (e && e.show !== showKey && Number(e.score) > 0) scores.push(Number(e.score)); });
-    (Array.isArray(meta.confScores) ? meta.confScores : []).forEach(function (x) { if (Number(x) > 0) scores.push(Number(x)); });
-    if (Number(meta.confBest) > 0 && meta.confBestEvent !== name) scores.push(Number(meta.confBest));
-    if (Number(meta.confLow) > 0 && meta.confLowEvent !== name) scores.push(Number(meta.confLow));
-    if (!scores.length) return null;
-    return { best: Math.max.apply(null, scores), low: Math.min.apply(null, scores), n: scores.length };
+  // Every conformation score the ledger has recorded for a horse: { best, low } from its saved show results, the scores typed in
+  // by hand, the last 25 seen on its stats page and the all-time high and low. null when nothing is recorded.
+  function showRecord(state, life) {
+    var meta = (state.horseMeta && state.horseMeta[life]) || {};
+    var scores = (Array.isArray(meta.showLog) ? meta.showLog : []).map(function (e) { return e && e.score; })
+      .concat(meta.confScores || [], meta.showWindow || [], [meta.confBest, meta.confLow]);
+    return recordOf(scores);
   }
-  // The same for a competition (one discipline): { best, low, n } from the horse's other saved results in that discipline and its
-  // saved high and low there, leaving out a high or low set by this competition. null when nothing earlier is known.
-  function compPrior(state, life, compId, discipline, compName) {
-    var meta = (state.horseMeta && state.horseMeta[life]) || {}, name = String(compName || '').slice(0, 90), scores = [];
-    (Array.isArray(meta.compLog) ? meta.compLog : []).forEach(function (e) { if (e && e.comp !== compId && e.discipline === discipline && Number(e.score) > 0) scores.push(Number(e.score)); });
-    var rec = meta.comp && meta.comp.by && meta.comp.by[discipline];
-    if (rec) {
-      if (Number(rec.high) > 0 && rec.highEvent !== name) scores.push(Number(rec.high));
-      if (Number(rec.low) > 0 && rec.lowEvent !== name) scores.push(Number(rec.low));
-    }
-    if (!scores.length) return null;
-    return { best: Math.max.apply(null, scores), low: Math.min.apply(null, scores), n: scores.length };
+  // The same for a competition (one discipline).
+  function compRecord(state, life, discipline) {
+    var meta = (state.horseMeta && state.horseMeta[life]) || {}, rec = (meta.comp && meta.comp.by && meta.comp.by[discipline]) || {};
+    var scores = (Array.isArray(meta.compLog) ? meta.compLog : []).map(function (e) { return e && e.discipline === discipline ? e.score : 0; });
+    return recordOf(scores.concat([rec.high, rec.low]));
   }
-  // 'best' when the score beats everything before the show, 'worst' when it is under everything before it, else ''
-  function showVerdict(score, prior) {
-    if (!prior || !(Number(score) > 0)) return '';
+  function recordOf(scores) {
+    var list = scores.map(Number).filter(function (n) { return n > 0; });
+    return list.length ? { best: Math.max.apply(null, list), low: Math.min.apply(null, list) } : null;
+  }
+  // 'best' when the score matches or beats the highest recorded, 'worst' when it matches or is under the lowest, else '' (also
+  // when this score is the only one known, so there is nothing to compare it with)
+  function showVerdict(score, record) {
     score = Number(score);
-    return score > prior.best + 1e-9 ? 'best' : score < prior.low - 1e-9 ? 'worst' : '';
+    if (!record || !(score > 0)) return '';
+    var high = Math.max(record.best, score), low = Math.min(record.low, score);
+    if (!(high - low > 1e-9)) return '';
+    return score >= high - 1e-9 ? 'best' : score <= low + 1e-9 ? 'worst' : '';
   }
   // ---------- horse tags ----------
   // Up to 10 short tags per horse (horseMeta[life].tags): 2 to 24 characters, lower case, spaces and underscores joined by
@@ -5937,8 +5934,8 @@
     presetIcons: presetIcons,
     predicatesOf: predicatesOf,
     predicateList: predicateList,
-    showPrior: showPrior,
-    compPrior: compPrior,
+    showRecord: showRecord,
+    compRecord: compRecord,
     showVerdict: showVerdict,
     facetMatch: facetMatch,
     facetOn: facetOn,

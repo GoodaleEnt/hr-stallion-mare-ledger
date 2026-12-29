@@ -2734,6 +2734,9 @@
   // ---- the conformation show entry page: who is ranged, and how far the others have to go ----
   // Each horse in the entry list gets its range (highest minus lowest score) out of the full range for its breed, and
   // "Ranged" once it is complete, so the horses that still need showing stand out. A button ticks the ones not ranged yet.
+  // the one account that gets the "Tick the ones not ranged" button. Both the username in Settings and the saved owner of a
+  // horse in the entry list (read from Horse Reality, not typed) have to be this one.
+  var TICK_OWNER = 'nemoriamini';
   var entrySig = '';
   function annotateShowEntry() {
     if (!/\/(conformation-shows|competitions)\//.test(location.pathname) || !/\/enter\/?$/.test(location.pathname)) return;
@@ -2743,12 +2746,15 @@
     if (sig === entrySig && document.getElementById('hr-range-bar')) return;
     HRStorage.peekState(function (state) {
       var L = HRLib, counts = { ranged: 0, open: 0, unknown: 0 }, todo = [], tagRows = [];
+      var isTickOwner = function (name) { return String(name || '').trim().toLowerCase() === TICK_OWNER; };
+      var ownsListed = false;
       rows.forEach(function (row) {
         var a = row.querySelector('a[href*="/horses/"]');
         var m = a && /\/horses\/(\d+)/.exec(a.getAttribute('href') || '');
         var tag = row.querySelector('.horse-tagline');
         if (!m || !tag) return;
         var life = m[1], meta = (state.horseMeta && state.horseMeta[life]) || {}, info = (state.horseInfo && state.horseInfo[life]) || {};
+        if (isTickOwner(info.ownerName)) ownsListed = true;
         var tl = L.parseToolkitTagline(tag.textContent);
         if (tl && state.horseInfo && state.horseInfo[life]) tagRows.push({ life: life, tagline: tl });
         var stats = 0;
@@ -2791,19 +2797,21 @@
       var span = document.createElement('span');
       span.textContent = 'HR Ledger — ranged: ' + counts.ranged + ' · still to range: ' + counts.open + ' · range unknown: ' + counts.unknown + '   ';
       bar.appendChild(span);
-      var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'btn btn-sm btn-warning'; btn.textContent = 'Tick the ones not ranged';
-      btn.title = 'Ticks every horse in the list that is not ranged yet (and unticks the ranged ones). Nothing is entered until you press the Enter button.';
-      btn.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        document.querySelectorAll('.responsive-table-body .responsive-tr').forEach(function (row) {
-          var cb = row.querySelector('input[type=checkbox]');
-          if (!cb) return;
-          var want = row.dataset.hrRange !== 'ranged';
-          if (cb.checked !== want) cb.click();
+      if (ownsListed && isTickOwner(state.settings && state.settings.myUsername)) {
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'btn btn-sm btn-warning'; btn.textContent = 'Tick the ones not ranged';
+        btn.title = 'Ticks every horse in the list that is not ranged yet (and unticks the ranged ones). Nothing is entered until you press the Enter button.';
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          document.querySelectorAll('.responsive-table-body .responsive-tr').forEach(function (row) {
+            var cb = row.querySelector('input[type=checkbox]');
+            if (!cb) return;
+            var want = row.dataset.hrRange !== 'ranged';
+            if (cb.checked !== want) cb.click();
+          });
         });
-      });
-      bar.appendChild(btn);
+        bar.appendChild(btn);
+      }
       entrySig = rows.length + '|' + document.querySelectorAll('.hr-range-badge').length;
       // the tag's Good/Good+ split for horses the ledger knows (kept apart so the badges above never wait on it)
       if (tagRows.length) HRStorage.getState(function (st2) {

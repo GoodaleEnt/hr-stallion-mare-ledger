@@ -2123,10 +2123,13 @@
     function suggestionCards(list) {
       var h2 = '';
       list.forEach(function (s, i) {
+      var limitTag = s.limit === 'clean' ? ' <span class="tag" style="border-color:var(--accent-strong);">\u2713 Clean pedigree' + (s.limitPartial ? ' so far' : '') + '</span>'
+        : s.limit === 'hit' ? ' <span class="tag" style="border-color:var(--danger);">\u26A0 ' + L.esc(s.limitNames) + '</span>'
+          : s.limit === 'unknown' ? ' <span class="tag">Pedigree not saved</span>' : '';
       h2 += '<details class="card sugg-card" style="padding:12px 16px;margin-bottom:10px;"><summary style="cursor:pointer;">' +
         '<div style="display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:10px;justify-content:space-between;width:calc(100% - 24px);vertical-align:top;">' +
           '<div><span class="tag mono">#' + (i + 1) + '</span> <button type="button" class="link-btn" style="font-size:17px;font-weight:600;" data-action="open-passport" data-life="' + L.esc(s.life) + '">' + L.esc(s.name) + '</button>' +
-            (s.yours ? ' <span class="tag">Your stallion</span>' : s.partner ? ' <span class="tag" title="A stallion of your breeding partner ' + L.esc(s.partner) + '">Partner</span>' + (s.unlisted ? ' <span class="tag" title="No stud fee or semen is saved for him">No fee saved</span>' : '') : s.unlisted ? ' <span class="tag" title="No stud fee or semen is saved for him">No fee saved</span>' : '') + '</div>' +
+            limitTag + (s.yours ? ' <span class="tag">Your stallion</span>' : s.partner ? ' <span class="tag" title="A stallion of your breeding partner ' + L.esc(s.partner) + '">Partner</span>' + (s.unlisted ? ' <span class="tag" title="No stud fee or semen is saved for him">No fee saved</span>' : '') : s.unlisted ? ' <span class="tag" title="No stud fee or semen is saved for him">No fee saved</span>' : '') + '</div>' +
           '<div class="mono" style="font-size:15px;">' + (s.estBT != null ? 'Foal BT ~<strong>' + s.estBT + '</strong>' : 'Avg GP <strong>' + s.gp + '</strong>') + ' <button type="button" class="btn btn-sm" data-action="calc-open" data-mare="' + L.esc(life) + '" data-stallion="' + L.esc(s.life) + '">Foal Calculator</button></div>' +
         '</div></summary>' +
         '<ul style="margin:10px 0 0 18px;padding:0;font-size:13.5px;line-height:1.55;">' + s.reasons.map(function (x) { return '<li>' + L.esc(x) + '</li>'; }).join('') + '</ul>' +
@@ -2136,8 +2139,23 @@
     }
     var toggleBar = '<div style="display:flex;gap:8px;margin:0 0 10px;"><button type="button" class="btn btn-sm" data-action="sugg-expand-all">Expand all</button><button type="button" class="btn btn-sm" data-action="sugg-collapse-all">Close all</button></div>';
     html += toggleBar;
-    if (r.mine && r.mine.length) html += '<h3 style="margin:14px 0 8px;">Your stallions \u2014 top ' + r.mine.length + '</h3>' + suggestionCards(r.mine);
-    if (r.others && r.others.length) html += '<h3 style="margin:14px 0 8px;">Other players\u2019 stallions saved in the ledger \u2014 best crosses</h3><p class="notes-line" style="margin:0 0 8px;">Ones marked <em>No fee saved</em> are stallions you have opened but whose stud fee or semen price is not saved, so they may not be at stud.</p>' + suggestionCards(r.others);
+    var othersNote = '<p class="notes-line" style="margin:0 0 8px;">Ones marked <em>No fee saved</em> are stallions you have opened but whose stud fee or semen price is not saved, so they may not be at stud.</p>';
+    if (r.split) {
+      // two lists a side: the stallions that keep your Horses to limit out of the foal, and the ones that do not
+      var side = function (title, groups, lead) {
+        if (!groups.clean.length && !groups.hit.length && !groups.unknown.length) return '';
+        var h = '<h3 style="margin:18px 0 8px;">' + title + '</h3>' + lead;
+        h += '<h4 style="margin:10px 0 8px;">\u2713 Clean pedigree</h4>' + (groups.clean.length ? suggestionCards(groups.clean) : '<p class="notes-line" style="margin:0 0 10px;">None of the matches here is clean.</p>');
+        if (groups.hit.length) h += '<h4 style="margin:14px 0 8px;">\u26A0 Has a horse you want to limit</h4>' + suggestionCards(groups.hit);
+        if (groups.unknown.length) h += '<h4 style="margin:14px 0 8px;">Can\u2019t tell yet \u2014 parents not saved</h4>' + suggestionCards(groups.unknown);
+        return h;
+      };
+      html += side('Your stallions', r.split.mine, '') + side('Other players\u2019 stallions saved in the ledger', r.split.others, othersNote);
+    } else {
+      html += '<p class="notes-line" style="margin:0 0 8px;">Add overused horses to <em>Horses to limit</em> and the stallions are split into clean pedigrees and the rest.</p>';
+      if (r.mine && r.mine.length) html += '<h3 style="margin:14px 0 8px;">Your stallions \u2014 top ' + r.mine.length + '</h3>' + suggestionCards(r.mine);
+      if (r.others && r.others.length) html += '<h3 style="margin:14px 0 8px;">Other players\u2019 stallions saved in the ledger \u2014 best crosses</h3>' + othersNote + suggestionCards(r.others);
+    }
     return html + '<div style="margin-top:14px;">' + toggleBar + '</div>';
   }
 
@@ -2825,8 +2843,8 @@
     var html = '<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:18px;">';
     html += '<div class="an-card"><h3>Foals due</h3>' + (due.length ? due.map(function (f) {
       return '<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:6px 0;"><span><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(f.life) + '">' + L.esc(f.name) + '</button>' + (f.stallion ? ' <span class="sub">by ' + L.esc(f.stallion) + '</span>' : '') + '</span>' +
-        '<span class="mono" style="' + (f.days != null && f.days <= 3 ? 'color:var(--warn);font-weight:600;' : '') + '">' + L.esc(f.due || 'due date not read yet') + '</span></div>';
-    }).join('') : '<p class="notes-line" style="margin:0;">No mares in foal right now.</p>') + '</div>';
+        '<span class="mono" style="' + (f.days != null && f.days <= 3 ? 'color:var(--warn);font-weight:600;' : '') + '">' + L.esc(f.due || 'due date not read yet') + (f.at ? '<br><strong>' + L.esc(L.foalTimeText(f.at)) + '</strong>' : '') + '</span></div>';
+    }).join('') + (due.some(function (f) { return !f.at; }) ? '<p class="notes-line" style="margin:6px 0 0;">For the time of day, open the <a href="https://v2.horsereality.com/foal-calendar" target="_blank" rel="noopener">Foal Calendar</a> once.</p>' : '<p class="notes-line" style="margin:6px 0 0;">Times are your own local time.</p>') : '<p class="notes-line" style="margin:0;">No mares in foal right now.</p>') + '</div>';
     html += '<div class="an-card"><h3>Mares ready to breed</h3>' + (ready.length ? ready.slice(0, 8).map(function (r) {
       return '<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:6px 0;"><span><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(r.life) + '">' + L.esc(r.name) + '</button></span>' +
         '<span class="sub">' + (r.days == null ? 'never bred' : r.days + ' day' + (r.days === 1 ? '' : 's') + ' since last') + ' <button type="button" class="link-btn" data-action="calc-open" data-mare="' + L.esc(r.life) + '" data-stallion="">pick a stallion \u2192</button></span></div>';

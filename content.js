@@ -384,6 +384,9 @@
     var startKey = ['coveringDate', 'coveredAt', 'inseminationDate', 'inseminatedAt', 'breedingDate', 'startDate', 'startedAt'].find(function (k) { return preg[k]; });
     return {
       deliveryDate: toIsoDate(preg.deliveryDate),
+      // the full times, for the time of day the foal is due
+      deliveryAt: String(preg.deliveryDate || ''),
+      coveredAt: String(preg.coveredDate || ''),
       coveredDate: startKey ? toIsoDate(preg[startKey]) : '',
       status: 'Pregnant' + (foalLabel ? ' (Unborn ' + foalLabel + ')' : ''),
       dueText: preg.deliveryDate ? ('Due ' + formatBirthdate(preg.deliveryDate)) : '',
@@ -2089,7 +2092,7 @@
           if (a.rank && a.of) { var rk = document.createElement('span'); rk.textContent = a.rank + '/' + a.of; rk.style.cssText = 'margin-left:4px;color:#2E3B1F;'; bar.appendChild(rk); }
           box.appendChild(bar);
         }
-        function stud(b) { return b.name + (b.estBT != null ? ' \u00b7 BT ' + b.estBT : ''); }
+        function stud(b) { return b.name + (b.estBT != null ? ' \u00b7 BT ' + b.estBT : '') + (b.limit === 'clean' ? ' \u00b7 clean' : b.limit === 'hit' ? ' \u00b7 \u26A0 limit' : ''); }
         // the best stallion for a free mare is only worked out when her suggestions are opened: it takes long enough to freeze
         // the page, and for a whole herd of mares it did so dozens of times after every visit
         if (a.freeMare) {
@@ -2109,6 +2112,8 @@
           subBox2.textContent = '';
           if (pa.bestOwn) pill('\u2192 Yours: ' + stud(pa.bestOwn), '#2E3B1F', subBox2);
           if (pa.best && !pa.best.yours) pill('\u2192 Other: ' + stud(pa.best) + (pa.best.partner ? ' (partner)' : '') + (pa.best.unlisted ? ' (no fee saved)' : (pa.best.cost ? ' \u00b7 ' + pa.best.cost : '')), '#5B3E8A', subBox2);
+          if (pa.cleanOwn) pill('\u2192 Yours, clean: ' + stud(pa.cleanOwn), '#1E8449', subBox2);
+          if (pa.cleanOther) pill('\u2192 Other, clean: ' + stud(pa.cleanOther), '#1E8449', subBox2);
           if (!pa.bestOwn && !(pa.best && !pa.best.yours)) pill('No stallion suggestion yet', '#6E7260', subBox2);
           syncRanchSugg();
           if (pa.reasons.length) box.title = box.title + '\n\n' + pa.reasons.join('\n');
@@ -4977,6 +4982,49 @@
       });
     });
   }
+  // ---------- foal calendar: the time each foal is due, in the player's own time ----------
+  function annotateFoalCalendar() {
+    if (!/^\/foal-calendar\/?$/.test(location.pathname)) return;
+    var found = {};
+    deepQueryAll('.foal-calendar-table tr').forEach(function (row) {
+      var covered = row.querySelector('.subtitle');
+      var body = Array.prototype.slice.call(row.querySelectorAll('.info-body')).find(function (b) { return /\bDue\s+(on|today|tomorrow)\b/i.test(b.textContent || ''); });
+      if (!covered || !body) return;
+      var at = HRLib.foalTimeFromCalendar(covered.textContent, body.textContent);
+      if (!at) return;
+      var mare = Array.prototype.slice.call(row.querySelectorAll('a[href]')).map(function (a) { return /\/horses\/(\d+)/.exec(a.getAttribute('href')); }).filter(Boolean)[0];
+      if (mare) found[mare[1]] = at;
+      if (body.querySelector('.hr-ledger-foal-time')) return;
+      if (!document.getElementById('hr-ledger-foal-style')) {
+        var style = document.createElement('style');
+        style.id = 'hr-ledger-foal-style';
+        // HR Tools writes the same time itself: then only theirs shows
+        style.textContent = '.hr-ledger-foal-time{display:block;flex-basis:100%;font-size:.85em;font-weight:600;opacity:.8}.hrtk-has-foaling-time .hr-ledger-foal-time{display:none}';
+        document.head.appendChild(style);
+      }
+      var line = document.createElement('span');
+      line.className = 'hr-ledger-foal-time';
+      line.textContent = 'Foals ' + HRLib.foalTimeText(at);
+      body.style.flexWrap = 'wrap';
+      body.appendChild(line);
+    });
+    var lives = Object.keys(found), sig = lives.map(function (l) { return l + ':' + found[l]; }).join(',');
+    if (!lives.length || sig === foalCalendarSaved) return;
+    foalCalendarSaved = sig;
+    HRStorage.getState(function (state) {
+      var times = state.foalTimes || {}, changed = false;
+      lives.forEach(function (l) {
+        if (times[l] && times[l].at === found[l]) return;
+        times[l] = { at: found[l] };
+        changed = true;
+      });
+      if (!changed) return;
+      state.foalTimes = times;
+      HRStorage.setState(state);
+    });
+  }
+  var foalCalendarSaved = '';
+
   function bankTick() {
     if (/^\/bank\b/.test(location.pathname)) { captureBankPage(); injectBankButton(); }
     if (/^\/ridingschool\b/.test(location.pathname)) captureRidingSchool(); else ridingSince = 0;
@@ -4995,6 +5043,7 @@
       return;
     }
     injectLedgerButton(); // put it back if the site's own scripts removed it
+    annotateFoalCalendar();
     injectLimitPill();
     decoratePedigree();
     lstRender();

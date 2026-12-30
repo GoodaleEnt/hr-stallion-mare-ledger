@@ -2570,14 +2570,19 @@
   function partnerAdvice(state, l) {
     var out = { best: null, bestOwn: null, reasons: [] };
     var sg = breedingSuggestions(state, l, 40);
-    var pack = function (t) { return { life: t.life, name: t.name, estBT: t.estBT, conf: t.conf, yours: t.yours, partner: t.partner || '', unlisted: !!t.unlisted, cost: t.yours ? '' : (t.terms && t.terms.summary ? t.terms.summary : 'no fee saved') }; };
+    var pack = function (t) { return { life: t.life, name: t.name, estBT: t.estBT, conf: t.conf, yours: t.yours, partner: t.partner || '', unlisted: !!t.unlisted, cost: t.yours ? '' : (t.terms && t.terms.summary ? t.terms.summary : 'no fee saved'), limit: t.limit || '' }; };
     var mine = sg.mine || [], others = sg.others || [];
     if (!mine.length && !others.length) { if (sg.error !== 'young') out.reasons.push('No stallion suggestion yet (' + (sg.noData ? 'some horses are missing saved data' : 'none available') + ')'); return out; }
     out.bestOwn = mine[0] ? pack(mine[0]) : null;
     // the best-crossing stallion of another player that is saved in the ledger (marked when no fee is known)
     var bestOther = others[0] || null;
     out.best = bestOther ? pack(bestOther) : (mine[0] ? pack(mine[0]) : null);
-    var line = function (t, i) { return '  ' + (i + 1) + '. ' + t.name + (t.partner ? ' (partner)' : '') + ' \u2014 expected foal conformation ' + (t.conf != null ? t.conf : '?') + ', GP ' + Math.round(t.gp) + (t.traitAvg != null ? ', ' + (t.weakTraits || 0) + ' weak traits' : '') + (t.yours ? '' : (t.terms && t.terms.summary ? ' \u00b7 ' + t.terms.summary : ' \u00b7 no stud fee saved')); };
+    // and the best clean one on either side, when the best is not clean
+    if (sg.split) {
+      if (out.bestOwn && out.bestOwn.limit !== 'clean' && sg.split.mine.clean[0]) out.cleanOwn = pack(sg.split.mine.clean[0]);
+      if (out.best && out.best.limit !== 'clean' && sg.split.others.clean[0]) out.cleanOther = pack(sg.split.others.clean[0]);
+    }
+    var line = function (t, i) { return '  ' + (i + 1) + '. ' + t.name + (t.partner ? ' (partner)' : '') + (t.limit === 'clean' ? ' (clean pedigree)' : t.limit === 'hit' ? ' (has ' + t.limitNames + ')' : '') + ' \u2014 expected foal conformation ' + (t.conf != null ? t.conf : '?') + ', GP ' + Math.round(t.gp) + (t.traitAvg != null ? ', ' + (t.weakTraits || 0) + ' weak traits' : '') + (t.yours ? '' : (t.terms && t.terms.summary ? ' \u00b7 ' + t.terms.summary : ' \u00b7 no stud fee saved')); };
     if (mine.length) { out.reasons.push('YOUR STALLIONS (top ' + mine.length + ')'); mine.forEach(function (t, i) { out.reasons.push(line(t, i)); }); }
     if (others.length) { out.reasons.push('OTHER PLAYERS\u2019 STALLIONS SAVED IN THE LEDGER (top ' + others.length + ')'); others.forEach(function (t, i) { out.reasons.push(line(t, i)); }); }
     var top = bestOther || mine[0];
@@ -2760,6 +2765,25 @@
     // your own stallions and other players' stallions, each ranked on its own
     out.mine = list.filter(function (x) { return x.yours; }).slice(0, 5);
     out.others = list.filter(function (x) { return !x.yours; }).slice(0, 5);
+    // with a Horses to limit list, the best matches again, split by whether one of those horses is in his pedigree
+    if (limitList(state).length) {
+      var parents = pedIndex(state).parents;
+      list.forEach(function (it) {
+        var sum = limitSummary(state, it.life);
+        it.limit = sum.rows.length || sum.self ? 'hit' : parents[it.life] ? 'clean' : 'unknown';
+        it.limitPartial = !sum.complete;
+        if (it.limit === 'hit') it.limitNames = (sum.self ? ['he is one himself'] : []).concat(sum.rows.map(function (w) { return w.ref + (w.n > 1 ? ' \u00d7' + w.n : ''); })).join(', ');
+        it.reasons.push(it.limit === 'hit' ? 'Horses to limit in his pedigree: ' + it.limitNames
+          : it.limit === 'clean' ? 'None of your Horses to limit in his saved pedigree' + (it.limitPartial ? ' (some ancestors are not traced yet)' : '')
+            : 'His parents are not saved, so your Horses to limit cannot be checked');
+      });
+      var split = function (yours) {
+        var side = list.filter(function (x) { return !!x.yours === yours; }), groups = {};
+        ['clean', 'hit', 'unknown'].forEach(function (k) { groups[k] = side.filter(function (x) { return x.limit === k; }).slice(0, 5); });
+        return groups;
+      };
+      out.split = { mine: split(true), others: split(false) };
+    }
     return out;
   }
 
@@ -5114,6 +5138,71 @@
     if (/tomorrow/i.test(t)) return 1;
     return null;
   }
+  // ---------- the time a foal is due (the rule HRToolkit uses) ----------
+  // Horse Reality runs on Amsterdam time. A foal arrives at a time of day set by the covering: the covering time rounded
+  // down to the half hour, plus 16.5 hours, on the due date (exactly midnight means the end of that date).
+  var SERVER_TZ = 'Europe/Amsterdam';
+  var serverClock = null;
+  function serverParts(ms) {
+    serverClock = serverClock || new Intl.DateTimeFormat('en-US', { timeZone: SERVER_TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    var p = {};
+    serverClock.formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = Number(x.value); });
+    return { y: p.year, m: p.month - 1, d: p.day, h: p.hour % 24, min: p.minute };
+  }
+  function serverToUtc(y, m, d, min) {
+    var wall = Date.UTC(y, m, d, 0, min);
+    function offset(t) { var p = serverParts(t); return Date.UTC(p.y, p.m, p.d, p.h, p.min) - t; }
+    return wall - offset(wall - offset(wall));
+  }
+  function foalTimeFor(y, m, d, coveredHour, coveredMin) {
+    var min = (Math.floor((coveredHour * 60 + coveredMin) / 30) * 30 + 990) % 1440;
+    return serverToUtc(y, m, d, min || 1440);
+  }
+  // from the saved passport: the delivery time itself, or the delivery date plus the covering time. null if neither says.
+  function foalTimeFromPregnancy(preg) {
+    var at = Date.parse((preg && preg.deliveryAt) || '');
+    if (isNaN(at)) return null;
+    var due = serverParts(at);
+    if (due.h || due.min) return at;
+    var covered = Date.parse(preg.coveredAt || '');
+    if (isNaN(covered)) return null;
+    var c = serverParts(covered);
+    return foalTimeFor(due.y, due.m, due.d, c.h, c.min);
+  }
+  // from a foal calendar row: "Covered on Dec 14 at 17:06 by ..." and "Due on Sun, 03 Jan" or "Due today / tomorrow"
+  function foalTimeFromCalendar(coveredText, dueText, now) {
+    var c = /Covered on\s+[A-Za-z]+\.?\s+\d{1,2}\s+at\s+(\d{1,2}):(\d{2})/i.exec(coveredText || '');
+    if (!c || +c[1] > 23 || +c[2] > 59) return null;
+    now = now || Date.now();
+    var today = serverParts(now), y, m, d;
+    var rel = /Due\s+(today|tomorrow)\b/i.exec(dueText || ''), on = /Due on\s+[A-Za-z]+\.?,?\s*(\d{1,2})\s+([A-Za-z]{3})/i.exec(dueText || '');
+    if (on) {
+      d = +on[1];
+      m = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(on[2].toLowerCase());
+      if (m < 0) return null;
+      // the page leaves the year out: take the one that puts the date closest to now
+      y = [today.y - 1, today.y, today.y + 1].sort(function (a, b) { return Math.abs(Date.UTC(a, m, d) - now) - Math.abs(Date.UTC(b, m, d) - now); })[0];
+    } else if (rel) {
+      y = today.y; m = today.m; d = today.d + (rel[1].toLowerCase() === 'tomorrow' ? 1 : 0);
+    } else return null;
+    return foalTimeFor(y, m, d, +c[1], +c[2]);
+  }
+  // "about 9:30 AM, Thu, Dec 31" in the player's own time zone
+  function foalTimeText(at) {
+    var t = new Date(at);
+    return 'about ' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ', ' + t.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  // the foal time the ledger knows for a mare: read from the foal calendar, else worked out from her saved page. A time
+  // that is long past (or too far ahead) belongs to another pregnancy.
+  function foalTimeOf(state, life) {
+    var seen = state.foalTimes && state.foalTimes[life], info = state.horseInfo && state.horseInfo[life];
+    var times = [seen && seen.at, foalTimeFromPregnancy(info && info.pregnancy)];
+    for (var i = 0; i < times.length; i++) {
+      if (times[i] && times[i] > Date.now() - 2 * DAY_MS && times[i] < Date.now() + 20 * DAY_MS) return times[i];
+    }
+    return null;
+  }
+
   function foalsDue(state) {
     var out = [];
     ownedHorses(state).forEach(function (h) {
@@ -5125,7 +5214,7 @@
         var cv = coveringOf(state, h.lifeNumber), w = cv && dueWindow(cv.at, cv.dateOnly);
         if (w) { dueText = 'about ' + dueWindowText(w); days = Math.max(0, Math.ceil((w.from - Date.now()) / DAY_MS)); estimated = true; }
       }
-      out.push({ life: h.lifeNumber, name: h.info.name || ('#' + h.lifeNumber), due: dueText, days: days, stallion: st.stallion, estimated: estimated });
+      out.push({ life: h.lifeNumber, name: h.info.name || ('#' + h.lifeNumber), due: dueText, days: days, stallion: st.stallion, estimated: estimated, at: foalTimeOf(state, h.lifeNumber) });
     });
     return out.sort(function (a, b) { return (a.days == null ? 999 : a.days) - (b.days == null ? 999 : b.days); });
   }
@@ -6245,6 +6334,9 @@
     coveringLooksFailed: coveringLooksFailed,
     coveringSuperseded: coveringSuperseded,
     coveredAtOf: coveredAtOf,
+    foalTimeFromPregnancy: foalTimeFromPregnancy,
+    foalTimeFromCalendar: foalTimeFromCalendar,
+    foalTimeText: foalTimeText,
     settleCoverings: settleCoverings,
     foalAgeInfo: foalAgeInfo,
     fmtTime: fmtTime,

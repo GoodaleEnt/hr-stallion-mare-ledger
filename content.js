@@ -1868,6 +1868,39 @@
       HRStorage.setState(state, function () { showToast('HR Ledger: ' + changed + ' horse' + (changed === 1 ? '' : 's') + ' updated from the ranch page (age, scores, tags)'); });
     });
   }
+  // ---- ranch page (and its View all): the picture on each card ----
+  // Each card already shows the horse's picture, so it is saved from there: no page to open and nothing to ask the game
+  // for. A mare with her foal shows both, so the foal's card takes the foal's and any other card the other one.
+  function scrapeRanchPictures() {
+    var seen = [];
+    document.querySelectorAll('li.horse-item[data-horse]').forEach(function (li) {
+      var own = li.classList.contains('is_foal') ? '.horse-image.is-foal' : '.horse-image:not(.is-foal)';
+      var img = li.querySelector(own + ' img[src*="horse-img.horsereality.com/"]') || li.querySelector('.horse-image img[src*="horse-img.horsereality.com/"]');
+      // the card's picture is the small size; the same one is there in the size the ledger uses
+      var url = img && pictureLink(img.getAttribute('src').replace('/medium/', '/large/'));
+      if (url) seen.push({ life: li.getAttribute('data-horse'), url: url });
+    });
+    if (!seen.length) return;
+    var wants = function (state, s) {
+      var info = state.horseInfo && state.horseInfo[s.life];
+      return !!info && info.imageSrc !== s.url || !!info && !info.imageUrl && (!info.imageStored || !!info.imageLost);
+    };
+    HRStorage.peekState(function (now) {
+      if (!seen.some(function (s) { return wants(now, s); })) return;
+      HRStorage.getState(function (state) {
+        var changed = 0;
+        seen.forEach(function (s) {
+          if (!wants(state, s)) return;
+          var info = state.horseInfo[s.life];
+          info.imageUrl = s.url; info.imageSrc = s.url; info.imageYoung = HRLib.isYoungInfo(info);
+          delete info.imageStored; delete info.imageLost; delete info.imageTried;
+          (state.stallions || []).forEach(function (sr) { if (String(sr.lifeNumber) === String(s.life)) sr.imageUrl = s.url; });
+          changed++;
+        });
+        if (changed) HRStorage.setState(state, function () { showToast('HR Ledger: ' + changed + ' picture' + (changed === 1 ? '' : 's') + ' saved from this page'); });
+      });
+    });
+  }
   var ranchTimers = [], ranchObserver = null, ranchDebounce = null;
   // ---- breeding suggestions on the ranch cards are collapsed until you open them ----
   // Each free mare's card has a "Breeding suggestions" toggle; Expand all / Close all buttons sit above and below the horses.
@@ -2097,11 +2130,11 @@
   }
   function scheduleRanch() {
     ranchTimers.forEach(clearTimeout);
-    ranchTimers = [2000].map(function (ms) { return setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(renderRanchAdvice); whenIdle(renderRanchLimitPills); }, ms); });
+    ranchTimers = [2000].map(function (ms) { return setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(scrapeRanchPictures); whenIdle(renderRanchAdvice); whenIdle(renderRanchLimitPills); }, ms); });
     var grid = document.querySelector('ul.horse-grid, ul.horses');
     if (grid && !ranchObserver) {
       // the list can be redrawn (filters, search): watch its direct children only, so adding our block never retriggers it
-      ranchObserver = new MutationObserver(function () { clearTimeout(ranchDebounce); ranchDebounce = setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(renderRanchAdvice); whenIdle(renderRanchLimitPills); }, 900); });
+      ranchObserver = new MutationObserver(function () { clearTimeout(ranchDebounce); ranchDebounce = setTimeout(function () { whenIdle(scrapeRanchAges); whenIdle(scrapeRanchPictures); whenIdle(renderRanchAdvice); whenIdle(renderRanchLimitPills); }, 900); });
       ranchObserver.observe(grid, { childList: true });
     }
   }

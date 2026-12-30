@@ -1005,7 +1005,7 @@
       // the picture is already saved: do not write it again on every visit, unless the site's
       // picture is a different one now (a horse that has grown up gets a new picture), the saved one was taken while
       // the horse was young and it no longer is, or it was saved before the ledger noted where it came from
-      if (cur && (cur.imageStored || cur.imageUrl) && cur.imageSrc === horseInfo.imageUrl && !(cur.imageYoung && !HRLib.isYoungInfo(cur))) return;
+      if (cur && !(cur.imageLost && !cur.imageUrl) && (cur.imageStored || cur.imageUrl) && cur.imageSrc === horseInfo.imageUrl && !(cur.imageYoung && !HRLib.isYoungInfo(cur))) return;
       fetchHorseImageNow(stallionId, horseInfo);
     });
   }

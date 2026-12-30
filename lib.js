@@ -885,11 +885,12 @@
     var ignored = (state && state.settings && state.settings.ignored) || {}, mine = [], others = [];
     Object.keys((state && state.horseInfo) || {}).forEach(function (life) {
       var info = state.horseInfo[life];
-      if (!info || ignored[life] || isYoungInfo(info)) return;
+      var lost = !!info && !!info.imageLost && !info.imageUrl; // said to be saved, but there is no picture here
+      if (!info || ignored[life] || (isYoungInfo(info) && !lost)) return;
       if (info.imageTried && Date.now() - info.imageTried < PIC_RETRY_MS) return;
       var own = !!me && String(info.ownerName || '').trim().toLowerCase() === me;
       var has = !!(info.imageStored || info.imageUrl);
-      if (own ? (!has || !info.imageSrc || info.imageYoung) : (has && (!info.imageSrc || info.imageYoung))) (own ? mine : others).push(life);
+      if (lost || (own ? (!has || !info.imageSrc || info.imageYoung) : (has && (!info.imageSrc || info.imageYoung)))) (own ? mine : others).push(life);
     });
     return mine.concat(others).slice(0, limit || 1000000);
   }
@@ -1080,7 +1081,7 @@
   // syncs. Every browser merges what it finds there with its own data, record by record and field by field, and remembers what
   // the merged result looked like (the "base") so it can tell who changed what next time. Horses, stallions and breeding
   // records are matched by life number or name and date, not by the random ids each browser made up for itself.
-  var SYNC_DEVICE_FIELDS = { imageUrl: 1, imageStored: 1, imageTried: 1, foalImageUrl: 1, foalImageStored: 1 }; // never taken from another browser
+  var SYNC_DEVICE_FIELDS = { imageUrl: 1, imageStored: 1, imageLost: 1, imageTried: 1, foalImageUrl: 1, foalImageStored: 1 }; // never taken from another browser
   var SYNC_IDENT_FIELDS = { id: 1, createdAt: 1 };                                                              // kept from this browser's own copy
   var SYNC_SKIP_SETTINGS = { lastBackupAt: 1, lastSyncAt: 1 };
   var SYNC_SEP = '\u0001';

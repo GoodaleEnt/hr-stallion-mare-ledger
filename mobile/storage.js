@@ -30,6 +30,12 @@
     if (!state.horseMeta) state.horseMeta = {};
     if (!state.settings) state.settings = { autoDeleteRetired: false, myUsername: '' };
     if (state.settings.myUsername == null) state.settings.myUsername = '';
+    // A ledger brought over from the extension can say a picture is saved when this build has none (the extension keeps
+    // them apart, and restoring drops them). Mark those, so they are fetched again.
+    Object.keys(state.horseInfo).forEach(function (l) {
+      var info = state.horseInfo[l];
+      if (info && info.imageStored && !info.imageUrl) info.imageLost = true;
+    });
     return state;
   }
   function getState(cb) {

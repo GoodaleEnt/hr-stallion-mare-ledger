@@ -1558,7 +1558,7 @@
         html += '<div class="card stallion-card' + goalClass(s.lifeNumber) + '" data-action="open-stallion" data-id="' + s.id + '">' +
           goalStripHtml(s.lifeNumber) + preferredGeneTagHtml(s.lifeNumber) + replaceTagHtml(s.lifeNumber) +
           (s.status && s.status !== 'Active' ? '<span class="pill corner-badge ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') +
-          (s.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(s.imageUrl) + '" alt="">', s.lifeNumber) : '') +
+          (horsePictureUrl(s.lifeNumber) || s.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(horsePictureUrl(s.lifeNumber) || s.imageUrl) + '" alt="">', s.lifeNumber) : '') +
           '<h3>' + L.esc(s.name) + '</h3>' +
           (s.lifeNumber ? '<div class="lifenum mono">#' + L.esc(s.lifeNumber) + ' ' + hrLinkHtml(s.lifeNumber) + '</div>' : '') +
           '<div class="meta">' + L.esc([s.breed, s.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +

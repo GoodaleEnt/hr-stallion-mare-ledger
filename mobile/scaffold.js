@@ -310,7 +310,8 @@
     '.bank-col span{ flex:1; max-width:18px; border-radius:4px 4px 0 0; }',
     '.bank-axis{ display:flex; gap:6px; font-size:10px; color:var(--text-muted); margin-top:3px; }',
     '.bank-axis span{ flex:1; min-width:0; white-space:nowrap; }',
-    '@media (max-width:640px){ .tabs{ flex-wrap:wrap; width:auto; } .bank-chart, .bank-axis{ gap:1px; } .bank-col{ gap:0; } .bank-axis span{ font-size:8.5px; } }'
+    '@media (max-width:640px){ .tabs{ flex-wrap:wrap; width:auto; } .bank-chart, .bank-axis{ gap:1px; } .bank-col{ gap:0; } .bank-axis span{ font-size:8.5px; } }',
+    'header.top{ padding-right:100px; }'
   ].join('\n');
 
   // Rewrites every selector in a freshly-inserted stylesheet to be scoped
@@ -359,6 +360,10 @@
   dashboardStyleEl.textContent = DASHBOARD_CSS;
   document.head.appendChild(dashboardStyleEl);
   scopeStylesheet(dashboardStyleEl, '#' + OVERLAY_ID);
+  // Horse Reality's own styles (headings, labels, buttons, tables...) also reach into the overlay and left titles dark on
+  // the dark background. Put everything inside it back to the browser's defaults first: this rule outranks the site's
+  // selectors, and every dashboard rule outranks it (it comes first, and :where adds no weight). Drawings are left alone.
+  if (dashboardStyleEl.sheet) dashboardStyleEl.sheet.insertRule('#' + OVERLAY_ID + ' :where(*:not(svg, svg *)){ all:revert; }', 0);
 
   // --- overlay container + #app mount point + close control ---------------
   var container = document.createElement('div');
@@ -373,7 +378,16 @@
     'border-radius:9px', 'padding:8px 14px', 'font:14px "IBM Plex Sans",system-ui,sans-serif',
     'font-weight:500', 'cursor:pointer', 'box-shadow:var(--shadow)'
   ].join(';');
-  closeBtn.addEventListener('click', function () { container.style.display = 'none'; });
+  closeBtn.addEventListener('click', function () { showOverlay(false); });
+  // the page behind stays still while the ledger is open, so there is only one scrollbar
+  var pageOverflow = '';
+  function showOverlay(on) {
+    var root = document.documentElement;
+    if (on === (container.style.display !== 'none')) return;
+    if (on) { pageOverflow = root.style.overflow; root.style.overflow = 'hidden'; }
+    else root.style.overflow = pageOverflow;
+    container.style.display = on ? 'block' : 'none';
+  }
 
   var app = document.createElement('div');
   app.className = 'wrap';
@@ -384,9 +398,9 @@
   (document.body || document.documentElement).appendChild(container);
 
   window.HRMobileOverlay = {
-    show: function () { container.style.display = 'block'; },
-    hide: function () { container.style.display = 'none'; },
-    toggle: function () { container.style.display = (container.style.display === 'none') ? 'block' : 'none'; },
+    show: function () { showOverlay(true); },
+    hide: function () { showOverlay(false); },
+    toggle: function () { showOverlay(container.style.display === 'none'); },
     isOpen: function () { return container.style.display !== 'none'; }
   };
 })();

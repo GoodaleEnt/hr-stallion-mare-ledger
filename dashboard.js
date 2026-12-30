@@ -680,6 +680,188 @@
     if (detailsSig(ds.length) !== saved.sig) return;
     Array.prototype.forEach.call(ds, function (x, i) { if (saved.opens[i] && !x.open) x.open = true; else if (!saved.opens[i] && x.open) x.open = false; });
   }
+  // ---------- Bank: balance, where the money goes, history and chore reminders (see lib.js "bank") ----------
+  var bankUi = { period: '30', currency: 'HRC', cat: '', dir: '', q: '', page: 0 };
+  var BANK_PERIODS = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last 12 months'], ['all', 'Everything saved']];
+  var BANK_PAGE = 50;
+  function bankOff() { return state.bank && state.bank.now && state.bank.now.offset; }
+  function bankNum(n) { return Math.round(n).toLocaleString('en-US').replace(/,/g, ' '); }
+  function bankShort(n) { return n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'k' : String(Math.round(n)); }
+  function bankFrom() { return bankUi.period === 'all' ? '' : L.bankDay(Date.now() - (Number(bankUi.period) - 1) * 86400000, bankOff()); }
+  function bankAgo(ms) {
+    var min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    return min < 2 ? 'just now' : min < 90 ? min + ' minutes ago' : min < 2160 ? Math.round(min / 60) + ' hours ago' : Math.round(min / 1440) + ' days ago';
+  }
+  function bankIn(ms) {
+    var min = Math.ceil((ms - Date.now()) / 60000);
+    return min < 60 ? min + ' min' : min < 2880 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : Math.round(min / 1440) + ' days';
+  }
+  function bankTile(label, value, cls) { return '<div class="stat-tile"><div class="num' + (cls ? ' ' + cls : '') + '">' + value + '</div><div class="label">' + label + '</div></div>'; }
+  function bankMeter(label, have, goal, over) {
+    var pct = Math.min(100, Math.round(have / goal * 100)), bad = over && have > goal;
+    return '<div class="bank-meter"><div class="bank-meter-head"><span>' + label + '</span><span class="mono">' + bankNum(have) + ' / ' + bankNum(goal) + (bad ? ' \u00b7 over by ' + bankNum(have - goal) : '') + '</span></div>' +
+      '<div class="bank-track"><div class="bank-fill' + (bad ? ' over' : '') + '" style="width:' + pct + '%"></div></div></div>';
+  }
+  function bankAccountHtml() {
+    var now = state.bank && state.bank.now, set = state.settings;
+    if (!now) return '<div class="an-card" style="margin-bottom:14px;"><h3>Your account</h3><p class="notes-line" style="margin:0;">Open your <a href="https://v2.horsereality.com/bank" target="_blank" rel="noopener">bank page on Horse Reality</a> once and your balance shows here.</p></div>';
+    var html = '<div class="stats-bar" style="margin-bottom:6px;">' + bankTile('Balance (HRC)', bankNum(now.balance)) + bankTile('Savings', bankNum(now.savings)) + bankTile('Total', bankNum(now.total)) +
+      (now.rate != null ? bankTile('Interest a day at ' + now.rate + '%', '+' + bankNum(now.savings * now.rate / 100)) : '') +
+      (now.other ? bankTile('Delta / Foundation / Wildlife', bankNum(now.other.DP) + ' / ' + bankNum(now.other.FT) + ' / ' + bankNum(now.other.WT), 'multi') : '') + '</div>' +
+      '<p class="notes-line" style="margin:0 0 14px;">Read from your bank page ' + bankAgo(now.capturedAt) + '.</p>';
+    var goal = Number(set.bankGoal) || 0, budget = Number(set.bankBudget) || 0;
+    var month = L.bankSummary(L.bankList(state), { from: L.bankDay(Date.now(), bankOff()).slice(0, 8) + '01' });
+    html += '<details class="an-card" style="margin-bottom:14px;"' + (goal || budget ? ' open' : '') + '><summary><strong>Savings goal and monthly budget</strong></summary>' +
+      (goal ? bankMeter('Savings goal', now.savings, goal, false) : '') + (budget ? bankMeter('Spent this month', month.spent, budget, true) : '') +
+      '<div class="bank-controls" style="margin:10px 0 0;"><label>Savings goal <input type="number" min="0" step="1000" data-action="bank-goal" value="' + (goal || '') + '"></label>' +
+      '<label>Monthly spending budget <input type="number" min="0" step="1000" data-action="bank-budget" value="' + (budget || '') + '"></label></div></details>';
+    return html;
+  }
+  function bankRemindersHtml() {
+    var r = L.bankReminders(state), list = L.reminderList(state, Date.now());
+    var box = function (key, label, on) { return '<label class="settings-toggle"><input type="checkbox" data-action="bank-rem-toggle" data-key="' + key + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; };
+    var html = '<div class="an-card" style="margin-bottom:18px;"><h3>Reminders</h3>';
+    if (!list.length) html += '<p class="notes-line" style="margin:0 0 8px;">All off. Switch on the ones you want.</p>';
+    list.slice().sort(function (a, b) { return a.readyAt - b.readyAt; }).forEach(function (x) {
+      html += '<div class="bank-rem"><div><strong>' + L.esc(x.name) + '</strong><div class="sub">' + (x.due ? '<span class="bank-due">\u25cf Due now</span>' : 'Ready in ' + bankIn(x.readyAt)) + (x.note ? ' \u00b7 ' + L.esc(x.note) : '') + '</div></div><div class="bank-rem-acts">' +
+        (x.url && L.safeUrl(x.url) ? '<a class="btn btn-sm" style="text-decoration:none;" href="' + L.esc(L.safeUrl(x.url)) + '" target="_blank" rel="noopener">Open</a>' : '') +
+        (x.custom ? '<button type="button" class="btn btn-sm" data-action="bank-rem-done" data-id="' + L.esc(x.id) + '">Done</button><button type="button" class="btn btn-sm btn-ghost" data-action="bank-rem-del" data-id="' + L.esc(x.id) + '" aria-label="Remove ' + L.esc(x.name) + '">Remove</button>' : '') +
+        '</div></div>';
+    });
+    html += '<div class="bank-controls" style="margin:10px 0 0;">' + box('riding', 'Riding School', r.riding) + box('interest', 'Daily savings interest', r.interest) + box('banner', 'Also show due reminders on Horse Reality pages', r.banner) + '</div>';
+    html += '<form class="bank-controls" data-action="bank-rem-add" style="margin:10px 0 0;"><input type="text" name="name" placeholder="Your own reminder" aria-label="Reminder name" required maxlength="60">' +
+      '<label>every <input type="number" name="hours" min="1" max="2160" value="24" required> hours</label><button type="submit" class="btn btn-sm">Add</button>';
+    L.REMINDER_PRESETS.forEach(function (p, i) {
+      if (!r.custom.some(function (c) { return c.name === p.name; })) html += '<button type="button" class="btn btn-sm btn-ghost" data-action="bank-rem-preset" data-i="' + i + '">+ ' + L.esc(p.name) + '</button>';
+    });
+    return html + '</form></div>';
+  }
+  // income and spending side by side, by day, week or month depending on how long the stretch is
+  function bankChartHtml(sum) {
+    if (!sum.first) return '';
+    var from = bankFrom() || sum.first, start = Date.parse(from + 'T00:00:00Z'), end = Date.parse(L.bankDay(Date.now(), bankOff()) + 'T00:00:00Z');
+    var days = Math.round((end - start) / 86400000) + 1, unit = days <= 31 ? 'day' : days <= 183 ? 'week' : 'month';
+    function keyOf(day) {
+      if (unit === 'day') return day;
+      if (unit === 'month') return day.slice(0, 7);
+      var d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10);
+    }
+    var keys = [], at = {};
+    for (var t = start; t <= end; t += 86400000) {
+      var k = keyOf(new Date(t).toISOString().slice(0, 10));
+      if (!at[k]) { at[k] = { income: 0, spent: 0 }; keys.push(k); }
+    }
+    Object.keys(sum.byDay).forEach(function (day) { var b = at[keyOf(day)]; if (b) { b.income += sum.byDay[day].income; b.spent += sum.byDay[day].spent; } });
+    var max = keys.reduce(function (m, k) { return Math.max(m, at[k].income, at[k].spent); }, 0);
+    if (!max) return '';
+    var label = function (k) { return unit === 'month' ? k : k.slice(8) + '/' + k.slice(5, 7); };
+    var every = Math.ceil(keys.length / 10);
+    return '<div class="an-card" style="margin-bottom:14px;"><h3>Income and spending by ' + unit + '</h3>' +
+      '<div class="bank-legend"><span><i class="bank-in"></i>Income</span><span><i class="bank-out"></i>Spending</span><span class="sub">Tallest bar: ' + bankNum(max) + '</span></div>' +
+      '<div class="bank-chart">' + keys.map(function (k) {
+        var b = at[k], tip = (unit === 'week' ? 'Week of ' : '') + label(k) + ': income ' + bankNum(b.income) + ', spending ' + bankNum(b.spent);
+        return '<div class="bank-col" tabindex="0" title="' + tip + '" aria-label="' + tip + '"><span class="bank-in" style="height:' + (b.income / max * 100) + '%"></span><span class="bank-out" style="height:' + (b.spent / max * 100) + '%"></span></div>';
+      }).join('') + '</div><div class="bank-axis">' + keys.map(function (k, i) { return '<span>' + (i % every ? '' : label(k)) + '</span>'; }).join('') + '</div></div>';
+  }
+  function bankCatsHtml(title, by, total, cls, empty) {
+    var keys = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
+    var html = '<div class="an-card"><h3>' + title + '</h3>';
+    if (!keys.length) return html + '<p class="notes-line" style="margin:0;">' + empty + '</p></div>';
+    keys.forEach(function (k) {
+      html += '<button type="button" class="bank-cat" data-action="bank-cat-pick" data-cat="' + k + '" title="Show these in the history below"><span class="bank-cat-head"><span>' + L.esc(L.BANK_CATS[k]) + '</span><span class="mono">' + bankNum(by[k]) + ' \u00b7 ' + Math.round(by[k] / total * 100) + '%</span></span>' +
+        '<span class="bank-track"><span class="bank-fill ' + cls + '" style="width:' + (by[k] / by[keys[0]] * 100) + '%"></span></span></button>';
+    });
+    return html + '</div>';
+  }
+  function bankStatementHtml(list) {
+    var months = {};
+    list.forEach(function (x) { if (x.currency === bankUi.currency) months[x.date.slice(0, 7)] = 1; });
+    var keys = Object.keys(months).sort().reverse().slice(0, 12);
+    if (!keys.length) return '';
+    return '<div class="an-card" style="margin-bottom:14px;overflow-x:auto;"><h3>Monthly statement</h3><table class="an-table"><thead><tr><th>Month</th><th class="num">In</th><th class="num">Out</th><th class="num">Net</th><th class="num">Put into savings</th></tr></thead><tbody>' +
+      keys.map(function (m) {
+        var s = L.bankSummary(list, { currency: bankUi.currency, from: m + '-01', to: m + '-31' }), net = s.income - s.spent;
+        return '<tr><td>' + m + '</td><td class="num">' + bankNum(s.income) + '</td><td class="num">' + bankNum(s.spent) + '</td><td class="num">' + (net < 0 ? '\u2212' : '+') + bankNum(Math.abs(net)) + '</td><td class="num">' + bankNum(s.deposited - s.withdrawn) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function bankFiltered(list) {
+    var q = bankUi.q.trim().toLowerCase(), from = bankFrom();
+    return list.filter(function (x) {
+      return x.currency === bankUi.currency && (!from || x.date >= from) && (!bankUi.cat || x.cat === bankUi.cat) && (!bankUi.dir || x.dir === bankUi.dir) && (!q || x.desc.toLowerCase().indexOf(q) > -1);
+    });
+  }
+  function bankRowsHtml(list) {
+    var rows = bankFiltered(list), pages = Math.max(1, Math.ceil(rows.length / BANK_PAGE));
+    bankUi.page = Math.min(bankUi.page, pages - 1);
+    if (!rows.length) return '<p class="notes-line" style="margin:8px 0 0;">No transactions match.</p>';
+    return '<div style="overflow-x:auto;"><table class="an-table"><thead><tr><th>Date (HR time)</th><th>Category</th><th>Description</th><th class="num">Amount</th></tr></thead><tbody>' +
+      rows.slice(bankUi.page * BANK_PAGE, (bankUi.page + 1) * BANK_PAGE).map(function (x) {
+        return '<tr><td class="mono" style="white-space:nowrap;">' + L.esc(x.date) + ' ' + L.esc(x.time) + '</td><td>' + L.esc(L.BANK_CATS[x.cat]) + '</td><td>' + L.esc(x.desc) + '</td>' +
+          '<td class="num mono" style="white-space:nowrap;">' + (x.internal ? '\u21c4 ' : x.dir === 'IN' ? '+' : '\u2212') + bankNum(x.amount) + (x.currency === 'HRC' ? '' : ' ' + L.esc(x.currency)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="bank-controls" style="margin:8px 0 0;justify-content:space-between;"><span class="sub">' + rows.length + ' transactions</span>' +
+      (pages > 1 ? '<span><button type="button" class="btn btn-sm" data-action="bank-page" data-step="-1"' + (bankUi.page ? '' : ' disabled') + '>Newer</button> <span class="sub">' + (bankUi.page + 1) + ' of ' + pages + '</span> <button type="button" class="btn btn-sm" data-action="bank-page" data-step="1"' + (bankUi.page < pages - 1 ? '' : ' disabled') + '>Older</button></span>' : '') + '</div>';
+  }
+  function bankSelect(action, label, value, options) {
+    return '<select data-action="' + action + '" aria-label="' + label + '">' + options.map(function (o) { return '<option value="' + L.esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + L.esc(o[1]) + '</option>'; }).join('') + '</select>';
+  }
+  function renderBank() {
+    var list = L.bankList(state);
+    var html = topHeaderHtml() + '<div class="section-head"><h2>Bank</h2></div>' + bankAccountHtml() + bankRemindersHtml();
+    if (!list.length) return html + '<div class="empty"><h3>No transactions yet</h3><p>Open your bank page on Horse Reality and use \u201cSave all 10 pages to the Ledger bank\u201d. The game only shows about ten pages, so the ledger keeps what it has seen.</p></div>';
+    var currencies = L.CURRENCIES.filter(function (c) { return list.some(function (x) { return x.currency === c; }); });
+    if (currencies.indexOf(bankUi.currency) < 0) bankUi.currency = currencies[0];
+    var sum = L.bankSummary(list, { currency: bankUi.currency, from: bankFrom() }), net = sum.income - sum.spent;
+    html += '<div class="bank-controls">' + bankSelect('bank-period', 'Period', bankUi.period, BANK_PERIODS) +
+      (currencies.length > 1 ? bankSelect('bank-cur', 'Currency', bankUi.currency, currencies.map(function (c) { return [c, c]; })) : '') +
+      '<span class="sub">History saved from ' + L.esc(L.fmtDate(list[list.length - 1].date)) + '</span></div>';
+    html += '<div class="stats-bar" style="margin-bottom:14px;">' + bankTile('Income', bankShort(sum.income)) + bankTile('Spending', bankShort(sum.spent)) + bankTile(net < 0 ? 'Down' : 'Up', (net < 0 ? '\u2212' : '+') + bankShort(Math.abs(net))) +
+      bankTile('Into savings (net)', (sum.deposited < sum.withdrawn ? '\u2212' : '+') + bankShort(Math.abs(sum.deposited - sum.withdrawn))) + '</div>';
+    html += '<div class="an-grid">' + bankCatsHtml('Where your money goes', sum.outBy, sum.spent, 'bank-out', 'Nothing spent in this period.') + bankCatsHtml('Where it comes from', sum.inBy, sum.income, 'bank-in', 'Nothing earned in this period.') + '</div>';
+    html += bankChartHtml(sum) + bankStatementHtml(list);
+    var cats = [['', 'All categories']].concat(Object.keys(L.BANK_CATS).map(function (k) { return [k, L.BANK_CATS[k]]; }));
+    html += '<div class="an-card" id="bank-history"><h3>Transaction history</h3><div class="bank-controls">' +
+      '<input type="search" data-action="bank-q" id="bank-q" placeholder="Search horse, player or wording" aria-label="Search transactions" value="' + L.esc(bankUi.q) + '">' +
+      bankSelect('bank-cat', 'Category', bankUi.cat, cats) + bankSelect('bank-dir', 'Money in or out', bankUi.dir, [['', 'In and out'], ['IN', 'Money in'], ['OUT', 'Money out']]) +
+      '<button type="button" class="btn btn-sm" data-action="bank-csv">Export CSV</button></div><div id="bank-rows">' + bankRowsHtml(list) + '</div></div>';
+    return html;
+  }
+  function bankSaveReminders(change) {
+    var r = L.bankReminders(state);
+    change(r);
+    state.settings.bankReminders = r;
+    persist();
+  }
+  function bankClick(action, t) {
+    if (action === 'bank-cat-pick') { bankUi.cat = t.getAttribute('data-cat'); bankUi.dir = ''; bankUi.page = 0; render(); var h = document.getElementById('bank-history'); if (h) h.scrollIntoView(); }
+    else if (action === 'bank-page') { bankUi.page = Math.max(0, bankUi.page + Number(t.getAttribute('data-step'))); document.getElementById('bank-rows').innerHTML = bankRowsHtml(L.bankList(state)); }
+    else if (action === 'bank-csv') {
+      csvDownload('hr-ledger-bank', [['Date (HR time)', 'Time', 'In or out', 'Category', 'Amount', 'Currency', 'Description']].concat(bankFiltered(L.bankList(state)).map(function (x) {
+        return [x.date, x.time, (x.internal ? 'INT ' : '') + x.dir, L.BANK_CATS[x.cat], x.amount, x.currency, x.desc];
+      })));
+    }
+    else if (action === 'bank-rem-done') bankSaveReminders(function (r) { r.custom = r.custom.map(function (c) { return c.id === t.getAttribute('data-id') ? Object.assign({}, c, { done: Date.now() }) : c; }); });
+    else if (action === 'bank-rem-del') bankSaveReminders(function (r) { r.custom = r.custom.filter(function (c) { return c.id !== t.getAttribute('data-id'); }); });
+    else if (action === 'bank-rem-preset') bankSaveReminders(function (r) { r.custom = r.custom.concat([Object.assign({ id: L.uid() }, L.REMINDER_PRESETS[Number(t.getAttribute('data-i'))])]); });
+  }
+  function bankChange(action, t) {
+    if (action === 'bank-period') bankUi.period = t.value;
+    else if (action === 'bank-cur') bankUi.currency = t.value;
+    else if (action === 'bank-cat') bankUi.cat = t.value;
+    else if (action === 'bank-dir') bankUi.dir = t.value;
+    else if (action === 'bank-goal' || action === 'bank-budget') { state.settings[action === 'bank-goal' ? 'bankGoal' : 'bankBudget'] = Math.max(0, Math.round(Number(t.value) || 0)); persist(); return; }
+    else if (action === 'bank-rem-toggle') { bankSaveReminders(function (r) { r[t.getAttribute('data-key')] = t.checked; }); return; }
+    else return;
+    bankUi.page = 0;
+    render();
+  }
+  // countdowns move on while the Bank tab is open (not while you are typing in it)
+  setInterval(function () {
+    if (activeTab !== 'bank' || document.hidden || selectedId || selectedMareKey || selectedPassportLife || suggestLife || pendingConfirm) return;
+    var a = document.activeElement;
+    if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) render();
+  }, 60000);
+
   function render() {
     var app = document.getElementById('app');
     var html;
@@ -701,6 +883,7 @@
     else if (activeTab === 'calc') html = renderCalculator();
     else if (activeTab === 'studbook') html = renderStudBook();
     else if (activeTab === 'settings') html = renderSettings();
+    else if (activeTab === 'bank') html = renderBank();
     else html = renderStallionsList();
     var keptOpen = captureDetails();
     app.removeAttribute('data-an');
@@ -869,6 +1052,7 @@
     html += '<div class="tabs">' +
         '<button class="tab-btn' + (inHorses ? ' active' : '') + '" data-action="show-tab" data-tab="' + L.esc(lastHorseTab) + '" title="Stallions, mares, colts, fillies, your herd and other horses">Horses</button>' +
         '<button class="tab-btn' + (activeTab === 'analytics' ? ' active' : '') + '" data-action="show-tab" data-tab="analytics">Analytics</button>' +
+        '<button class="tab-btn' + (activeTab === 'bank' ? ' active' : '') + '" data-action="show-tab" data-tab="bank" title="Balance, spending, history and chore reminders">Bank</button>' +
         '<button class="tab-btn' + (activeTab === 'studbook' ? ' active' : '') + '" data-action="show-tab" data-tab="studbook" title="Your stallions at stud, as a list to share">Stud book</button>' +
         '<button class="tab-btn' + (activeTab === 'calc' ? ' active' : '') + '" data-action="show-tab" data-tab="calc">Foal Calculator</button>' +
         '<button class="tab-btn' + (activeTab === 'retired' ? ' active' : '') + '" data-action="show-tab" data-tab="retired" title="Horses you have retired, kept apart from your working lists">Retired' + (retiredCount ? ' (' + retiredCount + ')' : '') + '</button>' +
@@ -887,7 +1071,7 @@
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
     var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table'].indexOf(activeTab) > -1;
-    if (activeTab !== 'settings' && activeTab !== 'studbook' && (breedNames.length > 1 || activeBreed || isListTab)) {
+    if (activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
         html += '<label for="global-breed" style="font-weight:600;font-size:13px;">Breed</label><select id="global-breed" data-action="global-breed"><option value="">All breeds</option>' +
@@ -5056,6 +5240,7 @@
       if (!t) return;
       var action = t.getAttribute('data-action');
 
+      if (action.indexOf('bank-') === 0) { bankClick(action, t); return; }
       if (action === 'copy-ad') {
         var adTxt = L.adText(state, t.getAttribute('data-life'));
         var done = function () { var old = t.textContent; t.textContent = 'Copied \u2713'; setTimeout(function () { t.textContent = old; }, 1600); };
@@ -5440,7 +5625,11 @@
       var action = t.getAttribute('data-action');
       var fd = new FormData(t);
 
-      if (action === 'submit-search') {
+      if (action === 'bank-rem-add') {
+        var bn = String(fd.get('name') || '').trim(), bh = Math.round(Number(fd.get('hours')));
+        if (bn && bh > 0) bankSaveReminders(function (r) { r.custom = r.custom.concat([{ id: L.uid(), name: bn.slice(0, 60), hours: bh, cat: '', url: '' }]); });
+      }
+      else if (action === 'submit-search') {
         horseSearchQuery = (fd.get('query') || '').trim();
         render();
       }
@@ -5568,6 +5757,10 @@
         var ia = e.target && e.target.getAttribute && e.target.getAttribute('data-action');
         if (ia === 'studbook-field' && e.target.getAttribute('data-field') !== 'template') studBookTyped(e.target);
         else if (ia === 'studbook-terms') studBookTyped(e.target);
+        if (e.target && e.target.id === 'bank-q') {
+          bankUi.q = e.target.value; bankUi.page = 0;
+          document.getElementById('bank-rows').innerHTML = bankRowsHtml(L.bankList(state));
+        }
         if (e.target && e.target.id === 'list-filter') {
           listFilterText = e.target.value;
           applyListFilter();
@@ -5597,6 +5790,7 @@
       }
       var t = e.target.closest('[data-action]');
       if (!t) return;
+      if ((t.getAttribute('data-action') || '').indexOf('bank-') === 0) { bankChange(t.getAttribute('data-action'), t); return; }
       var action = t.getAttribute('data-action');
       if (action === 'update-breeding-status') {
         var bsid2 = t.getAttribute('data-sid') || selectedId;
@@ -5920,7 +6114,7 @@
     function consumeHash() { restoredView = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
     if (m) { consumeHash(); window.HRLedgerOpenProfile(m[1]); return; }
     var t = /tab=(\w+)/.exec(location.hash || '');
-    var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table', 'analytics', 'calc', 'settings'];
+    var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table', 'analytics', 'calc', 'settings', 'bank'];
     if (t && tabs.indexOf(t[1]) > -1) {
       activeTab = t[1]; herdSub = '';
       selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null;

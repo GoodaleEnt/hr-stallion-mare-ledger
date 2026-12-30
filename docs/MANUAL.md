@@ -201,6 +201,14 @@ Every horse card, herd row and horse page then shows five labelled boxes above i
 
 **Reading the page.** Every page now opens with a line in plain words saying what it is for. On the lists of horses (Stallions, Mares, Colts, Fillies, My Herd and Other Horses) a small **colour key** under it says what the goal boxes mean: green meets your goal, red misses it, gold is excellent, grey means there is no goal or no data yet. **Set your goals** in the key takes you straight to Settings → Goals & buying.
 
+## Bank and reminders
+
+The **Bank** tab shows your balance and savings, income and spending by category and over time, a monthly statement, a savings goal and monthly budget, and a searchable history with CSV export.
+
+- Open your bank page on Horse Reality to record it. The game only lists about ten pages, so press **Save all 10 pages to the Ledger bank** there now and then.
+- **Reminders** are off until you switch them on: Riding School (timed from its countdown), daily savings interest, and your own.
+- The ledger only reads these pages. It never deposits, withdraws or does chores for you.
+
 ## Handy extras
 
 - **Breed page links:** on Horse Reality's Breed page, **Open mare ↗** (it follows the mare you pick in the drop-down) and **Open stallion ↗** appear beside the mare selector and open each parent's own page in a new tab.

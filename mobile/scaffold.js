@@ -287,7 +287,30 @@
     '.overlay{ position:fixed; inset:0; background:rgba(20,20,14,0.45); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }',
     '.confirm-box{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; max-width:360px; box-shadow:var(--shadow); }',
     '.confirm-box p{ margin:0 0 16px; font-size:14.5px; }',
-    '.confirm-box .row{ display:flex; justify-content:flex-end; gap:10px; }'
+    '.confirm-box .row{ display:flex; justify-content:flex-end; gap:10px; }',
+    '.bank-controls{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:0 0 12px; }',
+    '.bank-controls input[type=text], .bank-controls input[type=number], .bank-controls input[type=search], .bank-controls select{ background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 9px; font:inherit; font-size:13.5px; max-width:100%; }',
+    '.bank-controls input[type=number]{ width:110px; }',
+    '.bank-rem{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 12px; padding:7px 0; border-top:1px solid var(--border); }',
+    '.bank-rem-acts{ display:flex; gap:6px; }',
+    '.bank-due{ color:var(--accent-2); font-weight:600; }',
+    '.bank-meter{ margin:10px 0 0; }',
+    '.bank-meter-head, .bank-cat-head{ display:flex; justify-content:space-between; gap:10px; font-size:13px; }',
+    '.bank-track{ display:block; height:8px; background:var(--surface-2); border-radius:4px; overflow:hidden; margin-top:4px; }',
+    '.bank-fill{ display:block; height:100%; background:var(--accent); border-radius:0 4px 4px 0; }',
+    '.bank-fill.over{ background:var(--danger); }',
+    '.bank-cat{ display:block; width:100%; text-align:left; background:transparent; border:0; padding:5px 0; color:var(--text); font:inherit; cursor:pointer; }',
+    '.bank-cat:hover .bank-cat-head{ text-decoration:underline; }',
+    '.bank-in{ background:#2a78d6; } .bank-out{ background:#eb6834; }',
+    '.bank-legend{ display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; margin-bottom:6px; }',
+    '.bank-legend i{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; }',
+    '.bank-chart{ display:flex; align-items:flex-end; gap:6px; height:150px; border-bottom:1px solid var(--border-strong); }',
+    '.bank-col{ flex:1; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center; gap:2px; }',
+    '.bank-col:hover, .bank-col:focus{ background:var(--surface-2); }',
+    '.bank-col span{ flex:1; max-width:18px; border-radius:4px 4px 0 0; }',
+    '.bank-axis{ display:flex; gap:6px; font-size:10px; color:var(--text-muted); margin-top:3px; }',
+    '.bank-axis span{ flex:1; min-width:0; white-space:nowrap; }',
+    '@media (max-width:640px){ .tabs{ flex-wrap:wrap; width:auto; } .bank-chart, .bank-axis{ gap:1px; } .bank-col{ gap:0; } .bank-axis span{ font-size:8.5px; } }'
   ].join('\n');
 
   // Rewrites every selector in a freshly-inserted stylesheet to be scoped

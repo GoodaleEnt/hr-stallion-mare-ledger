@@ -12,12 +12,13 @@ function refreshReviewBadge() {
   HRStorage.getState(function (state) {
     var review = HRLib.findReviewCandidates(state, REVIEW_DAYS).length;
     var due = HRLib.foalsDue(state).filter(function (f) { return f.days != null && f.days <= 7; }).length;
-    var count = review + due;
+    var chores = HRLib.remindersDue(state, Date.now()).length;
+    var count = review + due + chores;
     chrome.action.setBadgeText({ text: count ? String(count) : '' });
     chrome.action.setBadgeBackgroundColor({ color: '#d97706' });
     chrome.action.setTitle({
       title: count
-        ? 'HR Stallion & Mare Ledger — ' + (review ? review + ' covering' + (review === 1 ? '' : 's') + ' ready to review' : '') + (review && due ? ', ' : '') + (due ? due + ' foal' + (due === 1 ? '' : 's') + ' due this week' : '')
+        ? 'HR Stallion & Mare Ledger — ' + (review ? review + ' covering' + (review === 1 ? '' : 's') + ' ready to review' : '') + (review && due ? ', ' : '') + (due ? due + ' foal' + (due === 1 ? '' : 's') + ' due this week' : '') + (chores ? (review || due ? ', ' : '') + chores + ' reminder' + (chores === 1 ? '' : 's') + ' due' : '')
         : 'Open HR Stallion & Mare Ledger'
     });
   });
@@ -37,7 +38,7 @@ setTimeout(moveImages, 4000);
 chrome.storage.onChanged.addListener(function (changes, area) {
   if (area === 'local' && changes.hrLedger) refreshReviewBadge();
 });
-chrome.alarms.create('hr-review-badge', { periodInMinutes: 60 });
+chrome.alarms.create('hr-review-badge', { periodInMinutes: 5 });
 chrome.alarms.onAlarm.addListener(function (alarm) {
   if (alarm.name === 'hr-review-badge') refreshReviewBadge();
 });

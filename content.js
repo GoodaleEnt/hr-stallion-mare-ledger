@@ -4816,6 +4816,153 @@
     sweepAndPersistStaleFailures();
   }
 
+  // ---------- bank: keep every row and the balance, read the Riding School timer, remind when a chore is due ----------
+  // Reads only what the page shows. Nothing here presses a game button or moves money.
+  var bankSeen = '', bankButtonBusy = false, bankButtonNote = '', ridingSince = 0, bankTicks = 0;
+  function headerText() { var h = deepQuery('header'); return h ? (h.innerText || h.textContent || '') : ''; }
+  function bankRowsIn(doc) {
+    var out = [];
+    doc.querySelectorAll('tr.bank-table').forEach(function (row) {
+      var cells = row.querySelectorAll('td');
+      if (cells.length < 4) return;
+      out.push({ type: cleanText(cells[0]), amount: cleanText(cells[1]), currency: currencyFromCell(cells[1]), desc: cleanText(cells[2]), when: cleanText(cells[3]) });
+    });
+    return out;
+  }
+  function saveBank(rows, balance, done) {
+    var now = Date.now(), header = headerText(), offset = HRLib.bankOffset(header, now);
+    HRStorage.getState(function (state) {
+      var off = offset != null ? offset : state.bank && state.bank.now && state.bank.now.offset;
+      var added = HRLib.bankMerge(state, rows, now, off), changed = !!added;
+      if (balance) {
+        var next = Object.assign({}, balance), old = state.bank.now || {};
+        // the header lists HRC, DP, FT and WT before the game's clock; only trusted when its HRC matches the balance
+        var nums = (header.split(/HR Time/)[0].match(/\d{1,3}(?:[ \u00a0]\d{3})+|\b\d+\b/g) || []).slice(-4).map(HRLib.bankNumber);
+        if (nums.length === 4 && nums[0] === next.balance) next.other = { DP: nums[1], FT: nums[2], WT: nums[3] };
+        else if (old.other) next.other = old.other;
+        next.offset = off != null ? off : 60;
+        var same = ['balance', 'savings', 'rate', 'offset'].every(function (k) { return old[k] === next[k]; }) && JSON.stringify(old.other) === JSON.stringify(next.other);
+        if (!same || now - (old.capturedAt || 0) > 3600000) { next.capturedAt = now; state.bank.now = next; changed = true; }
+      }
+      if (changed) HRStorage.setState(state, function () { if (done) done(added); });
+      else if (done) done(0);
+    });
+  }
+  function captureBankPage() {
+    var rows = bankRowsIn(document);
+    if (!rows.length) return;
+    var main = document.querySelector('main') || document.body;
+    var balance = HRLib.bankParseBalance(main.innerText || '');
+    var sig = location.href + '|' + rows.length + '|' + JSON.stringify(rows[0]) + '|' + JSON.stringify(balance);
+    if (sig === bankSeen) return;
+    bankSeen = sig;
+    saveBank(rows, balance);
+  }
+  // The bank lists ten pages. This reads them one after another, only when you press the button.
+  async function readAllBankPages(button) {
+    if (bankButtonBusy) return;
+    bankButtonBusy = true;
+    var all = [], failed = false;
+    try {
+      for (var page = 1; page <= 10; page++) {
+        bankButtonNote = button.textContent = 'Reading page ' + page + ' of 10\u2026';
+        var res = await fetch('/bank?page=' + page, { credentials: 'same-origin' });
+        if (!res.ok) { failed = true; break; }
+        var rows = bankRowsIn(new DOMParser().parseFromString(await res.text(), 'text/html'));
+        if (!rows.length) break;
+        all = all.concat(rows);
+        await new Promise(function (r) { setTimeout(r, 700); });
+      }
+    } catch (e) { failed = true; console.warn('HR Ledger: bank pages', e); }
+    saveBank(all, null, function (added) {
+      bankButtonNote = (failed ? 'Stopped early. ' : '') + added + ' new transaction' + (added === 1 ? '' : 's') + ' saved to your Ledger bank';
+      var b = document.getElementById('hrl-bank-all');
+      if (b) b.textContent = bankButtonNote;
+      bankButtonBusy = false;
+    });
+    if (!all.length) { bankButtonBusy = false; bankButtonNote = button.textContent = 'Could not read the bank pages'; }
+  }
+  function injectBankButton() {
+    var row = document.querySelector('tr.bank-table');
+    if (!row || document.getElementById('hrl-bank-all')) return;
+    var table = row.closest('table');
+    if (!table || !table.parentNode) return;
+    var b = document.createElement('button');
+    b.id = 'hrl-bank-all';
+    b.type = 'button';
+    b.textContent = bankButtonNote || 'Save all 10 pages to the Ledger bank';
+    b.style.cssText = 'display:block;margin:0 0 8px auto;background:#46592C;color:#fff;border:0;border-radius:999px;padding:7px 14px;font:600 13px system-ui,sans-serif;cursor:pointer';
+    b.addEventListener('click', function () { readAllBankPages(b); });
+    table.parentNode.insertBefore(b, table);
+  }
+  function captureRidingSchool() {
+    var timer = deepQuery('.timer_jobs'), now = Date.now(), readyAt = null;
+    var m = timer && /(\d{1,3}):(\d{2}):(\d{2})/.exec(timer.textContent || '');
+    if (m) readyAt = now + ((+m[1]) * 3600 + (+m[2]) * 60 + (+m[3])) * 1000;
+    else {
+      // no countdown: ready, but only once the page has had time to draw its chores
+      if (!ridingSince) ridingSince = now;
+      var main = document.querySelector('main');
+      if (now - ridingSince < 5000 || !main || !/Tasks[\s\S]*\bWork\b/.test(main.innerText || '')) return;
+      readyAt = now;
+    }
+    HRStorage.getState(function (state) {
+      var bank = state.bank = Object.assign({ tx: {} }, state.bank), old = bank.rs;
+      // ready already known, or the same countdown as before
+      if (old && (m ? Math.abs(old.readyAt - readyAt) < 90000 : old.readyAt <= now)) return;
+      bank.rs = { readyAt: readyAt, capturedAt: now };
+      HRStorage.setState(state);
+    });
+  }
+  function showReminderBanner() {
+    HRStorage.peekState(function (state) {
+      var old = document.getElementById('hrl-reminders');
+      var now = Date.now(), settings = HRLib.bankReminders(state);
+      var due = settings.banner ? HRLib.remindersDue(state, now) : [];
+      if (/^\/ridingschool/.test(location.pathname)) due = due.filter(function (r) { return r.id !== 'riding'; });
+      chrome.storage.local.get({ hrBankDismiss: {} }, function (res) {
+        var gone = (res && res.hrBankDismiss) || {}, today = HRLib.bankDay(now, state.bank && state.bank.now && state.bank.now.offset);
+        function mark(r) { return r.readyAt ? String(r.readyAt) : today; }
+        due = due.filter(function (r) { return gone[r.id] !== mark(r); });
+        var sig = due.map(function (r) { return r.id + mark(r); }).join(',');
+        old = document.getElementById('hrl-reminders');
+        if (old && old.getAttribute('data-sig') === sig) return;
+        if (old) old.remove();
+        if (!due.length) return;
+        var box = document.createElement('div');
+        box.id = 'hrl-reminders';
+        box.setAttribute('data-sig', sig);
+        box.setAttribute('role', 'status');
+        box.style.cssText = 'position:fixed;right:16px;top:62px;z-index:2147482990;max-width:min(320px,calc(100vw - 32px));background:#fff;color:#262A1E;border:1px solid #C7C0A4;border-left:4px solid #D97706;border-radius:10px;padding:8px 12px;font:13px/1.5 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+        due.forEach(function (r) {
+          var line = document.createElement('div'), a = document.createElement(r.url ? 'a' : 'span'), x = document.createElement('button');
+          line.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between';
+          a.textContent = r.name + ' is due';
+          if (r.url && HRLib.safeUrl(r.url)) { a.href = r.url; a.style.cssText = 'color:#46592C;font-weight:600'; }
+          x.type = 'button';
+          x.textContent = '\u00d7';
+          x.title = 'Hide this reminder until next time';
+          x.style.cssText = 'border:0;background:transparent;color:#6E7260;font-size:18px;cursor:pointer;padding:0 2px';
+          x.addEventListener('click', function () {
+            gone[r.id] = mark(r);
+            line.remove();
+            if (!box.children.length) box.remove();
+            chrome.storage.local.set({ hrBankDismiss: gone });
+          });
+          line.appendChild(a);
+          line.appendChild(x);
+          box.appendChild(line);
+        });
+        document.body.appendChild(box);
+      });
+    });
+  }
+  function bankTick() {
+    if (/^\/bank\b/.test(location.pathname)) { captureBankPage(); injectBankButton(); }
+    if (/^\/ridingschool\b/.test(location.pathname)) captureRidingSchool(); else ridingSince = 0;
+    if (bankTicks++ % 15 === 1) showReminderBanner();
+  }
+
   onPageReady();
 
   var lastHref = location.href;
@@ -4856,6 +5003,7 @@
     injectPresetPickers();
     injectShowSummary();
     scrapeAgeFromProfile();
+    bankTick();
     if (location.href !== lastHref) {
       lastHref = location.href;
       onPageReady();

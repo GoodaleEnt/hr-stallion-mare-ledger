@@ -1121,6 +1121,10 @@
     Object.keys(mb).forEach(function (k) { put('bid:' + k, mb[k]); });
     Object.keys(mt).forEach(function (k) { put('trade:' + k, mt[k]); });
     Object.keys(se).forEach(function (k) { if (!SYNC_SKIP_SETTINGS[k]) put('set:' + k, se[k]); });
+    var bank = state.bank || {}, tx = bank.tx || {};
+    Object.keys(tx).forEach(function (k) { put('tx:' + k, tx[k]); });
+    if (bank.now) put('bal:now', bank.now);
+    if (bank.rs) put('bal:rs', bank.rs);
     return { items: items, full: full, sidKey: sidKey, state: state };
   }
   function syncKind(key) { return key.slice(0, key.indexOf(':')); }
@@ -1140,7 +1144,7 @@
     var keys = Object.keys(Lm).concat(Object.keys(Rm).filter(function (k) { return !(k in Lm); }));
     function eq(x, y) { return syncCanon(x) === syncCanon(y); }
     function pick(kind, key, field, l, r, lv, rv) {
-      if (kind === 'h') return (Number(r && r.capturedAt) || 0) > (Number(l && l.capturedAt) || 0) ? 'r' : 'l';
+      if (kind === 'h' || kind === 'bal') return (Number(r && r.capturedAt) || 0) > (Number(l && l.capturedAt) || 0) ? 'r' : 'l';
       if (kind === 'm' || kind === 'bid' || kind === 'trade') { stats.kept++; return 'l'; }
       conflicts.push({ key: key, field: field, label: syncLabel(key, field), local: lv, remote: rv });
       return 'l';
@@ -1189,7 +1193,7 @@
     var st = local.state, out = Object.assign({}, st);
     var hi = {}, hm = {}, bids = {}, trades = {}, stallions = [], breedings = {}, sidOf = {}, set = {};
     Object.keys(st.settings || {}).forEach(function (k) { if (SYNC_SKIP_SETTINGS[k]) set[k] = st.settings[k]; });
-    var pendingB = [];
+    var pendingB = [], bank = { tx: {} };
     Object.keys(merged).forEach(function (key) {
       var kind = syncKind(key), rest = key.slice(key.indexOf(':') + 1), rec = syncBuildRec(local.full[key], remote.full[key], merged[key]);
       if (kind === 'h') hi[rest] = rec;
@@ -1197,6 +1201,8 @@
       else if (kind === 'bid') bids[rest] = rec;
       else if (kind === 'trade') trades[rest] = rec;
       else if (kind === 'set') set[rest] = rec;
+      else if (kind === 'tx') bank.tx[rest] = rec;
+      else if (kind === 'bal') bank[rest] = rec;
       else if (kind === 's') { stallions.push(rec); sidOf[rest] = rec.id; }
       else if (kind === 'b') pendingB.push({ sk: rest.split(SYNC_SEP)[0], rec: rec });
     });
@@ -1204,6 +1210,7 @@
     pendingB.forEach(function (p) { var sid = sidOf[p.sk]; if (sid && breedings[sid]) breedings[sid].push(p.rec); });
     out.horseInfo = hi; out.horseMeta = hm; out.marketBids = bids; out.marketTrades = trades; out.settings = set;
     out.stallions = stallions; out.breedings = breedings;
+    if (st.bank || Object.keys(bank.tx).length || bank.now || bank.rs) out.bank = bank;
     // recently deleted: both lists together, newest last, nothing older than 30 days
     var seen = {}, tr = [];
     (st.trash || []).concat(remote.state.trash || []).forEach(function (t) { if (t && t.id && !seen[t.id]) { seen[t.id] = 1; tr.push(t); } });
@@ -1220,6 +1227,178 @@
     if (conflict.field) { if (value === undefined) delete rec[conflict.field]; else rec[conflict.field] = value; }
     return true;
   }
+  // ---------- bank ----------
+  // The game's bank page only lists the last ten pages, so the ledger keeps every row it has seen in state.bank.tx, keyed by
+  // what the row says (two identical rows in the same minute get |1 and |2). Dates and times are the game's own (HR time).
+  // state.bank.now is the last balance read, state.bank.rs the last Riding School countdown read.
+  var BANK_MAX = 15000;
+  var BANK_CATS = {
+    ridingschool: 'Riding School', interest: 'Savings interest', studin: 'Stud fees earned', showwin: 'Show winnings', sale: 'Horse sales',
+    showfee: 'Show entry fees', breeding: 'Breeding fees', purchase: 'Horse purchases', vet: 'Vet and tests', exchange: 'Currency exchange',
+    shop: 'Shops and market', savings: 'Savings transfers', other: 'Other'
+  };
+  // [category, direction or '', wording]; the first that fits wins
+  var BANK_RULES = [
+    ['interest', 'IN', /daily interest/i],
+    ['ridingschool', 'IN', /riding school/i],
+    ['studin', 'IN', /used your stud service/i],
+    ['breeding', 'OUT', /\bto breed\b.*\bwith the stud\b/i],
+    ['showfee', 'OUT', /fee to enter/i],
+    ['showwin', 'IN', /\byou won\b|became .*champion|conformation show|competition/i],
+    ['sale', 'IN', /\bwas sold\b|\bsold to\b|\bbought your\b/i],
+    ['purchase', 'OUT', /\b(bought|purchased)\b.*\bfrom\b|placed an offer/i],
+    ['vet', '', /veterinarian|applied the following task|colour test|health check|fertility|ultrasound|clinical check|semen/i],
+    ['exchange', '', /exchange/i],
+    ['shop', '', /\bstore\b|\bshop\b|\bmarket\b|foundation|\bbought\b|purchased/i]
+  ];
+  function bankCategory(x) {
+    if (x.internal) return 'savings';
+    for (var i = 0; i < BANK_RULES.length; i++) {
+      var r = BANK_RULES[i];
+      if ((!r[1] || r[1] === x.dir) && r[2].test(x.desc)) return r[0];
+    }
+    return 'other';
+  }
+  function bankNumber(text) { var n = parseInt(String(text == null ? '' : text).replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; }
+  function bankPad(n) { return n < 10 ? '0' + n : String(n); }
+  // the game's wall clock for a moment, as a Date to be read with the getUTC functions. offsetMin is the game's offset from UTC.
+  function bankWall(ms, offsetMin) { return new Date(ms + (offsetMin == null ? 60 : offsetMin) * 60000); }
+  function bankDay(ms, offsetMin) { var d = bankWall(ms, offsetMin); return d.getUTCFullYear() + '-' + bankPad(d.getUTCMonth() + 1) + '-' + bankPad(d.getUTCDate()); }
+  // "HR Time: 04:22, Dec 30" in the page header: the game's offset from UTC, to the quarter hour
+  function bankOffset(headerText, now) {
+    var m = /HR Time:?\s*(\d{1,2}):(\d{2}),?\s*([A-Za-z]{3})[a-z]*\s+(\d{1,2})/.exec(String(headerText || ''));
+    if (!m) return null;
+    var mon = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[3].toLowerCase());
+    if (mon < 0) return null;
+    var y = new Date(now).getUTCFullYear(), best = null;
+    [y - 1, y, y + 1].forEach(function (yr) {
+      var diff = Date.UTC(yr, mon, +m[4], +m[1], +m[2]) - now;
+      if (best == null || Math.abs(diff) < Math.abs(best)) best = diff;
+    });
+    return Math.abs(best) > 15 * 3600000 ? null : Math.round(best / 900000) * 15;
+  }
+  // "Today at 01:02", "Yesterday at 17:51", "28-12-2026 at 22:45"
+  function bankWhen(text, now, offsetMin) {
+    var t = /(\d{1,2}):(\d{2})/.exec(text || ''), time = t ? bankPad(+t[1]) + ':' + t[2] : '00:00';
+    var d = /(\d{2})-(\d{2})-(\d{4})/.exec(text || '');
+    if (d) return { date: d[3] + '-' + d[2] + '-' + d[1], time: time };
+    if (/\byesterday\b/i.test(text)) return { date: bankDay(now - 86400000, offsetMin), time: time };
+    if (/\btoday\b/i.test(text)) return { date: bankDay(now, offsetMin), time: time };
+    return null;
+  }
+  function bankStamp(x, offsetMin) {
+    var d = x.date.split('-'), t = String(x.time || '00:00').split(':');
+    return Date.UTC(+d[0], d[1] - 1, +d[2], +t[0], +t[1]) - (offsetMin == null ? 60 : offsetMin) * 60000;
+  }
+  // rows: [{ type: 'IN'|'OUT'|'INT IN'|'INT OUT', amount, currency, desc, when }]; returns how many were new
+  function bankMerge(state, rows, now, offsetMin) {
+    var bank = state.bank = Object.assign({}, state.bank);
+    var tx = bank.tx = Object.assign({}, bank.tx), seen = {}, added = 0;
+    (rows || []).forEach(function (r) {
+      var type = String(r.type || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      var w = bankWhen(r.when, now, offsetMin), amount = bankNumber(r.amount);
+      var desc = String(r.desc || '').replace(/\s+/g, ' ').trim();
+      var dir = /OUT$/.test(type) ? 'OUT' : /IN$/.test(type) ? 'IN' : '';
+      if (!w || !dir || !amount) return;
+      var x = { date: w.date, time: w.time, dir: dir, amount: amount, currency: r.currency || 'HRC', desc: desc };
+      if (/^INT/.test(type)) x.internal = true;
+      var base = [x.date, x.time, type, x.currency, amount, desc].join('|');
+      seen[base] = (seen[base] || 0) + 1;
+      var key = base + '|' + seen[base];
+      if (!tx[key]) { tx[key] = x; added++; }
+    });
+    var keys = Object.keys(tx);
+    if (keys.length > BANK_MAX) keys.sort().slice(0, keys.length - BANK_MAX).forEach(function (k) { delete tx[k]; });
+    return added;
+  }
+  function bankList(state) {
+    var tx = (state && state.bank && state.bank.tx) || {};
+    return Object.keys(tx).sort().reverse().map(function (k) { return Object.assign({ key: k, cat: bankCategory(tx[k]) }, tx[k]); });
+  }
+  // The balance box of the bank page, from its visible text. Only believed when balance + savings = total.
+  function bankParseBalance(text) {
+    var t = String(text || ''), N = '(\\d{1,3}(?:[ \\u00a0.,]\\d{3})+|\\d+)';
+    var m = new RegExp('Balance\\s+Savings\\s+Total\\s+' + N + '\\s+' + N + '\\s+' + N).exec(t) ||
+      new RegExp('Balance\\s*:?\\s*' + N + '\\s+Savings\\s*:?\\s*' + N + '\\s+Total\\s*:?\\s*' + N).exec(t);
+    if (!m) return null;
+    var out = { balance: bankNumber(m[1]), savings: bankNumber(m[2]), total: bankNumber(m[3]) };
+    if (out.balance + out.savings !== out.total) return null;
+    var rate = /Interest rate\s*:?\s*([\d.]+)\s*%/i.exec(t);
+    if (rate) out.rate = parseFloat(rate[1]);
+    return out;
+  }
+  // totals for one currency between two game dates (inclusive, '' = open ended). Savings transfers are not income or spending.
+  function bankSummary(list, opts) {
+    opts = opts || {};
+    var cur = opts.currency || 'HRC', from = opts.from || '', to = opts.to || '';
+    var out = { income: 0, spent: 0, deposited: 0, withdrawn: 0, count: 0, inBy: {}, outBy: {}, byDay: {}, first: '', last: '' };
+    list.forEach(function (x) {
+      if (x.currency !== cur || (from && x.date < from) || (to && x.date > to)) return;
+      out.count++;
+      if (!out.first || x.date < out.first) out.first = x.date;
+      if (!out.last || x.date > out.last) out.last = x.date;
+      if (x.internal) { if (x.dir === 'IN') out.deposited += x.amount; else out.withdrawn += x.amount; return; }
+      var day = out.byDay[x.date] || (out.byDay[x.date] = { income: 0, spent: 0 });
+      if (x.dir === 'IN') { out.income += x.amount; day.income += x.amount; out.inBy[x.cat] = (out.inBy[x.cat] || 0) + x.amount; }
+      else { out.spent += x.amount; day.spent += x.amount; out.outBy[x.cat] = (out.outBy[x.cat] || 0) + x.amount; }
+    });
+    return out;
+  }
+
+  // ---------- reminders ----------
+  // What each chore pays says how long it keeps the Riding School busy (minutes)
+  var RIDING_MINUTES = { 160: 10, 310: 20, 450: 30, 800: 60, 1500: 120, 2100: 180, 2600: 240, 3000: 300 };
+  // when the next chore can be done: the countdown read on the Riding School page, unless a later chore is on the bank page
+  function ridingStatus(state) {
+    var bank = (state && state.bank) || {}, off = bank.now && bank.now.offset, rs = bank.rs, last = 0, mins = 0;
+    Object.keys(bank.tx || {}).forEach(function (k) {
+      var x = bank.tx[k];
+      if (x.dir !== 'IN' || !/riding school/i.test(x.desc)) return;
+      var at = bankStamp(x, off);
+      if (at > last) { last = at; mins = RIDING_MINUTES[x.amount] || 300; }
+    });
+    var fromPage = rs && rs.readyAt, fromBank = last ? last + mins * 60000 : 0;
+    // a chore seen on the bank page after the countdown was read starts a new wait
+    if (fromPage && !(last && last > (rs.capturedAt || 0))) return { readyAt: rs.readyAt, known: true };
+    return fromBank ? { readyAt: fromBank, known: true } : { readyAt: 0, known: false };
+  }
+  var REMINDER_PRESETS = [
+    { name: 'Enter conformation shows', hours: 24, cat: 'showfee', url: 'https://v2.horsereality.com/conformation-shows' },
+    { name: 'Vet checks', hours: 168, cat: 'vet', url: '' },
+    { name: 'Enter competitions', hours: 24, cat: '', url: '' }
+  ];
+  function bankReminders(state) {
+    var r = (state && state.settings && state.settings.bankReminders) || {};
+    return { riding: !!r.riding, interest: !!r.interest, banner: r.banner !== false, custom: Array.isArray(r.custom) ? r.custom : [] };
+  }
+  // every reminder that is switched on: { id, name, url, readyAt, due }
+  function reminderList(state, now) {
+    var r = bankReminders(state), out = [], off = state && state.bank && state.bank.now && state.bank.now.offset;
+    if (r.riding) {
+      var rs = ridingStatus(state);
+      out.push({ id: 'riding', name: 'Riding School chores', url: 'https://v2.horsereality.com/ridingschool', readyAt: rs.readyAt, due: rs.readyAt <= now,
+        note: rs.known ? '' : 'Open the Riding School once so the ledger can read its timer.' });
+    }
+    if (!r.interest && !r.custom.length) return out;
+    var list = bankList(state);
+    if (r.interest) {
+      var today = bankDay(now, off), got = list.some(function (x) { return x.cat === 'interest' && x.date === today; });
+      var wall = bankWall(now, off), next = now + 86400000 - ((wall.getUTCHours() * 60 + wall.getUTCMinutes()) * 60000);
+      out.push({ id: 'interest', name: 'Daily savings interest', url: 'https://v2.horsereality.com/bank', readyAt: got ? next : 0, due: !got,
+        note: got ? '' : 'No interest seen today. Open your bank page.' });
+    }
+    r.custom.forEach(function (c) {
+      if (!c || !c.id) return;
+      var done = Number(c.done) || 0;
+      // a matching bank row ticks it off by itself
+      if (c.cat) list.forEach(function (x) { if (x.cat === c.cat) done = Math.max(done, bankStamp(x, off)); });
+      var readyAt = done ? done + (Number(c.hours) || 24) * 3600000 : 0;
+      out.push({ id: c.id, name: c.name, url: c.url || '', readyAt: readyAt, due: readyAt <= now, custom: c });
+    });
+    return out;
+  }
+  function remindersDue(state, now) { return reminderList(state, now).filter(function (r) { return r.due; }); }
+
   // ---------- herd relatedness ----------
   // How closely the horses in your herd are related, from the pedigrees the ledger has saved (three generations).
   // Two horses' closeness is the smallest "generations A is below the shared ancestor + generations B is below it"
@@ -6194,6 +6373,22 @@
     parseAgeText: parseAgeText,
     formatAgeMonths: formatAgeMonths,
     isYoungInfo: isYoungInfo,
-    findReviewCandidates: findReviewCandidates
+    findReviewCandidates: findReviewCandidates,
+    BANK_CATS: BANK_CATS,
+    REMINDER_PRESETS: REMINDER_PRESETS,
+    bankCategory: bankCategory,
+    bankNumber: bankNumber,
+    bankDay: bankDay,
+    bankOffset: bankOffset,
+    bankWhen: bankWhen,
+    bankStamp: bankStamp,
+    bankMerge: bankMerge,
+    bankList: bankList,
+    bankParseBalance: bankParseBalance,
+    bankSummary: bankSummary,
+    ridingStatus: ridingStatus,
+    bankReminders: bankReminders,
+    reminderList: reminderList,
+    remindersDue: remindersDue
   };
 })(typeof window !== 'undefined' ? window : this);

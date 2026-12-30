@@ -34,11 +34,12 @@
 
   function refreshBadge() {
     HRStorage.getState(function (state) {
-      var count = HRLib.findReviewCandidates(state, REVIEW_DAYS).length;
+      var review = HRLib.findReviewCandidates(state, REVIEW_DAYS).length, chores = HRLib.remindersDue(state, Date.now()).length;
+      var count = review + chores;
       if (count) {
         badge.textContent = String(count);
         badge.style.display = 'inline-flex';
-        btn.title = count + ' covering' + (count === 1 ? '' : 's') + ' ready to review';
+        btn.title = [review ? review + ' covering' + (review === 1 ? '' : 's') + ' ready to review' : '', chores ? chores + ' reminder' + (chores === 1 ? '' : 's') + ' due' : ''].filter(Boolean).join(', ');
       } else {
         badge.style.display = 'none';
         btn.title = 'Open HR Stallion & Mare Ledger';
@@ -47,6 +48,7 @@
   }
 
   refreshBadge();
+  setInterval(refreshBadge, 60000);
   // The scaffold's chrome shim turns chrome.storage.onChanged into a real
   // pub-sub that mobile/storage.js publishes to on every write — reuse it so
   // the badge updates the instant content.js scrapes something new, with no

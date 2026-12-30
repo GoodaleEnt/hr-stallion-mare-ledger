@@ -4095,8 +4095,10 @@
       return '<option value="' + L.esc(g) + '"' + (g === cur ? ' selected' : '') + '>' + L.esc(g.replace('/', ' / ')) + ' (suspected)</option>';
     }).join('') + '</optgroup>';
   }
+  // your own Peacock mark, or another player's while you have none
+  function peacockSaved(life) { return (state.horseMeta[life] && state.horseMeta[life].peacock) || L.peacockOf(state, life) || {}; }
   function peacockEditorHtml(lifeNumber) {
-    var p = (state.horseMeta[lifeNumber] && state.horseMeta[lifeNumber].peacock) || {}, life = L.esc(lifeNumber);
+    var p = peacockSaved(lifeNumber), life = L.esc(lifeNumber);
     return '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" data-action="horse-peacock" data-life="' + life + '"' + (p.expressed ? ' checked' : '') + '> Peacock expressed</label>' +
       '<div class="field" style="margin:0;"><label for="pk-' + life + '">Line strength estimate (0\u2013100%)</label><input id="pk-' + life + '" type="number" min="0" max="100" step="5" data-action="horse-peacock-strength" data-life="' + life + '" value="' + (p.strength != null && p.strength !== '' ? L.esc(p.strength) : '') + '" placeholder="your estimate" style="max-width:150px;"></div></div>';
   }
@@ -4107,6 +4109,7 @@
     var life = L.esc(lifeNumber);
     var html = '<div><div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">' + L.esc(title) + ' — ' + L.esc(info.name || ('#' + lifeNumber)) + '</div>' +
       '<div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">';
+    var fromOthers = L.sharedGeneLoci(state, lifeNumber);
     L.MANUAL_LOCI.forEach(function (l) {
       var id = 'gene-' + life + '-' + l.id;
       html += '<div class="field"><label for="' + id + '">' + L.esc(l.id === 'A' ? 'Agouti, hidden alleles (A+, At)' : l.name) + (l.id === 'STY' && L.isYoungInfo(info) ? ' \u2014 cannot be told before age 3' : '') + '</label>';
@@ -4125,6 +4128,7 @@
           L.extraGenotypeOptions(l).map(function (g) { return '<option value="' + L.esc(g) + '"' + (g === cur ? ' selected' : '') + '>' + L.esc(L.genotypeOptionLabel(l, g)) + '</option>'; }).join('') + suspectedOptionsHtml(l, suspected[l.id]) +
         '</select>';
       }
+      if (fromOthers.indexOf(l.id) > -1 && !(l.id !== 'A' && tested[l.id])) html += '<div class="sub" style="font-size:11.5px;">Marked by another player</div>';
       html += '</div>';
     });
     return html + '</div></div>';
@@ -6148,8 +6152,8 @@
       else if (action === 'comp-disc') { compEditDisc[t.getAttribute('data-life')] = t.value; persist(); }
       else if (action === 'horse-best') { setHorseBest(t.getAttribute('data-life'), t.getAttribute('data-field'), t.value); }
       else if (action === 'horse-purchase') { setHorsePurchase(t.getAttribute('data-life'), t.getAttribute('data-field'), t.value); }
-      else if (action === 'horse-peacock') { var pk0 = Object.assign({}, (state.horseMeta[t.getAttribute('data-life')] || {}).peacock); pk0.expressed = !!t.checked; setHorseMeta(t.getAttribute('data-life'), { peacock: pk0 }); }
-      else if (action === 'horse-peacock-strength') { var pk1 = Object.assign({}, (state.horseMeta[t.getAttribute('data-life')] || {}).peacock); pk1.strength = t.value === '' ? '' : Math.max(0, Math.min(100, parseFloat(t.value) || 0)); setHorseMeta(t.getAttribute('data-life'), { peacock: pk1 }); }
+      else if (action === 'horse-peacock') { var pk0 = Object.assign({}, peacockSaved(t.getAttribute('data-life'))); pk0.expressed = !!t.checked; setHorseMeta(t.getAttribute('data-life'), { peacock: pk0 }); }
+      else if (action === 'horse-peacock-strength') { var pk1 = Object.assign({}, peacockSaved(t.getAttribute('data-life'))); pk1.strength = t.value === '' ? '' : Math.max(0, Math.min(100, parseFloat(t.value) || 0)); setHorseMeta(t.getAttribute('data-life'), { peacock: pk1 }); }
       else if (action === 'horse-gene') { setHorseGene(t.getAttribute('data-life'), t.getAttribute('data-locus'), t.value); }
       else if (action === 'herd-status') { setLifeStatus(t.getAttribute('data-life'), t.value); }
       else if (action === 'herd-scores') { setHorseMeta(t.getAttribute('data-life'), { confScores: parseScores(t.value) }); }

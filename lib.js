@@ -499,8 +499,21 @@
     return c === 2 || (c === 1 && blackBased === true);
   }
   // Hand-entered genotypes for one horse, validated against the gene table.
+  // A horse's hand-entered genes: your own, and for a locus you left alone, what another player marked
+  // (state.sharedGenes, filled by HR Ledger Online).
+  function savedGenes(state, lifeNumber) {
+    var own = (state.horseMeta && state.horseMeta[lifeNumber] && state.horseMeta[lifeNumber].genes) || {};
+    var shared = state.sharedGenes && state.sharedGenes[lifeNumber] && state.sharedGenes[lifeNumber].g;
+    return shared ? Object.assign({}, shared, own) : own;
+  }
+  // the loci shown from another player's mark
+  function sharedGeneLoci(state, lifeNumber) {
+    var own = (state.horseMeta && state.horseMeta[lifeNumber] && state.horseMeta[lifeNumber].genes) || {};
+    var shared = (state.sharedGenes && state.sharedGenes[lifeNumber] && state.sharedGenes[lifeNumber].g) || {};
+    return Object.keys(shared).filter(function (l) { return !own[l]; });
+  }
   function manualGenes(state, lifeNumber) {
-    var saved = (state.horseMeta && state.horseMeta[lifeNumber] && state.horseMeta[lifeNumber].genes) || {};
+    var saved = savedGenes(state, lifeNumber);
     var out = {};
     MANUAL_LOCI.forEach(function (l) {
       var parts = normGeneText(l.id, saved[l.id]).split('/');
@@ -512,7 +525,7 @@
   // kept apart from the confirmed genotypes (so the colour odds are not changed) and count as a possible gene: the preferred
   // genes lists show them, and the chance a foal gets a gene counts a suspected copy as a coin toss.
   function suspectedGenes(state, lifeNumber) {
-    var saved = (state.horseMeta && state.horseMeta[lifeNumber] && state.horseMeta[lifeNumber].genes) || {};
+    var saved = savedGenes(state, lifeNumber);
     var out = {};
     MANUAL_LOCI.forEach(function (l) {
       var parts = normGeneText(l.id, saved[l.id]).split('/');
@@ -526,8 +539,10 @@
   // Peacock: whether it is expressed and your own estimate of how strong the line is (0 to 100); horseMeta[life].peacock
   function peacockOf(state, life) {
     var p = state && state.horseMeta && state.horseMeta[life] && state.horseMeta[life].peacock;
+    var shared = state && state.sharedGenes && state.sharedGenes[life] && state.sharedGenes[life].k;
+    if (!p && shared) p = { expressed: true, strength: shared.s };
     if (!p || !p.expressed) return null;
-    var s = Number(p.strength);
+    var s = p.strength == null || p.strength === '' ? NaN : Number(p.strength);
     return { expressed: true, strength: isFinite(s) && s >= 0 ? Math.min(100, s) : null };
   }
   function splitAlleles(token, alleles) {
@@ -6345,6 +6360,7 @@
     agoutiPlain: agoutiPlain,
     extraGenotypeOptions: extraGenotypeOptions,
     manualGenes: manualGenes,
+    sharedGeneLoci: sharedGeneLoci,
     genotypeText: genotypeText,
     genotypeOptionLabel: genotypeOptionLabel,
     suspectedGenes: suspectedGenes,

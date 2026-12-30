@@ -1043,7 +1043,7 @@
       html += '</div>';
     }
 
-    html += backupReminderHtml();
+    html += updateNoticeHtml() + backupReminderHtml();
     // Five main tabs; the horse lists sit under "Horses" as a second row (like HRToolkit's Estate Data).
     var HORSE_TABS = [['stallions', 'Stallions'], ['mares', 'Mares'], ['colts', 'Colts'], ['fillies', 'Fillies'], ['herd', 'My Herd'], ['others', 'Other Horses'], ['table', 'Table']];
     var inHorses = HORSE_TABS.some(function (x) { return x[0] === activeTab; });
@@ -1082,6 +1082,39 @@
       html += '</div>';
     }
     return html;
+  }
+  // Update notice for copies loaded from a folder, which Chrome never updates. Web Store copies update themselves (they
+  // have an update_url), and the userscript builds are updated by their script manager. Asks GitHub at most once a day
+  // for the newest version number; nothing from the ledger is sent.
+  var LATEST_URL = 'https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/manifest.json';
+  var latestVersion = '';
+  function folderInstall() {
+    try { return !window.HRMobileOverlay && !!chrome.runtime.getManifest && !chrome.runtime.getManifest().update_url; } catch (e) { return false; }
+  }
+  function updateAvailable() {
+    return folderInstall() && /^\d+(\.\d+)*$/.test(latestVersion) && latestVersion.localeCompare(appVersion() || latestVersion, undefined, { numeric: true }) > 0;
+  }
+  function checkForUpdate() {
+    if (!folderInstall()) return;
+    var seen = {};
+    try { seen = JSON.parse(localStorage.getItem('hrLedgerUpdate')) || {}; } catch (e) {}
+    latestVersion = String(seen.version || ''); // the page is drawn right after this
+    if (seen.at && Date.now() - seen.at < 86400000) return;
+    fetch(LATEST_URL, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (m) {
+      var had = updateAvailable();
+      latestVersion = String(m.version || '');
+      try { localStorage.setItem('hrLedgerUpdate', JSON.stringify({ at: Date.now(), version: latestVersion })); } catch (e) {}
+      if (updateAvailable() !== had) render();
+    }).catch(function () {}); // offline: try again the next time the ledger is opened
+  }
+  function updateNoticeHtml() {
+    if (!updateAvailable()) return '';
+    return '<details class="card" style="padding:10px 14px;margin:0 0 14px;background:#F6E3AE;color:#262A1E;">' +
+      '<summary style="cursor:pointer;font-weight:600;">Update available (' + L.esc(latestVersion) + '). How to update</summary>' +
+      '<p style="margin:8px 0 0;"><a style="text-decoration:underline;" href="https://github.com/GoodaleEnt/hr-stallion-mare-ledger/archive/refs/heads/master.zip" target="_blank" rel="noopener">Download the new version</a> \u00b7 ' +
+      '<a style="text-decoration:underline;" href="manual.html#update" target="_blank" rel="noopener">Steps with pictures</a></p>' +
+      '<ol style="margin:6px 0 0;padding-left:20px;"><li>Unzip the download.</li><li>Copy everything from the new folder into the folder you loaded before, and choose Replace.</li>' +
+      '<li>Open chrome://extensions and click the round arrow on the ledger. Never click Remove: that erases your ledger.</li><li>Refresh Horse Reality.</li></ol></details>';
   }
   // Reminder to export a backup: the ledger lives only in this browser.
   function backupReminderHtml() {
@@ -6153,6 +6186,7 @@
     recompute();
     checkRestoredView();
     var scoresChanged = L.refreshBreedTotals(state) + L.dedupeFoals(state) + L.purgeIgnored(state) + L.purgeTrash(state) + L.repairSwappedBreedings(state) + L.mergeFoalCoverings(state) + L.settleCoverings(state);
+    checkForUpdate();
     if (L.adoptOwnedStallions(state) || scoresChanged) { persist(function () { restoreScroll(); openFromHash(); bringInImages(); }); return; }
     recompute();
     render();

@@ -905,7 +905,7 @@ Each row links straight to **her page on Horse Reality** — since the failure n
 
 ### Chrome extension installed from a folder
 
-<p>The extension does not show a notice by itself. Get the newest files from the <a href="https://github.com/GoodaleEnt/hr-stallion-mare-ledger">project page</a> (<em>Code</em>, then <em>Download ZIP</em>) and unzip them.</p>
+<p>When there is a new version, the ledger dashboard shows a yellow <strong>Update available</strong> bar (it looks once a day). Get the newest files from the <a href="https://github.com/GoodaleEnt/hr-stallion-mare-ledger">project page</a> (<em>Code</em>, then <em>Download ZIP</em>) and unzip them.</p>
 <ol><li>Copy everything from the new folder into <strong>the same folder you loaded before</strong>, and choose <em>Replace</em>.<p><img src="images/update-replace.png" alt="Windows box with Replace the files in the destination marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
 <li>Type <code>chrome://extensions</code> in the address bar and click the round arrow on the ledger.<p><img src="images/update-reload.png" alt="Extension card with the reload arrow marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
 <li>Refresh Horse Reality.<p><img src="images/update-refresh.png" alt="Browser reload button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li></ol>
@@ -916,7 +916,7 @@ Each row links straight to **her page on Horse Reality** — since the failure n
 
 ## Privacy
 
-Everything lives in `chrome.storage.local` inside your own browser profile and never leaves your machine, except for requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` — the same site you're already using — to read pages and fetch horse data. There is no backend, no account, and no analytics. See the [full privacy policy](../README.md#privacy) for details.
+Everything lives in `chrome.storage.local` inside your own browser profile and never leaves your machine, except for requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` — the same site you're already using — to read pages and fetch horse data. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. There is no backend, no account, and no analytics. See the [full privacy policy](../README.md#privacy) for details.
 
 ## Troubleshooting
 

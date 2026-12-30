@@ -41,6 +41,25 @@
     }).catch(function (e) { console.error('HR Ledger storage error:', e); });
   }
 
+  // Like getState, but hands over the shared copy instead of cloning the whole ledger. For code that only READS: it
+  // must not change the object it is given.
+  function peekState(cb) {
+    gate = gate.then(function () {
+      if (cache && Date.now() - cacheAt < CACHE_MS) { cacheAt = Date.now(); return cache; }
+      return readFromStorage().then(function (s) { cache = s; cacheAt = Date.now(); return s; });
+    }).then(function (s) {
+      try { if (global.HRLib && HRLib.markStable) HRLib.markStable(s); cb(s); } catch (e) { console.error('HR Ledger:', e); }
+    }).catch(function (e) { console.error('HR Ledger storage error:', e); });
+  }
+
+  // The desktop extension stores pictures apart from the ledger. The mobile build saves no pictures (see README), so
+  // these have nothing to move or read back.
+  function extractImages(state) { return { items: {}, stripped: state }; }
+  function applyImages(state) { return state; }
+  function hydrateImages(cb) { if (cb) cb(0); }
+  function migrateImages(cb) { if (cb) cb(0); }
+  function noteImageChange() { return false; }
+
   // dashboard.js listens via chrome.storage.onChanged for live refresh (e.g.
   // content.js scraping new data while the dashboard overlay is open) — the
   // scaffold's chrome shim turns that into a real pub-sub instead of a
@@ -98,6 +117,12 @@
   global.HRStorage = {
     defaultState: defaultState,
     getState: getState,
+    peekState: peekState,
+    extractImages: extractImages,
+    applyImages: applyImages,
+    hydrateImages: hydrateImages,
+    migrateImages: migrateImages,
+    noteImageChange: noteImageChange,
     setState: setState,
     allBreedingsFlat: allBreedingsFlat,
     upsertStallionByMatch: upsertStallionByMatch,

@@ -30,6 +30,31 @@
     addListener: function (fn) { this._listeners.push(fn); }
   };
 
+  // content.js (coverings waiting to be recorded) and dashboard.js (folder-sync settings, read at startup) keep a few
+  // small values of their own in chrome.storage.local, apart from the ledger. Kept in GM storage under "local_" names.
+  var local = window.chrome.storage.local = window.chrome.storage.local || {};
+  local.get = local.get || function (keys, cb) {
+    var defaults = keys && typeof keys === 'object' && !Array.isArray(keys) ? keys : {};
+    var list = typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : Object.keys(defaults);
+    Promise.all(list.map(function (k) { return GM.getValue('local_' + k); })).then(function (values) {
+      var out = {};
+      list.forEach(function (k, i) {
+        if (values[i] !== undefined && values[i] !== null) out[k] = values[i];
+        else if (k in defaults) out[k] = defaults[k];
+      });
+      cb(out);
+    });
+  };
+  local.set = local.set || function (items, cb) {
+    Promise.all(Object.keys(items).map(function (k) { return GM.setValue('local_' + k, items[k]); })).then(function () { if (cb) cb(); });
+  };
+  // only GM.getValue/GM.setValue are granted, so a removed value is stored as null
+  local.remove = local.remove || function (keys, cb) {
+    var items = {};
+    [].concat(keys).forEach(function (k) { items[k] = null; });
+    local.set(items, cb);
+  };
+
   // --- dashboard CSS, verbatim from dashboard.html's <style> block --------
   var DASHBOARD_CSS = [
     ':root{',

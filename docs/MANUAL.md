@@ -882,7 +882,7 @@ Each row links straight to **her page on Horse Reality** — since the failure n
 
 ### Phone, or a userscript manager on a computer
 
-<p>Your userscript manager looks for new versions by itself and tells you when there is one. You can also ask it to look now.</p>
+<p>When there is a new version, the ledger shows a yellow <strong>Update available</strong> bar at the top (it looks once a day): press <em>Update now</em> in it. Your userscript manager may also update the script by itself, or you can ask it to look, as below.</p>
 
 #### Tampermonkey
 
@@ -916,7 +916,7 @@ Each row links straight to **her page on Horse Reality** — since the failure n
 
 ## Privacy
 
-Everything lives in `chrome.storage.local` inside your own browser profile and never leaves your machine, except for requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` — the same site you're already using — to read pages and fetch horse data. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. There is no backend, no account, and no analytics. See the [full privacy policy](../README.md#privacy) for details.
+Everything lives in `chrome.storage.local` inside your own browser profile and never leaves your machine, except for requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` — the same site you're already using — to read pages and fetch horse data. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. A userscript copy does the same once a day, asking the place it was installed from. There is no backend, no account, and no analytics. See the [full privacy policy](../README.md#privacy) for details.
 
 ## Troubleshooting
 

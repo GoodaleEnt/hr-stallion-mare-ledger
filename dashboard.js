@@ -1083,38 +1083,71 @@
     }
     return html;
   }
-  // Update notice for copies loaded from a folder, which Chrome never updates. Web Store copies update themselves (they
-  // have an update_url), and the userscript builds are updated by their script manager. Asks GitHub at most once a day
-  // for the newest version number; nothing from the ledger is sent.
+  // Update notice. A copy loaded from a folder is never updated by Chrome, and a userscript manager may update without
+  // saying anything, so both show a bar when there is a newer version. Web Store copies (they have an update_url) do not.
+  // The newest version number is asked for at most once a day; nothing from the ledger is sent.
   var LATEST_URL = 'https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/manifest.json';
+  // where a userscript copy looks and installs from (HR Ledger Online's build changes these three lines to its server)
+  var SCRIPT_CHECK = 'https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/hr-ledger.user.js';
+  var SCRIPT_INSTALL = 'https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/hr-ledger.user.js';
+  var SCRIPT_HELP = 'https://github.com/GoodaleEnt/hr-stallion-mare-ledger/blob/master/docs/MANUAL.md#updating';
   var latestVersion = '';
   function folderInstall() {
     try { return !window.HRMobileOverlay && !!chrome.runtime.getManifest && !chrome.runtime.getManifest().update_url; } catch (e) { return false; }
   }
+  // the userscript manager's own note of the version installed
+  function scriptVersion() {
+    try {
+      var info = (typeof GM !== 'undefined' && GM.info) || (typeof GM_info !== 'undefined' && GM_info);
+      return (window.HRMobileOverlay && info && info.script && info.script.version) || '';
+    } catch (e) { return ''; }
+  }
+  function runningVersion() { return scriptVersion() || (folderInstall() ? appVersion() : ''); }
   function updateAvailable() {
-    return folderInstall() && /^\d+(\.\d+)*$/.test(latestVersion) && latestVersion.localeCompare(appVersion() || latestVersion, undefined, { numeric: true }) > 0;
+    var mine = runningVersion();
+    return !!mine && /^\d+(\.\d+)*$/.test(latestVersion) && latestVersion.localeCompare(mine, undefined, { numeric: true }) > 0;
+  }
+  function getText(url) {
+    // the manager's own request where the script has it: the site's page rules cannot block that one
+    if (scriptVersion() && typeof GM !== 'undefined' && GM.xmlHttpRequest) {
+      return new Promise(function (done, fail) {
+        GM.xmlHttpRequest({ method: 'GET', url: url, timeout: 30000, onerror: fail, ontimeout: fail,
+          onload: function (r) { if (r.status === 200) done(r.responseText); else fail(r.status); } });
+      });
+    }
+    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw r.status; return r.text(); });
   }
   function checkForUpdate() {
-    if (!folderInstall()) return;
+    if (!runningVersion()) return;
     var seen = {};
     try { seen = JSON.parse(localStorage.getItem('hrLedgerUpdate')) || {}; } catch (e) {}
     latestVersion = String(seen.version || ''); // the page is drawn right after this
     if (seen.at && Date.now() - seen.at < 86400000) return;
-    fetch(LATEST_URL, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (m) {
+    getText(scriptVersion() ? SCRIPT_CHECK : LATEST_URL).then(function (text) {
+      // a userscript header, or JSON with a version
+      var found = /(?:@version\s+|"version"\s*:\s*")(\d+(?:\.\d+)*)/.exec(text);
+      if (!found) return;
       var had = updateAvailable();
-      latestVersion = String(m.version || '');
+      latestVersion = found[1];
       try { localStorage.setItem('hrLedgerUpdate', JSON.stringify({ at: Date.now(), version: latestVersion })); } catch (e) {}
       if (updateAvailable() !== had) render();
     }).catch(function () {}); // offline: try again the next time the ledger is opened
   }
   function updateNoticeHtml() {
     if (!updateAvailable()) return '';
+    var link = function (href, text) { return '<a style="text-decoration:underline;" href="' + L.esc(href) + '" target="_blank" rel="noopener">' + text + '</a>'; };
+    var script = !!scriptVersion();
+    var steps = script
+      ? ['Press Update now. Your userscript manager opens.', 'Press Update or Install there. Your ledger is kept.', 'Refresh Horse Reality.']
+      : ['Unzip the download.', 'Copy everything from the new folder into the folder you loaded before, and choose Replace.',
+        'Open chrome://extensions and click the round arrow on the ledger. Never click Remove: that erases your ledger.', 'Refresh Horse Reality.'];
+    var links = script
+      ? link(SCRIPT_INSTALL, 'Update now') + ' \u00b7 ' + link(SCRIPT_HELP, 'Steps with pictures')
+      : link('https://github.com/GoodaleEnt/hr-stallion-mare-ledger/archive/refs/heads/master.zip', 'Download the new version') + ' \u00b7 ' + link('manual.html#update', 'Steps with pictures');
     return '<details class="card" style="padding:10px 14px;margin:0 0 14px;background:#F6E3AE;color:#262A1E;">' +
       '<summary style="cursor:pointer;font-weight:600;">Update available (' + L.esc(latestVersion) + '). How to update</summary>' +
-      '<p style="margin:8px 0 0;"><a style="text-decoration:underline;" href="https://github.com/GoodaleEnt/hr-stallion-mare-ledger/archive/refs/heads/master.zip" target="_blank" rel="noopener">Download the new version</a> \u00b7 ' +
-      '<a style="text-decoration:underline;" href="manual.html#update" target="_blank" rel="noopener">Steps with pictures</a></p>' +
-      '<ol style="margin:6px 0 0;padding-left:20px;"><li>Unzip the download.</li><li>Copy everything from the new folder into the folder you loaded before, and choose Replace.</li>' +
-      '<li>Open chrome://extensions and click the round arrow on the ledger. Never click Remove: that erases your ledger.</li><li>Refresh Horse Reality.</li></ol></details>';
+      '<p style="margin:8px 0 0;">' + links + '</p>' +
+      '<ol style="margin:6px 0 0;padding-left:20px;">' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol></details>';
   }
   // Reminder to export a backup: the ledger lives only in this browser.
   function backupReminderHtml() {

@@ -16,7 +16,7 @@ All of this is kept in your browser's local extension storage. It is not sent to
 ## What it connects to
 
 - **horsereality.com** — it reads the pages you open and asks Horse Reality's own API for details of the horse you are viewing, using your existing Horse Reality login in your browser.
-- **GitHub** — a copy installed from a folder (not from the Chrome Web Store) asks raw.githubusercontent.com once a day for the newest version number, to tell you about updates. Nothing from your ledger is sent; GitHub receives your IP address, as with any web request.
+- **GitHub** — a copy installed from a folder (not from the Chrome Web Store) asks raw.githubusercontent.com once a day for the newest version number, to tell you about updates. A userscript copy does the same once a day, asking the place it was installed from. Nothing from your ledger is sent; GitHub receives your IP address, as with any web request.
 - **Google Fonts** — the dashboard page loads its fonts from Google, which means Google receives your IP address with that request, as with any web font.
 
 ## HR Breeding Partners

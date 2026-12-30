@@ -381,14 +381,14 @@
 <ul>
   <li><strong>Export backup</strong> (on the Settings tab) saves your whole ledger as one file. <strong>Restore Backup</strong> loads it again and replaces what is stored. Export before switching computers or clearing browser data.</li>
   <li>When the extension updates from the Chrome Web Store your data stays. If you installed it from a folder, update by copying the new files into <em>the same folder</em> and clicking reload on <code>chrome://extensions</code>. Never click Remove to update; that deletes your data.</li>
-  <li><strong>Privacy:</strong> your ledger lives in <code>chrome.storage.local</code> in your browser. The extension talks to horsereality.com, to read pages and horse data. A copy installed from a folder also asks GitHub once a day for the newest version number, sending nothing from your ledger.</li>
+  <li><strong>Privacy:</strong> your ledger lives in <code>chrome.storage.local</code> in your browser. The extension talks to horsereality.com, to read pages and horse data. A copy installed from a folder also asks GitHub once a day for the newest version number, sending nothing from your ledger. A userscript copy does the same once a day, asking the place it was installed from.</li>
 </ul>
 
 <h2 id="update">How to update</h2>
 <p><strong>Updating keeps your ledger. Never click Remove, delete or uninstall to update: that erases it. To be safe, first press Export backup on the Settings tab.</strong></p>
 <p>Follow the part for how you installed it.</p>
 <h3>Phone, or a userscript manager on a computer</h3>
-<p>Your userscript manager looks for new versions by itself and tells you when there is one. You can also ask it to look now.</p>
+<p>When there is a new version, the ledger shows a yellow <strong>Update available</strong> bar at the top (it looks once a day): press <em>Update now</em> in it. Your userscript manager may also update the script by itself, or you can ask it to look, as below.</p>
 <h4>Tampermonkey</h4>
 <ol><li>Click the Tampermonkey icon, then <em>Utilities</em>, then <em>Check for userscript updates</em>.</li>
 <li>If a page opens showing a new version, press <em>Update</em>.<p><img src="docs/images/update-tampermonkey.png" alt="Tampermonkey update page with the Update button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>

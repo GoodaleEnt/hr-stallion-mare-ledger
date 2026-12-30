@@ -118,6 +118,15 @@
     if (!Object.prototype.hasOwnProperty.call(m, key)) m[key] = fn();
     return m[key];
   }
+  // For a stretch of code that only reads (drawing a page): the same remembering, forgotten again afterwards. Without it
+  // the family tree was rebuilt for every horse drawn, which froze the page for seconds with a large shared pedigree.
+  function duringRead(state, fn) {
+    if (!MEMO || !state || state.__stable) return fn();
+    MEMO.delete(state);
+    markStable(state);
+    try { return fn(); }
+    finally { delete state.__stable; MEMO.delete(state); }
+  }
   function ageYears(dateOfBirth, birthAt) {
     if (birthAt) { var bm = Date.now() - birthAt; return bm < 0 ? null : (bm / GAME_MS_PER_MONTH) / 12; }
     if (!dateOfBirth) return null;
@@ -1494,6 +1503,10 @@
     return lines.join('\n');
   }
   function limitSummary(state, life) {
+    // asked for twice per horse on a list, and each answer walks the whole family tree
+    return memo(state, 'limit:' + life, function () { return limitSummaryRaw(state, life); });
+  }
+  function limitSummaryRaw(state, life) {
     var list = limitList(state), out = { listed: list.length, rows: [], total: 0, self: false, gaps: 0, complete: true };
     if (!list.length) return out;
     var p = fullPedigree(state, life), ix = pedIndex(state);
@@ -6196,6 +6209,7 @@
     herdAdvice: herdAdvice,
     partnerAdvice: partnerAdvice,
     markStable: markStable,
+    duringRead: duringRead,
     foalKeeperInfo: foalKeeperInfo,
     keeperLines: keeperLines,
     replacementAdvice: replacementAdvice,

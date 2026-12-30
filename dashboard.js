@@ -862,7 +862,16 @@
     if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) render();
   }, 60000);
 
+  // Laid over Horse Reality, a closed ledger is not drawn at all (every save on the page used to redraw it, out of sight);
+  // it is drawn when opened.
+  var drawPending = false;
+  window.addEventListener('hr-ledger-shown', function () { if (drawPending) render(); });
   function render() {
+    if (window.HRMobileOverlay && !window.HRMobileOverlay.isOpen()) { drawPending = true; return; }
+    drawPending = false;
+    L.duringRead(state, drawPage);
+  }
+  function drawPage() {
     var app = document.getElementById('app');
     var html;
     // a selection belongs to the list it was made in: leaving that list (or switching the Table's scope) clears it

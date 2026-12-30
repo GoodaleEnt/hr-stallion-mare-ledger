@@ -387,6 +387,7 @@
     if (on) { pageOverflow = root.style.overflow; root.style.overflow = 'hidden'; }
     else root.style.overflow = pageOverflow;
     container.style.display = on ? 'block' : 'none';
+    if (on) window.dispatchEvent(new CustomEvent('hr-ledger-shown'));
   }
 
   var app = document.createElement('div');

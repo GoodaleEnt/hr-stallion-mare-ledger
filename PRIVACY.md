@@ -7,7 +7,7 @@ HR Stallion & Mare Ledger is a browser extension that records your own Horse Rea
 ## What it stores
 
 - Stallion, mare and breeding records, stud fees (in-game currency), foal results and horse details (names, breed, genetics, pedigree) taken from horsereality.com pages you view.
-- Horse portraits from Horse Reality, saved as images.
+- Links to horse pictures on Horse Reality's image server, which your browser loads when the ledger shows them (pictures saved by older versions are kept as images).
 - Your in-game bank balance, savings and transaction rows from the bank page, the Riding School countdown, and your reminders.
 - Your own notes and tags (status, role, project, purchase prices, scores) and the Horse Reality username you enter in Settings.
 

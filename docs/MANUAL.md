@@ -105,6 +105,8 @@ On every horse's page on Horse Reality there is a white **Open in Ledger** pill 
 
 **Refreshing keeps your place.** If you refresh the ledger's tab (F5), it comes back to the same tab, the same horse or list and the same place on the page, instead of going back to the Stallions tab. This is remembered for that browser tab only, so a new ledger tab still starts as usual. After *Open in Ledger* has taken you to a horse, the address is cleaned up so a later refresh does not jump back to that horse.
 
+**In the phone and userscript versions,** choosing a horse closes the ledger and opens that horse's page. Press **Open in Ledger** there to see its record.
+
 ## Looking up any horse
 
 The search box (top of every list view) looks up *any* horse the extension has ever cached a passport snapshot for — by name or life number — even if that horse isn't tied to a tracked stallion or a logged breeding yet.
@@ -342,9 +344,9 @@ In Chrome's address bar type **hrl**, press **Tab**, then a horse's name or life
 - **When a word means two things:** the ledger's own words come first, so **hrl settings** opens the ledger's Settings tab. The game's account settings are **hrl account** (also **hrl settings billing**, **settings noti** and **settings blocked**). A horse whose name starts like a command is still reached by typing its name in full or choosing it from the list.
 - **hrl commands** opens a page listing every command with a search box and an Open link for each; it is also linked from **Settings → On Horse Reality → Address-bar commands**.
 
-## Pictures are stored apart from the ledger
+## Pictures
 
-Horse pictures are saved as data (the site's image server will not let other pages show its pictures directly), about 200 KB each, so a ledger of a few hundred horses had grown past 90 MB, and every Horse Reality page read and rewrote all of it. The pictures are now kept under their own storage keys that Horse Reality pages never load; the ledger itself keeps only a flag. The first time the extension runs after updating it moves your existing pictures out automatically (the pictures are saved first and the ledger is only rewritten without them once they are all saved, so an interruption loses nothing). The dashboard reads the pictures back after it has drawn, and **Backup** includes them, so a backup file is still complete and still restores everything. A picture already saved is no longer downloaded again on every visit.
+The ledger saves a **link** to each horse's picture, not a copy of it, and your browser loads the picture from Horse Reality when the ledger shows it. This takes almost no space, but a picture needs an internet connection, and one that Horse Reality removes will no longer show. Pictures saved as copies by older versions are kept, under their own storage keys that Horse Reality pages never load, until that horse's page gives a newer picture, and **Backup** includes them. In the stud book, **Copy picture**, **Save picture** and the pictures in **Save as web page** need the Chrome extension.
 
 **Pictures of horses that have grown up.** A horse's picture is saved when you open its page, so a horse opened as a foal kept its foal picture. Now, opening a horse's page saves its new picture whenever the picture on Horse Reality has changed, or the saved one was taken while the horse was under 3 and it no longer is. For horses you have not opened since they grew up, the ledger refreshes their pictures by itself: 4 at a time (two passes on each Horse Reality page you open, with a pause between each, only while the browser is idle), your own horses aged 3 or more first. *My notes* has a checkbox **Refresh the pictures of horses that have grown up** (on by default) and says how many are still waiting; a picture that could not be loaded is tried again in a few days, or at once with **Try them now**.
 
@@ -875,13 +877,42 @@ Each row links straight to **her page on Horse Reality** — since the failure n
 
 ## Updating
 
-**Your data is safe as long as you update in place.** Chrome ties an unpacked extension's stored data to the folder it's loaded from, not its contents:
+<p><strong>Updating keeps your ledger. Never click Remove, delete or uninstall to update: that erases it. To be safe, first press Export backup on the Settings tab.</strong></p>
+<p>Follow the part for how you installed it.</p>
 
-1. Re-download the ZIP and extract it **into the same folder**, overwriting the old files — never a new or different folder.
-2. Click the reload icon (⟳) on the extension's card at `chrome://extensions`.
-3. If Chrome shows a new-permissions warning, accept it — reloading never clears your data.
+### Phone, or a userscript manager on a computer
 
-**Never click "Remove"** to update — that permanently deletes the extension's stored data, even if you reload it from the same folder right after. If you want a safety net regardless, use **Export Backup** / **Restore Backup** on the dashboard (see below).
+<p>Your userscript manager looks for new versions by itself and tells you when there is one. You can also ask it to look now.</p>
+
+#### Tampermonkey
+
+<ol><li>Click the Tampermonkey icon, then <em>Utilities</em>, then <em>Check for userscript updates</em>.</li>
+<li>If a page opens showing a new version, press <em>Update</em>.<p><img src="images/update-tampermonkey.png" alt="Tampermonkey update page with the Update button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.</li></ol>
+
+#### Violentmonkey (Android Firefox)
+
+<ol><li>Open Violentmonkey and go to its list of scripts (the gear icon).</li>
+<li>Press the round arrow to check for updates.<p><img src="images/update-violentmonkey.png" alt="Violentmonkey script list with the check for updates button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.</li></ol>
+
+#### Userscripts (iPhone, iPad, Safari)
+
+<ol><li>In Safari, open the Userscripts menu from the address bar.</li>
+<li>If it lists an update, tap <em>Update All</em>.<p><img src="images/update-userscripts.png" alt="Userscripts menu with Update All marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.</li></ol>
+<p><strong>If no update shows,</strong> open <a href="https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/hr-ledger.user.js">the phone version</a> and install it over the old one.</p>
+
+### Chrome extension installed from a folder
+
+<p>The extension does not show a notice by itself. Get the newest files from the <a href="https://github.com/GoodaleEnt/hr-stallion-mare-ledger">project page</a> (<em>Code</em>, then <em>Download ZIP</em>) and unzip them.</p>
+<ol><li>Copy everything from the new folder into <strong>the same folder you loaded before</strong>, and choose <em>Replace</em>.<p><img src="images/update-replace.png" alt="Windows box with Replace the files in the destination marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Type <code>chrome://extensions</code> in the address bar and click the round arrow on the ledger.<p><img src="images/update-reload.png" alt="Extension card with the reload arrow marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.<p><img src="images/update-refresh.png" alt="Browser reload button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li></ol>
+
+### Chrome extension from the Chrome Web Store
+
+<p>Chrome updates it for you. Refresh Horse Reality afterwards.</p>
 
 ## Privacy
 

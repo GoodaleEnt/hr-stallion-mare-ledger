@@ -1283,7 +1283,7 @@
     if (matchId) {
       html += '<div class="empty"><h3>Already tracked</h3>' +
         '<p>This horse has a stallion record in your ledger.</p>' +
-        '<button class="btn btn-primary" data-action="open-stallion" data-id="' + L.esc(matchId) + '">View his stallion record</button></div>';
+        '<button class="btn btn-primary" data-action="open-stallion" data-stay="1" data-id="' + L.esc(matchId) + '">View his stallion record</button></div>';
     } else {
       html += '<div class="empty"><h3>Not yet tied to a breeding record</h3>' +
         '<p>This horse is cached from a page you visited, but isn\'t linked to a tracked stallion or a logged breeding yet. Once one of those exists, ' +
@@ -1968,6 +1968,10 @@
       } catch (e) { cb(null); }
     };
     img.onerror = function () { cb(null); };
+    // A linked picture from the game cannot be read back off a canvas. The extension fetches a copy for this one use.
+    if (/^https:\/\/horse-img\.horsereality\.com\//.test(url)) {
+      try { chrome.runtime.sendMessage({ type: 'HR_FETCH_IMAGE', url: url }, function (r) { img.src = (r && r.dataUrl) || url; }); return; } catch (e) { /* load the link */ }
+    }
     img.src = url;
   }
   function sbPngBlob(url, cb) { sbCanvas(url, 900, false, function (c) { if (!c) { cb(null); return; } c.toBlob(function (b) { cb(b); }, 'image/png'); }); }
@@ -5466,6 +5470,7 @@
       else if (action === 'cancel-stallion-form') { addingStallion = false; editingStallion = false; render(); }
       else if (action === 'edit-stallion') { editingStallion = true; render(); }
       else if (action === 'mark-stallion-owned') { updateStallionRec(t.getAttribute('data-id'), { owned: true }); }
+      else if ((action === 'open-stallion' || action === 'open-mare' || action === 'open-passport') && !t.hasAttribute('data-stay') && !e.target.closest('a[href],input,select,textarea,label,summary') && goToHorsePage(selectedLife(action, t))) {}
       else if (action === 'open-stallion') {
         selectedId = t.getAttribute('data-id');
         selectedMareKey = null;
@@ -6088,6 +6093,24 @@
   }
 
   // ---------- open a horse's profile (from the "Open in Ledger" button on Horse Reality) ----------
+  // The ledger laid over Horse Reality (userscript builds): choosing a horse closes it and opens that horse's page.
+  // Its record is still one press away there ("Open in Ledger"). A horse without a life number stays in the ledger.
+  function selectedLife(action, el) {
+    if (action === 'open-passport') return el.getAttribute('data-life');
+    if (action === 'open-mare') {
+      var key = el.getAttribute('data-key');
+      return (maresIndex.find(function (m) { return m.key === key; }) || {}).mareLifeNumber;
+    }
+    var id = el.getAttribute('data-id');
+    return (state.stallions.find(function (s) { return String(s.id) === String(id); }) || {}).lifeNumber;
+  }
+  function goToHorsePage(life) {
+    if (!window.HRMobileOverlay || !/^[0-9]+$/.test(String(life || ''))) return false;
+    window.HRMobileOverlay.hide();
+    location.href = 'https://www.horsereality.com/horses/' + life + '/';
+    return true;
+  }
+
   // Picks the richest page for the horse: your stallion's page, your mare's page, otherwise
   // its cached passport; an uncached horse falls back to a search for its number.
   window.HRLedgerOpenProfile = function (life) {

@@ -525,24 +525,11 @@
     setTimeout(function () { el.remove(); }, 4000);
   }
 
-  // Horse Reality's image CDN appears to reject cross-origin loads, so the
-  // dashboard can never hotlink horse-img.horsereality.com directly. Instead,
-  // fetch the bytes here (on the real page, not blocked) via the background
-  // worker and store a self-contained data URL. This is used only by the
-  // separate, non-blocking image-attaching passes below — it must never gate
-  // the core data merge, or a slow/failed fetch would silently stop
-  // everything else from saving too.
-  function fetchImageAsDataUrl(url) {
-    if (!url) return Promise.resolve('');
-    return new Promise(function (resolve) {
-      // an out-of-date page (the extension was updated) cannot reach the extension any more: give up quietly
-      try {
-        chrome.runtime.sendMessage({ type: 'HR_FETCH_IMAGE', url: url }, function (response) {
-          void chrome.runtime.lastError; // acknowledge to avoid an unchecked-error warning
-          resolve((response && response.dataUrl) || '');
-        });
-      } catch (e) { resolve(''); }
-    });
+  // Pictures are linked, not copied: the ledger saves the address Horse Reality shows the picture at, and the browser loads
+  // it from there when the dashboard draws it (the image server allows that). Returns a full https address, or ''.
+  function pictureLink(url) {
+    if (!url) return '';
+    try { var u = new URL(url, location.href); return u.protocol === 'https:' ? u.href : ''; } catch (e) { return ''; }
   }
 
   // A stallion can first be saved as a lightweight `owned: false` stub (a
@@ -986,67 +973,54 @@
       var plist = pst.breedings[stallionId] || [];
       offspring.forEach(function (row) {
         var k = HRLib.breedingMatchKey(row), rec = plist.find(function (b) { return HRLib.breedingMatchKey(b) === k; });
-        if (rec && rec.foalImageStored) row.__stored = true;
+        // already linked, or an older saved copy that is still good: nothing to write
+        if (rec && ((rec.foalImageStored && !rec.foalImageUrl) || (rec.foalImageUrl && rec.foalImageUrl === pictureLink(row.foalImageUrl)))) row.__stored = true;
       });
       runOffspringImages(stallionId, offspring);
     });
   }
   function runOffspringImages(stallionId, offspring) {
-    var jobs = [];
-    offspring.forEach(function (row) {
-      if (!row.foalImageUrl) return;
-      // a picture already saved apart from the ledger is not fetched again
-      if (row.__stored) return;
-      jobs.push(fetchImageAsDataUrl(row.foalImageUrl).then(function (dataUrl) {
-        return { row: row, dataUrl: dataUrl };
-      }));
-    });
-    if (!jobs.length) return;
-
-    Promise.all(jobs).then(function (results) {
-      if (!results.some(function (r) { return r.dataUrl; })) return;
-      HRStorage.getState(function (state) {
-        var list = state.breedings[stallionId] || [];
-        results.forEach(function (r) {
-          if (!r.dataUrl) return;
-          var key = HRLib.breedingMatchKey(r.row);
-          var rec = list.find(function (b) { return HRLib.breedingMatchKey(b) === key; });
-          if (rec) rec.foalImageUrl = r.dataUrl;
-        });
-        HRStorage.setState(state);
+    var links = offspring.filter(function (row) { return !row.__stored && pictureLink(row.foalImageUrl); });
+    if (!links.length) return;
+    HRStorage.getState(function (state) {
+      var list = state.breedings[stallionId] || [], changed = false;
+      links.forEach(function (row) {
+        var key = HRLib.breedingMatchKey(row);
+        var rec = list.find(function (b) { return HRLib.breedingMatchKey(b) === key; });
+        if (rec) { rec.foalImageUrl = pictureLink(row.foalImageUrl); changed = true; }
       });
+      if (changed) HRStorage.setState(state);
     });
   }
 
-  // Converts the horse's CDN image to a data URL and caches it — not just
+  // Saves the link to the horse's picture, not just — not just
   // onto a tracked stallion record (if any), but onto its state.horseInfo
   // entry too, so a horse's portrait renders reliably everywhere it's
   // shown (My Mares, Colts & Fillies, search results), not only for owned
-  // stallions. Needed because the CDN blocks hotlinked/cross-origin loads.
+  // stallions.
   function attachHorseImage(stallionId, horseInfo) {
     if (!horseInfo || !horseInfo.lifeNumber || !horseInfo.imageUrl) return;
     HRStorage.peekState(function (pst) {
       var cur = pst.horseInfo[horseInfo.lifeNumber];
-      // the picture is already saved (apart from the ledger): do not fetch it again on every visit, unless the site's
+      // the picture is already saved: do not write it again on every visit, unless the site's
       // picture is a different one now (a horse that has grown up gets a new picture), the saved one was taken while
       // the horse was young and it no longer is, or it was saved before the ledger noted where it came from
-      if (cur && cur.imageStored && cur.imageSrc === horseInfo.imageUrl && !(cur.imageYoung && !HRLib.isYoungInfo(cur))) return;
+      if (cur && (cur.imageStored || cur.imageUrl) && cur.imageSrc === horseInfo.imageUrl && !(cur.imageYoung && !HRLib.isYoungInfo(cur))) return;
       fetchHorseImageNow(stallionId, horseInfo);
     });
   }
   function fetchHorseImageNow(stallionId, horseInfo) {
-    fetchImageAsDataUrl(horseInfo.imageUrl).then(function (dataUrl) {
-      if (!dataUrl) return;
-      HRStorage.getState(function (state) {
-        var changed = false;
-        if (stallionId) {
-          var s = state.stallions.find(function (x) { return x.id === stallionId; });
-          if (s) { s.imageUrl = dataUrl; changed = true; }
-        }
-        var info = state.horseInfo[horseInfo.lifeNumber];
-        if (info) { info.imageUrl = dataUrl; info.imageSrc = horseInfo.imageUrl; info.imageYoung = HRLib.isYoungInfo(info); delete info.imageTried; changed = true; }
-        if (changed) HRStorage.setState(state);
-      });
+    var link = pictureLink(horseInfo.imageUrl);
+    if (!link) return;
+    HRStorage.getState(function (state) {
+      var changed = false;
+      if (stallionId) {
+        var s = state.stallions.find(function (x) { return x.id === stallionId; });
+        if (s) { s.imageUrl = link; changed = true; }
+      }
+      var info = state.horseInfo[horseInfo.lifeNumber];
+      if (info) { info.imageUrl = link; info.imageSrc = horseInfo.imageUrl; info.imageYoung = HRLib.isYoungInfo(info); delete info.imageStored; delete info.imageTried; changed = true; }
+      if (changed) HRStorage.setState(state);
     });
   }
 
@@ -1837,7 +1811,8 @@
         fetchHorseJson('/api/player/horse/' + id).then(function (resp) {
           var horse = resp && resp.horse, url = horse && horse.imagePassport && horse.imagePassport[0] && horse.imagePassport[0].url;
           if (!url) { got.push({ life: id, failed: true }); return null; }
-          return fetchImageAsDataUrl(url).then(function (dataUrl) { got.push({ life: id, url: url, dataUrl: dataUrl, failed: !dataUrl }); });
+          var link = pictureLink(url);
+          got.push({ life: id, url: url, link: link, failed: !link });
         }).catch(function () { got.push({ life: id, failed: true }); }).then(function () { setTimeout(function () { next(i + 1); }, 900); });
       })(0);
       function finish() {
@@ -1847,8 +1822,8 @@
             if (!info) return;
             // a picture that could not be fetched is tried again in a few days
             if (g.failed) { info.imageTried = Date.now(); return; }
-            info.imageUrl = g.dataUrl; info.imageSrc = g.url; info.imageYoung = HRLib.isYoungInfo(info); delete info.imageTried;
-            (st.stallions || []).forEach(function (sr) { if (String(sr.lifeNumber) === String(g.life)) sr.imageUrl = g.dataUrl; });
+            info.imageUrl = g.link; delete info.imageStored; info.imageSrc = g.url; info.imageYoung = HRLib.isYoungInfo(info); delete info.imageTried;
+            (st.stallions || []).forEach(function (sr) { if (String(sr.lifeNumber) === String(g.life)) sr.imageUrl = g.link; });
           });
           HRStorage.setState(st, function () { picBusy = false; });
         });

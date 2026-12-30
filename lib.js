@@ -888,7 +888,8 @@
       if (!info || ignored[life] || isYoungInfo(info)) return;
       if (info.imageTried && Date.now() - info.imageTried < PIC_RETRY_MS) return;
       var own = !!me && String(info.ownerName || '').trim().toLowerCase() === me;
-      if (own ? (!info.imageStored || !info.imageSrc || info.imageYoung) : (info.imageStored && (!info.imageSrc || info.imageYoung))) (own ? mine : others).push(life);
+      var has = !!(info.imageStored || info.imageUrl);
+      if (own ? (!has || !info.imageSrc || info.imageYoung) : (has && (!info.imageSrc || info.imageYoung))) (own ? mine : others).push(life);
     });
     return mine.concat(others).slice(0, limit || 1000000);
   }

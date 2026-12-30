@@ -65,6 +65,7 @@
   <a href="#calc">Foal Calculator</a>
   <a href="#backup">Backups &amp; updating</a>
   <a href="#faq">Questions &amp; fixes</a>
+  <a href="#update">How to update</a>
 </nav>
 
 <h2 id="start">Getting started</h2>
@@ -114,6 +115,8 @@
   <li><strong>Reminders</strong> are off until you switch them on: Riding School (timed from its countdown), daily savings interest, and your own. Due ones are counted on the Ledger button and can show on Horse Reality pages.</li>
   <li>The ledger only reads these pages. It never deposits, withdraws or does chores for you.</li>
 </ul>
+
+<p><strong>In the phone and userscript versions,</strong> choosing a horse closes the ledger and opens that horse's page. Press <em>Open in Ledger</em> there to see its record.</p>
 
 <h2 id="stallions">Stallions &amp; stud fees</h2>
 <ul>
@@ -200,8 +203,8 @@
 <p><strong>Suspected genes and Peacock.</strong> In Extra genes, choose a suspected genotype such as <code>? / n</code>: it does not change the colour odds but counts as a possible gene in the preferred-gene lists (a suspected unwanted gene counts against a horse) and as a coin toss in the Foal Calculator. Peacock has a tick box and a line-strength estimate; <code>#peacock</code> finds them.</p>
 <p><strong>Address-bar search and side panel.</strong> In Chrome's address bar type <strong>hrl</strong>, press Tab, then a horse's name or life number, or one of mares, stallions, colts, fillies, herd, retired, others, analytics, calc. <strong>hrl panel</strong> opens the ledger in Chrome's side panel, in a compact one-column layout (settings stay in the full view; the <em>Full view</em> button opens it in a tab).</p>
 
-<h2 id="pictures">Pictures are stored apart from the ledger</h2>
-<p>Horse pictures are saved as data (the site's image server will not let other pages show its pictures directly), about 200 KB each, so a ledger of a few hundred horses had grown past 90 MB, and every Horse Reality page read and rewrote all of it. The pictures are now kept under their own storage keys that Horse Reality pages never load; the ledger keeps only a flag. The first run after updating moves your existing pictures out automatically (saved first, the ledger rewritten without them only afterwards, so an interruption loses nothing). The dashboard reads them back after it has drawn, Backup includes them so a backup is still complete, and a saved picture is no longer downloaded again on every visit.</p>
+<h2 id="pictures">Pictures</h2>
+<p>The ledger saves a <strong>link</strong> to each horse's picture, not a copy of it, and your browser loads the picture from Horse Reality when the ledger shows it. This takes almost no space, but a picture needs an internet connection, and one that Horse Reality removes will no longer show. Pictures saved as copies by older versions are kept until that horse's page gives a newer picture, and <strong>Backup</strong> includes them. In the stud book, <strong>Copy picture</strong>, <strong>Save picture</strong> and the pictures in <strong>Save as web page</strong> need the Chrome extension.</p>
 
 <h2 id="ages">Ages</h2>
 <p>The age Horse Reality shows is read for you: from the <strong>ranch page</strong> cards (each horse's real age is saved when you open the page) and from a horse's own page (the age shown in its profile is searched for until it appears). Owners can age horses up with Delta Points, so the birth date alone is not the age. When a horse's own age has not been read yet, the age control under its name lets you enter <strong>how many months older than its birth date</strong> it is, and that is added to the age by birth date from then on.</p>
@@ -374,11 +377,38 @@
 <p>Pick a mare and a stallion from horses the ledger has seen. It shows each parent, an inbreeding estimate, and the odds for coat colour and Appaloosa pattern. A mare that is already covered or in foal is marked in the list. Your chosen mare and stallion are remembered when you reload the page, and the <strong>Refresh</strong> button reloads the saved horses and recalculates without clearing them. If ancestors haven't been seen it says <strong>Pedigree incomplete</strong> and lists them; open those horses on Horse Reality to fill the gaps. Colour genes the site doesn't show (Sooty, Silver, Flaxen and so on) can be set by hand under <em>Extra genes</em>.</p>
 
 <h2 id="backup">Backups &amp; updating</h2>
+<p>Step-by-step pictures are under <a href="#update">How to update</a>.</p>
 <ul>
   <li><strong>Export backup</strong> (on the Settings tab) saves your whole ledger as one file. <strong>Restore Backup</strong> loads it again and replaces what is stored. Export before switching computers or clearing browser data.</li>
   <li>When the extension updates from the Chrome Web Store your data stays. If you installed it from a folder, update by copying the new files into <em>the same folder</em> and clicking reload on <code>chrome://extensions</code>. Never click Remove to update; that deletes your data.</li>
   <li><strong>Privacy:</strong> your ledger lives in <code>chrome.storage.local</code> in your browser. The extension only talks to horsereality.com, to read pages and horse data.</li>
 </ul>
+
+<h2 id="update">How to update</h2>
+<p><strong>Updating keeps your ledger. Never click Remove, delete or uninstall to update: that erases it. To be safe, first press Export backup on the Settings tab.</strong></p>
+<p>Follow the part for how you installed it.</p>
+<h3>Phone, or a userscript manager on a computer</h3>
+<p>Your userscript manager looks for new versions by itself and tells you when there is one. You can also ask it to look now.</p>
+<h4>Tampermonkey</h4>
+<ol><li>Click the Tampermonkey icon, then <em>Utilities</em>, then <em>Check for userscript updates</em>.</li>
+<li>If a page opens showing a new version, press <em>Update</em>.<p><img src="docs/images/update-tampermonkey.png" alt="Tampermonkey update page with the Update button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.</li></ol>
+<h4>Violentmonkey (Android Firefox)</h4>
+<ol><li>Open Violentmonkey and go to its list of scripts (the gear icon).</li>
+<li>Press the round arrow to check for updates.<p><img src="docs/images/update-violentmonkey.png" alt="Violentmonkey script list with the check for updates button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.</li></ol>
+<h4>Userscripts (iPhone, iPad, Safari)</h4>
+<ol><li>In Safari, open the Userscripts menu from the address bar.</li>
+<li>If it lists an update, tap <em>Update All</em>.<p><img src="docs/images/update-userscripts.png" alt="Userscripts menu with Update All marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.</li></ol>
+<p><strong>If no update shows,</strong> open <a href="https://raw.githubusercontent.com/GoodaleEnt/hr-stallion-mare-ledger/master/mobile/hr-ledger.user.js">the phone version</a> and install it over the old one.</p>
+<h3>Chrome extension installed from a folder</h3>
+<p>The extension does not show a notice by itself. Get the newest files from the <a href="https://github.com/GoodaleEnt/hr-stallion-mare-ledger">project page</a> (<em>Code</em>, then <em>Download ZIP</em>) and unzip them.</p>
+<ol><li>Copy everything from the new folder into <strong>the same folder you loaded before</strong>, and choose <em>Replace</em>.<p><img src="docs/images/update-replace.png" alt="Windows box with Replace the files in the destination marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Type <code>chrome://extensions</code> in the address bar and click the round arrow on the ledger.<p><img src="docs/images/update-reload.png" alt="Extension card with the reload arrow marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li>
+<li>Refresh Horse Reality.<p><img src="docs/images/update-refresh.png" alt="Browser reload button marked" loading="lazy" style="max-width:min(420px,100%);height:auto;border:1px solid #DBD5BE;border-radius:8px;"></p></li></ol>
+<h3>Chrome extension from the Chrome Web Store</h3>
+<p>Chrome updates it for you. Refresh Horse Reality afterwards.</p>
 
 <h2 id="faq">Questions &amp; fixes</h2>
 <details><summary>"Extension context invalidated" shows in the extension's Errors list.</summary>It appears when the extension is reloaded or updated while a Horse Reality tab is still open, because that tab keeps running the old copy of the script. It is harmless, and the old script now stops quietly. Reload the Horse Reality tab to get the new one.</details>

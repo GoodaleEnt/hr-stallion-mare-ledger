@@ -52,8 +52,8 @@
     }).catch(function (e) { console.error('HR Ledger storage error:', e); });
   }
 
-  // The desktop extension stores pictures apart from the ledger. The mobile build saves no pictures (see README), so
-  // these have nothing to move or read back.
+  // Pictures are links kept in the ledger itself. Only older desktop versions saved copies apart from it, so there is
+  // nothing to move or read back here.
   function extractImages(state) { return { items: {}, stripped: state }; }
   function applyImages(state) { return state; }
   function hydrateImages(cb) { if (cb) cb(0); }

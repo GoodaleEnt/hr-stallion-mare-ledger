@@ -101,16 +101,17 @@
     if (newBs) own().breedings = newBs;
     return { items: items, stripped: stripped };
   }
-  // Puts the pictures this page knows about back into a state (the dashboard, for showing and for backups)
+  // Puts the pictures this page knows about back into a state (the dashboard, for showing and for backups). A linked
+  // picture is newer than a saved copy, so a copy only fills an empty place.
   function applyImages(state) {
     var hi = state.horseInfo || {}, ssById = null, recById = null;
     Object.keys(imageStore).forEach(function (k) {
       var kind = k.charAt(0), id = k.slice(2), v = imageStore[k];
-      if (kind === 'h') { var info = hi[id]; if (info && !isDataUrl(info.imageUrl)) info.imageUrl = v; }
-      else if (kind === 's') { if (!ssById) { ssById = {}; (state.stallions || []).forEach(function (s) { ssById[s.id] = s; }); } var s0 = ssById[id]; if (s0 && !isDataUrl(s0.imageUrl)) s0.imageUrl = v; }
+      if (kind === 'h') { var info = hi[id]; if (info && !info.imageUrl) info.imageUrl = v; }
+      else if (kind === 's') { if (!ssById) { ssById = {}; (state.stallions || []).forEach(function (s) { ssById[s.id] = s; }); } var s0 = ssById[id]; if (s0 && !s0.imageUrl) s0.imageUrl = v; }
       else if (kind === 'f') {
         if (!recById) { recById = {}; Object.keys(state.breedings || {}).forEach(function (sid) { (state.breedings[sid] || []).forEach(function (b) { if (b && b.id) recById[b.id] = b; }); }); }
-        var r = recById[id]; if (r && !isDataUrl(r.foalImageUrl)) r.foalImageUrl = v;
+        var r = recById[id]; if (r && !r.foalImageUrl) r.foalImageUrl = v;
       }
     });
     return state;

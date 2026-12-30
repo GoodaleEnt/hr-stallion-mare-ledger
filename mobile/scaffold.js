@@ -310,8 +310,7 @@
     '.bank-col span{ flex:1; max-width:18px; border-radius:4px 4px 0 0; }',
     '.bank-axis{ display:flex; gap:6px; font-size:10px; color:var(--text-muted); margin-top:3px; }',
     '.bank-axis span{ flex:1; min-width:0; white-space:nowrap; }',
-    '@media (max-width:640px){ .tabs{ flex-wrap:wrap; width:auto; } .bank-chart, .bank-axis{ gap:1px; } .bank-col{ gap:0; } .bank-axis span{ font-size:8.5px; } }',
-    'header.top, .detail-nav{ padding-right:100px; }'
+    '@media (max-width:640px){ .tabs{ flex-wrap:wrap; width:auto; } .bank-chart, .bank-axis{ gap:1px; } .bank-col{ gap:0; } .bank-axis span{ font-size:8.5px; } }'
   ].join('\n');
 
   // Rewrites every selector in a freshly-inserted stylesheet to be scoped
@@ -368,14 +367,15 @@
   // --- overlay container + #app mount point + close control ---------------
   var container = document.createElement('div');
   container.id = OVERLAY_ID;
-  container.style.cssText = 'display:none; position:fixed; inset:0; z-index:2147483000; overflow:auto;';
+  container.style.cssText = 'display:none; position:fixed; inset:0; z-index:2147483000; overflow:auto; padding-bottom:110px; box-sizing:border-box;';
 
   var closeBtn = document.createElement('button');
   closeBtn.textContent = '✕ Close';
   closeBtn.style.cssText = [
-    'position:fixed', 'top:12px', 'right:12px', 'z-index:2147483001',
+    // in the same corner as the Ledger button that opened it, so the same spot opens and closes
+    'position:fixed', 'right:16px', 'bottom:16px', 'z-index:2147483001',
     'background:var(--surface)', 'color:var(--text)', 'border:1px solid var(--border-strong)',
-    'border-radius:9px', 'padding:8px 14px', 'font:14px "IBM Plex Sans",system-ui,sans-serif',
+    'border-radius:999px', 'padding:11px 16px', 'font:14px "IBM Plex Sans",system-ui,sans-serif',
     'font-weight:500', 'cursor:pointer', 'box-shadow:var(--shadow)'
   ].join(';');
   closeBtn.addEventListener('click', function () { showOverlay(false); });

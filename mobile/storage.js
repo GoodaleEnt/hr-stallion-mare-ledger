@@ -40,7 +40,7 @@
   }
   function getState(cb) {
     gate = gate.then(function () {
-      if (cache && Date.now() - cacheAt < CACHE_MS) { cacheAt = Date.now(); return cache; }
+      if (cache && Date.now() - cacheAt < CACHE_MS) return cache;
       return readFromStorage().then(function (s) { cache = s; cacheAt = Date.now(); return s; });
     }).then(function (s) {
       try { cb(clone(s)); } catch (e) { console.error('HR Ledger:', e); }
@@ -51,12 +51,26 @@
   // must not change the object it is given.
   function peekState(cb) {
     gate = gate.then(function () {
-      if (cache && Date.now() - cacheAt < CACHE_MS) { cacheAt = Date.now(); return cache; }
+      if (cache && Date.now() - cacheAt < CACHE_MS) return cache;
       return readFromStorage().then(function (s) { cache = s; cacheAt = Date.now(); return s; });
     }).then(function (s) {
       try { if (global.HRLib && HRLib.markStable) HRLib.markStable(s); cb(s); } catch (e) { console.error('HR Ledger:', e); }
     }).catch(function (e) { console.error('HR Ledger storage error:', e); });
   }
+
+  // A save made in another tab: forget the shared copy at once, and tell this tab's ledger, so it does not put its older
+  // copy back over it. (Not every userscript manager offers this; without it the copy is re-read after CACHE_MS.)
+  var watch = (typeof GM !== 'undefined' && GM.addValueChangeListener) ? GM.addValueChangeListener.bind(GM)
+    : (typeof GM_addValueChangeListener === 'function' ? GM_addValueChangeListener : null);
+  if (watch) watch('hrLedger', function (key, oldValue, newValue, remote) {
+    if (!remote || !newValue) return;
+    cache = null;
+    var onChanged = window.chrome && window.chrome.storage && window.chrome.storage.onChanged;
+    if (onChanged && onChanged._listeners) {
+      var fresh = normalize(clone(newValue));
+      onChanged._listeners.forEach(function (fn) { fn({ hrLedger: { newValue: fresh } }, 'local'); });
+    }
+  });
 
   // Pictures are links kept in the ledger itself. Only older desktop versions saved copies apart from it, so there is
   // nothing to move or read back here.

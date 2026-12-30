@@ -1182,6 +1182,8 @@
       });
     });
     document.querySelectorAll('tr').forEach(function (tr) {
+      // not the ledger's own tables: the summary it draws here, or (userscript) the open ledger, which may show another horse
+      if (tr.closest('.hr-ledger-score-summary, #hr-ledger-overlay')) return;
       var cells = tr.querySelectorAll('th, td');
       if (cells.length < 2) return;
       var label = (cells[0].textContent || '').replace(/\s+/g, ' ').trim();

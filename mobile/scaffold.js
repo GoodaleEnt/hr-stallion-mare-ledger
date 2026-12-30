@@ -311,7 +311,7 @@
     '.bank-axis{ display:flex; gap:6px; font-size:10px; color:var(--text-muted); margin-top:3px; }',
     '.bank-axis span{ flex:1; min-width:0; white-space:nowrap; }',
     '@media (max-width:640px){ .tabs{ flex-wrap:wrap; width:auto; } .bank-chart, .bank-axis{ gap:1px; } .bank-col{ gap:0; } .bank-axis span{ font-size:8.5px; } }',
-    'header.top{ padding-right:100px; }'
+    'header.top, .detail-nav{ padding-right:100px; }'
   ].join('\n');
 
   // Rewrites every selector in a freshly-inserted stylesheet to be scoped

@@ -866,7 +866,20 @@
   // it is drawn when opened.
   var drawPending = false;
   window.addEventListener('hr-ledger-shown', function () { if (drawPending) render(); });
+  // A field saves as you leave it, and leaving it is often pressing a button: redrawing at that moment would replace the
+  // button under the pointer and the press would be lost. So the redraw waits until the press is over.
+  var pressing = false, drawHeld = false;
+  document.addEventListener('pointerdown', function (e) {
+    // buttons and the like only: a dropdown opening may never report the press ending
+    var t = e.target;
+    pressing = !!(t && t.closest && t.closest('button, a, summary, [data-action]') && !t.closest('select, input, textarea'));
+  }, true);
+  function released() { pressing = false; if (drawHeld) { drawHeld = false; setTimeout(render, 0); } }
+  document.addEventListener('pointerup', released, true);
+  document.addEventListener('pointercancel', released, true);
+  window.addEventListener('blur', released);
   function render() {
+    if (pressing) { drawHeld = true; return; }
     if (window.HRMobileOverlay && !window.HRMobileOverlay.isOpen()) { drawPending = true; return; }
     drawPending = false;
     L.duringRead(state, drawPage);

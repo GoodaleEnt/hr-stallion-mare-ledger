@@ -43,7 +43,7 @@
     if (!alive()) return;
     gate = gate.then(function () {
       if (!alive()) throw new Error('Extension context invalidated');
-      if (cache && Date.now() - cacheAt < CACHE_MS) { cacheAt = Date.now(); return cache; }
+      if (cache && Date.now() - cacheAt < CACHE_MS) return cache;
       return readFromStorage().then(function (s) { cache = s; cacheAt = Date.now(); return s; });
     }).then(function (s) {
       try { cb(clone(s)); } catch (e) { console.error('HR Ledger:', e); }
@@ -56,7 +56,7 @@
     if (!alive()) return;
     gate = gate.then(function () {
       if (!alive()) throw new Error('Extension context invalidated');
-      if (cache && Date.now() - cacheAt < CACHE_MS) { cacheAt = Date.now(); return cache; }
+      if (cache && Date.now() - cacheAt < CACHE_MS) return cache;
       return readFromStorage().then(function (s) { cache = s; cacheAt = Date.now(); return s; });
     }).then(function (s) {
       try { if (global.HRLib && HRLib.markStable) HRLib.markStable(s); cb(s); } catch (e) { console.error('HR Ledger:', e); }

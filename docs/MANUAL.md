@@ -105,7 +105,7 @@ On every horse's page on Horse Reality there is a white **Open in Ledger** pill 
 
 **Refreshing keeps your place.** If you refresh the ledger's tab (F5), it comes back to the same tab, the same horse or list and the same place on the page, instead of going back to the Stallions tab. This is remembered for that browser tab only, so a new ledger tab still starts as usual. After *Open in Ledger* has taken you to a horse, the address is cleaned up so a later refresh does not jump back to that horse.
 
-**In the phone and userscript versions,** choosing a horse closes the ledger and opens that horse's page. Press **Open in Ledger** there to see its record.
+Each horse's card or row has a **Horse Reality ↗** link to its page in the game. Click the name (or the card) for its ledger entry. In the phone and userscript versions the link closes the ledger and goes to the page.
 
 ## Looking up any horse
 

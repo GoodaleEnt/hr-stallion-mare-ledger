@@ -1283,7 +1283,7 @@
     if (matchId) {
       html += '<div class="empty"><h3>Already tracked</h3>' +
         '<p>This horse has a stallion record in your ledger.</p>' +
-        '<button class="btn btn-primary" data-action="open-stallion" data-stay="1" data-id="' + L.esc(matchId) + '">View his stallion record</button></div>';
+        '<button class="btn btn-primary" data-action="open-stallion" data-id="' + L.esc(matchId) + '">View his stallion record</button></div>';
     } else {
       html += '<div class="empty"><h3>Not yet tied to a breeding record</h3>' +
         '<p>This horse is cached from a page you visited, but isn\'t linked to a tracked stallion or a logged breeding yet. Once one of those exists, ' +
@@ -1494,7 +1494,7 @@
           (s.status && s.status !== 'Active' ? '<span class="pill corner-badge ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') +
           (s.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(s.imageUrl) + '" alt="">', s.lifeNumber) : '') +
           '<h3>' + L.esc(s.name) + '</h3>' +
-          (s.lifeNumber ? '<div class="lifenum mono">#' + L.esc(s.lifeNumber) + '</div>' : '') +
+          (s.lifeNumber ? '<div class="lifenum mono">#' + L.esc(s.lifeNumber) + ' ' + hrLinkHtml(s.lifeNumber) + '</div>' : '') +
           '<div class="meta">' + L.esc([s.breed, s.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +
           (limitTagHtml(s.lifeNumber) ? '<div style="margin:0 0 6px;">' + limitTagHtml(s.lifeNumber) + '</div>' : '') +
           '<div class="row"><span>Public fee</span><span class="v fee mono">' + L.moneyLine(pubFee) + '</span></div>' +
@@ -1719,7 +1719,7 @@
           goalStripHtml(m.mareLifeNumber) + improverTagHtml(m.mareLifeNumber) + preferredGeneTagHtml(m.mareLifeNumber) + replaceTagHtml(m.mareLifeNumber) +
           (mareInfo && mareInfo.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(mareInfo.imageUrl) + '" alt="">', m.mareLifeNumber) : '') +
           '<h3>' + L.esc(m.mareName) + '</h3>' +
-          (m.mareLifeNumber ? '<div class="lifenum mono">#' + L.esc(m.mareLifeNumber) + '</div>' : '') +
+          (m.mareLifeNumber ? '<div class="lifenum mono">#' + L.esc(m.mareLifeNumber) + ' ' + hrLinkHtml(m.mareLifeNumber) + '</div>' : '') +
           (limitTagHtml(m.mareLifeNumber) ? '<div style="margin:0 0 6px;">' + limitTagHtml(m.mareLifeNumber) + '</div>' : '') +
           '<div class="row"><span>Breedings</span><span class="v mono">' + m.records.length + '</span></div>' +
           '<div class="row"><span>Succeeded</span><span class="v mono">' + (m.counts.Succeeded || 0) + '</span></div>' +
@@ -1772,7 +1772,7 @@
           goalStripHtml(h.lifeNumber) + replaceTagHtml(h.lifeNumber) +
           (h.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(h.imageUrl) + '" alt="">', h.lifeNumber) : '') +
           '<h3>' + L.esc(h.name || 'Unnamed horse') + '</h3>' +
-          '<div class="lifenum mono">#' + L.esc(h.lifeNumber) + '</div>' +
+          '<div class="lifenum mono">#' + L.esc(h.lifeNumber) + ' ' + hrLinkHtml(h.lifeNumber) + '</div>' +
           '<div class="meta">' + L.esc([h.breed, h.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +
           (limitTagHtml(h.lifeNumber) ? '<div style="margin:0 0 6px;">' + limitTagHtml(h.lifeNumber) + '</div>' : '') +
           (h.dateOfBirth ? '<div class="row"><span>Born</span><span class="v mono">' + L.esc(h.dateOfBirth) + '</span></div>' : '') +
@@ -2141,7 +2141,7 @@
     var pic = horsePictureUrl(h.lifeNumber);
     return '<div class="herd-row' + goalClass(h.lifeNumber) + '">' +
       goalStripHtml(h.lifeNumber) + '<div class="herd-pic">' + (pic ? '<img src="' + L.esc(pic) + '" alt="" width="200" height="200" loading="lazy" referrerpolicy="no-referrer">' : '<div class="nopic">No picture yet</div>') + picStarsHtml(h.lifeNumber) + '</div>' +
-      '<div class="name" data-label="Horse"><span>' + (bulkMode ? '<input type="checkbox" data-action="bulk-pick" data-life="' + life + '" aria-label="Select ' + L.esc(info.name || 'horse') + '"' + (bulkSel[h.lifeNumber] ? ' checked' : '') + ' style="margin-right:6px;"> ' : '') + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span>' + purchaseSubHtml(h.lifeNumber) + '</span>' + (L.tagsOf(state, h.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(h.lifeNumber, false) + '</div>' : '') + replaceTagHtml(h.lifeNumber) + '</div>' +
+      '<div class="name" data-label="Horse"><span>' + (bulkMode ? '<input type="checkbox" data-action="bulk-pick" data-life="' + life + '" aria-label="Select ' + L.esc(info.name || 'horse') + '"' + (bulkSel[h.lifeNumber] ? ' checked' : '') + ' style="margin-right:6px;"> ' : '') + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span> ' + hrLinkHtml(h.lifeNumber) + purchaseSubHtml(h.lifeNumber) + '</span>' + (L.tagsOf(state, h.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(h.lifeNumber, false) + '</div>' : '') + replaceTagHtml(h.lifeNumber) + '</div>' +
       '<div data-label="Details"><span>' + L.esc(detail || '—') + (info.geneticPotential != null ? ' <span class="mono sub">GP ' + L.esc(info.geneticPotential) + '</span>' : '') + (info.conformation ? '<br><span class="mono sub">Conformation ' + L.esc(L.confStatText(info)) + '</span>' : '') + '</span></div>' +
       '<div data-label="Role"><select class="role-select" data-action="herd-role" data-life="' + life + '">' + optionsHtml(L.HERD_ROLES, meta.role, '—') + '</select></div>' +
       '<div data-label="Status"><select class="pill-select ' + L.herdStatusClass(meta.status) + '" data-action="herd-status" data-life="' + life + '">' + optionsHtml(L.HERD_STATUSES, meta.status) + '</select></div>' +
@@ -3148,7 +3148,7 @@
       var detail = [info.breed, info.sex ? info.sex.charAt(0).toUpperCase() + info.sex.slice(1) : '', info.ownerName ? 'Owner: ' + info.ownerName : ''].filter(Boolean).join(' · ');
       html += '<div class="herd-row other-row' + goalClass(info.lifeNumber) + '">' +
         goalStripHtml(info.lifeNumber) + '<div class="herd-pic">' + (pic ? '<img src="' + L.esc(pic) + '" alt="" width="200" height="200" loading="lazy" referrerpolicy="no-referrer">' : '<div class="nopic">No picture yet</div>') + picStarsHtml(info.lifeNumber) + '</div>' +
-        '<div class="name" data-label="Horse"><span>' + bulkBoxHtml(info.lifeNumber, info.name) + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span></span>' + (L.tagsOf(state, info.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(info.lifeNumber, false) + '</div>' : '') + (info.sold ? '<div class="name-tags"><span class="tag">Sold</span>' + saleTagsHtml(info.lifeNumber) + '</div>' : '') + '</div>' +
+        '<div class="name" data-label="Horse"><span>' + bulkBoxHtml(info.lifeNumber, info.name) + '<button type="button" class="link-btn" data-action="open-passport" data-life="' + life + '">' + L.esc(info.name || 'Unnamed horse') + '</button> <span class="mono sub">#' + life + '</span> ' + hrLinkHtml(info.lifeNumber) + '</span>' + (L.tagsOf(state, info.lifeNumber).length ? '<div style="margin-top:2px;">' + tagChipsHtml(info.lifeNumber, false) + '</div>' : '') + (info.sold ? '<div class="name-tags"><span class="tag">Sold</span>' + saleTagsHtml(info.lifeNumber) + '</div>' : '') + '</div>' +
         '<div data-label="Details"><span>' + L.esc(detail || '—') + '</span>' + (info.sex === 'stallion' ? studFeeCompactHtml(info.lifeNumber) : '') + '</div>' +
         '<div>' + (info.sold ? '<button class="btn btn-sm" data-action="restore-horse" data-life="' + life + '" title="Set back to Active and return it to your lists">Restore</button>' : '<button class="btn btn-sm" data-action="untrack-horse" data-life="' + life + '">Remove</button>') + '</div>' +
       '</div>';
@@ -5243,6 +5243,12 @@
       var t = e.target.closest('[data-action]');
       if (!t) return;
       var action = t.getAttribute('data-action');
+      // a link inside a card goes where it says, without also opening the card
+      var link = e.target.closest('a[href]');
+      if (link && t !== link && t.contains(link)) {
+        if (link.classList.contains('hr-link') && goToHorsePage(link.getAttribute('data-life'))) e.preventDefault();
+        return;
+      }
 
       if (action.indexOf('bank-') === 0) { bankClick(action, t); return; }
       if (action === 'copy-ad') {
@@ -5470,7 +5476,6 @@
       else if (action === 'cancel-stallion-form') { addingStallion = false; editingStallion = false; render(); }
       else if (action === 'edit-stallion') { editingStallion = true; render(); }
       else if (action === 'mark-stallion-owned') { updateStallionRec(t.getAttribute('data-id'), { owned: true }); }
-      else if ((action === 'open-stallion' || action === 'open-mare' || action === 'open-passport') && !t.hasAttribute('data-stay') && !e.target.closest('a[href],input,select,textarea,label,summary') && goToHorsePage(selectedLife(action, t))) {}
       else if (action === 'open-stallion') {
         selectedId = t.getAttribute('data-id');
         selectedMareKey = null;
@@ -6093,17 +6098,12 @@
   }
 
   // ---------- open a horse's profile (from the "Open in Ledger" button on Horse Reality) ----------
-  // The ledger laid over Horse Reality (userscript builds): choosing a horse closes it and opens that horse's page.
-  // Its record is still one press away there ("Open in Ledger"). A horse without a life number stays in the ledger.
-  function selectedLife(action, el) {
-    if (action === 'open-passport') return el.getAttribute('data-life');
-    if (action === 'open-mare') {
-      var key = el.getAttribute('data-key');
-      return (maresIndex.find(function (m) { return m.key === key; }) || {}).mareLifeNumber;
-    }
-    var id = el.getAttribute('data-id');
-    return (state.stallions.find(function (s) { return String(s.id) === String(id); }) || {}).lifeNumber;
+  // The Horse Reality link on a horse's card (the card itself and the name open the ledger entry)
+  function hrLinkHtml(life) {
+    if (!/^[0-9]+$/.test(String(life || ''))) return '';
+    return '<a class="hr-link" data-life="' + life + '" href="https://www.horsereality.com/horses/' + life + '/" target="_blank" rel="noopener noreferrer">Horse Reality<span class="ext">\u2197</span></a>';
   }
+  // Where the ledger is laid over Horse Reality (userscript builds), the link closes it and goes there in this tab
   function goToHorsePage(life) {
     if (!window.HRMobileOverlay || !/^[0-9]+$/.test(String(life || ''))) return false;
     window.HRMobileOverlay.hide();

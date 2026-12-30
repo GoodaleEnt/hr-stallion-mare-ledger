@@ -1905,6 +1905,16 @@
   // ---- breeding suggestions on the ranch cards are collapsed until you open them ----
   // Each free mare's card has a "Breeding suggestions" toggle; Expand all / Close all buttons sit above and below the horses.
   var ranchSuggOpen = {};
+  var ranchSuggPending = {}; // life number -> works out and draws that mare's suggestions
+  // one open mare at a time, with the browser free in between
+  function workRanchSugg() {
+    var life = Object.keys(ranchSuggPending).filter(function (l) { return ranchSuggOpen[l]; })[0];
+    if (!life) return;
+    var work = ranchSuggPending[life];
+    delete ranchSuggPending[life];
+    try { work(life); } catch (e) { /* skip this mare */ }
+    setTimeout(function () { whenIdle(workRanchSugg); }, 50);
+  }
   function syncRanchSugg() {
     document.querySelectorAll('li.horse-item[data-horse]').forEach(function (li) {
       var sub = li.querySelector('[data-hr-sugg]'), tg = li.querySelector('[data-hr-sugg-toggle]');
@@ -1917,6 +1927,7 @@
   function setAllRanchSugg(open) {
     document.querySelectorAll('li.horse-item[data-horse]').forEach(function (li) { ranchSuggOpen[li.getAttribute('data-horse')] = open; });
     syncRanchSugg();
+    whenIdle(workRanchSugg);
   }
   // the two buttons as a group pushed to the right of the screen; the top one sits in the sort bar, the bottom one under the horses
   function ranchSuggBar(id, inSortBar) {
@@ -2037,7 +2048,7 @@
       try { advice = HRLib.herdAdvice(state, lives, { noBreeding: true }); } catch (e) { return; }
       // one colour per level, from a dark green (top keeper) to red (sell)
       var COL = { top: '#146C3B', keep: '#1E8449', middle: '#7D8A2B', consider: '#B9770E', sell: '#C0281E', forsale: '#6E7260', nodata: '#8A8F85' };
-      var queue = [];
+      ranchSuggPending = {};
       try { applyRanchSort(state, advice); } catch (e) { /* sorting is optional */ }
       items.forEach(function (li) {
         li.querySelectorAll('[data-hr-advice]').forEach(function (e) { e.remove(); });
@@ -2077,7 +2088,8 @@
           box.appendChild(bar);
         }
         function stud(b) { return b.name + (b.estBT != null ? ' \u00b7 BT ' + b.estBT : ''); }
-        // the best stallion for a free mare is worked out afterwards, a few at a time while the browser is idle
+        // the best stallion for a free mare is only worked out when her suggestions are opened: it takes long enough to freeze
+        // the page, and for a whole herd of mares it did so dozens of times after every visit
         if (a.freeMare) {
           // a toggle, and the suggestions inside a box that is closed until you open it
           var tg = document.createElement('button');
@@ -2086,17 +2098,19 @@
           var subBox = document.createElement('div');
           subBox.setAttribute('data-hr-sugg', '1');
           subBox.style.cssText = 'display:none;flex:0 0 100%;flex-wrap:wrap;justify-content:center;gap:4px 6px;';
-          tg.addEventListener('click', function (e) { e.preventDefault(); var l = li.getAttribute('data-horse'); ranchSuggOpen[l] = !ranchSuggOpen[l]; syncRanchSugg(); });
+          tg.addEventListener('click', function (e) { e.preventDefault(); var l = li.getAttribute('data-horse'); ranchSuggOpen[l] = !ranchSuggOpen[l]; syncRanchSugg(); whenIdle(workRanchSugg); });
           box.appendChild(tg); box.appendChild(subBox);
         }
-        if (a.freeMare) queue.push({ life: li.getAttribute('data-horse'), show: function (pa) {
+        if (a.freeMare) ranchSuggPending[li.getAttribute('data-horse')] = function (life) {
+          var pa = HRLib.partnerAdvice(state, life);
           var subBox2 = box.querySelector('[data-hr-sugg]');
+          subBox2.textContent = '';
           if (pa.bestOwn) pill('\u2192 Yours: ' + stud(pa.bestOwn), '#2E3B1F', subBox2);
           if (pa.best && !pa.best.yours) pill('\u2192 Other: ' + stud(pa.best) + (pa.best.partner ? ' (partner)' : '') + (pa.best.unlisted ? ' (no fee saved)' : (pa.best.cost ? ' \u00b7 ' + pa.best.cost : '')), '#5B3E8A', subBox2);
-          if (!pa.bestOwn && !(pa.best && !pa.best.yours)) { var none = box.querySelector('[data-hr-sugg-toggle]'); if (none) none.style.display = 'none'; }
+          if (!pa.bestOwn && !(pa.best && !pa.best.yours)) pill('No stallion suggestion yet', '#6E7260', subBox2);
           syncRanchSugg();
           if (pa.reasons.length) box.title = box.title + '\n\n' + pa.reasons.join('\n');
-        } });
+        };
         // the very bottom of the card, so it sits in the same place on every card
         host.appendChild(box);
         // stars in the top-left corner of the horse's picture (limits are set in the ledger's Settings)
@@ -2120,12 +2134,8 @@
           }
         }
       });
-      function step() {
-        var t0 = Date.now();
-        while (queue.length && Date.now() - t0 < 12) { var q = queue.shift(); try { q.show(HRLib.partnerAdvice(state, q.life)); } catch (e) { /* skip this mare */ } }
-        if (queue.length) whenIdle(step);
-      }
-      if (queue.length) whenIdle(step);
+      // the ones already open (the page was redrawn)
+      whenIdle(workRanchSugg);
     });
   }
   function scheduleRanch() {

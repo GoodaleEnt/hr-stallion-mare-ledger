@@ -199,9 +199,20 @@ Set a horse's **Status** to **Retired** (on My Herd, on a mare's card or page, o
 
 Fertility can only be tested from age 3, so for a horse younger than that the Fertility box is greyed ("tested from age 3") and is left out of your goals. On the **Settings** tab, open **Highlight goals** and fill in any of: a minimum top conformation score, a minimum Breed Total, and, for conformation traits and for the five vet-check health traits, the **worst rating you will accept** and **how many** may be at that rating (for example, worst = Below average with 2 allows up to two BA traits; worst = Average with 3 allows up to three Average traits and no BA). Nothing may be rated worse than the one you pick. You can also set a **minimum fertility**. Leave a goal on "no limit" to ignore it.
 
-Every horse card, herd row and horse page then shows five labelled boxes above its picture: **Conformation**, **Breed Total**, **Conformation traits**, **Health** and **Fertility**. A box is green if the horse meets that goal, red if it doesn't, and grey if there's no goal set or no data yet. A horse that meets every goal you set is outlined. A **Health** box turns **gold** when more than 3 of the 5 health traits are Excellent, and the **Fertility** box turns gold when fertility is Excellent, whatever your goals say. On a horse's page, each Excellent rating is gold too. Each horse's own page lists its health and fertility ratings once it has had a vet health check (and, for an adult, a fertility test); they are read from the horse's page on Horse Reality. Trait limits are "at or under": a maximum of 2 BA traits accepts horses with 0, 1 or 2.
+Every My Herd and Other Horses card and every horse page then shows labelled goal boxes: **Conformation**, **Breed Total**, **Conformation traits**, **Health** and **Fertility**. A box is green if the horse meets that goal, red if it doesn't, and grey if there's no goal set or no data yet. A horse that meets every goal you set is outlined. A **Health** box turns **gold** when more than 3 of the 5 health traits are Excellent, and the **Fertility** box turns gold when fertility is Excellent, whatever your goals say. On a horse's page, each Excellent rating is gold too. Each horse's own page lists its health and fertility ratings once it has had a vet health check (and, for an adult, a fertility test); they are read from the horse's page on Horse Reality. Trait limits are "at or under": a maximum of 2 BA traits accepts horses with 0, 1 or 2.
 
-**Reading the page.** Every page now opens with a line in plain words saying what it is for. On the lists of horses (Stallions, Mares, Colts, Fillies, My Herd and Other Horses) a small **colour key** under it says what the goal boxes mean: green meets your goal, red misses it, gold is excellent, grey means there is no goal or no data yet. **Set your goals** in the key takes you straight to Settings → Goals & buying.
+**Reading the page.** Every page now opens with a line in plain words saying what it is for. On My Herd and Other Horses a small **colour key** under it says what the goal boxes mean: green meets your goal, red misses it, gold is excellent, grey means there is no goal or no data yet. **Set your goals** in the key takes you straight to Settings → Goals & buying.
+
+## Cards or rows on your horse lists
+
+Above the **Stallions**, **Mares**, **Colts** and **Fillies** lists are two buttons and a tick box:
+
+- **Cards** shows horses side by side with large pictures. **Rows** shows one horse per line, so scores line up for comparing.
+- **Show pictures** can be unticked to hide the pictures. The goal stars then sit beside each name.
+
+The choice changes the page straight away and is remembered on that device only, so your phone and computer can differ.
+
+On these lists each horse shows three numbers, **Conformation**, **Potential** and **Breed total**, green when they meet your goal and red when they do not, with one line naming anything below goal. Competition scores, purchase price and the full goal boxes are on the horse's own page; click the horse to open it.
 
 ## Which version do I have?
 

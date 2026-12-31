@@ -1587,24 +1587,19 @@
         '<p>Browse to your bank page or a stallion\'s offspring page on Horse Reality and they\'ll appear here automatically — or add one by hand.</p>' +
         '<button class="btn btn-primary" data-action="toggle-add-stallion">+ Add Stallion</button></div>';
     } else if (shownStallions.length) {
-      html += '<div class="stallion-grid rows">';
+      html += listViewBarHtml() + listGridOpen();
       shownStallions.forEach(function (s) {
         var a = aggregates[s.id] || { count: 0, totals: {} };
-        var pubFee = L.feeObj(s, 'Public'), privFee = L.feeObj(s, 'Private');
-        var pic = horsePictureUrl(s.lifeNumber) || s.imageUrl;
-        var fees = [['Public', L.moneyLine(pubFee)], ['Private', L.moneyLine(privFee)]].filter(function (f) { return f[1] !== '\u2014'; })
-          .map(function (f) { return '<span>' + f[0] + ' <b class="fee mono">' + f[1] + '</b></span>'; }).join('');
+        var fees = [['Public fee', L.moneyLine(L.feeObj(s, 'Public'))], ['Private fee', L.moneyLine(L.feeObj(s, 'Private'))]].filter(function (f) { return f[1] !== '\u2014'; })
+          .map(function (f) { return '<span class="fee-line"><span>' + f[0] + '</span> <b class="fee mono">' + f[1] + '</b></span>'; }).join('');
         var earned = L.moneyLine(a.totals);
-        html += '<div class="card stallion-card rowcard' + goalClass(s.lifeNumber) + '" data-action="open-stallion" data-id="' + s.id + '">' +
-          '<div class="rc-pic">' + (pic ? picWrap('<img class="portrait" src="' + L.esc(pic) + '" alt="">', s.lifeNumber) : '') + '</div>' +
-          '<div class="rc-who"><h3>' + L.esc(s.name) + '</h3>' +
-            '<div class="meta">' + L.esc([s.breed, s.color].filter(Boolean).join(' \u00b7 ') || 'No breed set') + (s.lifeNumber ? ' \u00b7 <span class="mono">#' + L.esc(s.lifeNumber) + '</span> ' + hrLinkHtml(s.lifeNumber) : '') + '</div>' +
-            '<div class="card-tags">' + (s.status && s.status !== 'Active' ? '<span class="pill ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') + preferredGeneTagHtml(s.lifeNumber) + replaceTagHtml(s.lifeNumber) + limitTagHtml(s.lifeNumber) + '</div>' +
-          '</div>' +
-          '<div class="rc-score">' + cardScoresHtml(s.lifeNumber) + '</div>' +
-          '<div class="rc-side">' + fees + studSemenRowHtml(s.lifeNumber) +
-            '<span class="rc-sub">' + a.count + ' breeding' + (a.count === 1 ? '' : 's') + (earned !== '\u2014' ? ' \u00b7 earned ' + earned : '') + '</span></div>' +
-          '</div>';
+        html += listCardHtml({
+          cls: goalClass(s.lifeNumber), attrs: 'data-action="open-stallion" data-id="' + s.id + '"',
+          life: s.lifeNumber, name: s.name, pic: horsePictureUrl(s.lifeNumber) || s.imageUrl,
+          about: [s.breed, s.color].filter(Boolean).join(' \u00b7 ') || 'No breed set',
+          tags: (s.status && s.status !== 'Active' ? '<span class="pill ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') + preferredGeneTagHtml(s.lifeNumber) + replaceTagHtml(s.lifeNumber) + limitTagHtml(s.lifeNumber),
+          side: fees + studSemenRowHtml(s.lifeNumber) + '<div class="card-foot">' + a.count + ' breeding' + (a.count === 1 ? '' : 's') + (earned !== '\u2014' ? ' \u00b7 earned ' + earned : '') + '</div>'
+        });
       });
       html += '</div>';
     }
@@ -1772,6 +1767,40 @@
   }
 
   // corner ribbon and note on a mare's card: covered (waiting for the result) or in foal
+  // The Stallions, Mares, Colts and Fillies lists: picture cards or one line per horse, with or without pictures.
+  // Remembered on this device only, so a phone and a computer can differ.
+  function listView() {
+    var v = {};
+    try { v = JSON.parse(localStorage.getItem('hrLedgerList')) || {}; } catch (e) {}
+    return { rows: !!v.rows, pics: v.pics !== false };
+  }
+  function setListView(change) {
+    try { localStorage.setItem('hrLedgerList', JSON.stringify(Object.assign(listView(), change))); } catch (e) {}
+    render();
+  }
+  function listViewBarHtml() {
+    var v = listView();
+    var btn = function (rows, name) {
+      return '<button type="button" class="btn btn-sm' + (v.rows === rows ? ' btn-primary' : '') + '" aria-pressed="' + (v.rows === rows) + '" data-action="list-view" data-rows="' + (rows ? 1 : 0) + '">' + name + '</button>';
+    };
+    return '<div class="view-bar"><span class="view-switch" role="group" aria-label="List style">' + btn(false, 'Cards') + btn(true, 'Rows') + '</span>' +
+      '<label><input type="checkbox" data-action="list-pics"' + (v.pics ? ' checked' : '') + '> Show pictures</label></div>';
+  }
+  function listGridOpen() {
+    var v = listView();
+    return '<div class="stallion-grid lists' + (v.rows ? ' rows' : '') + (v.pics ? '' : ' nopics') + '">';
+  }
+  // one horse in those lists; the style sheet turns the same parts into a card or a row
+  function listCardHtml(o) {
+    var v = listView();
+    return '<div class="card stallion-card listcard' + (o.cls || '') + '" ' + o.attrs + '>' +
+      (v.pics ? '<div class="rc-pic">' + (o.pic ? picWrap('<img class="portrait" src="' + L.esc(o.pic) + '" alt="" loading="lazy">', o.life) : '') + '</div>' : '') +
+      '<div class="rc-who"><h3>' + L.esc(o.name) + (v.pics && o.pic ? '' : ' ' + picStarsHtml(o.life)) + '</h3>' +
+        '<div class="meta">' + L.esc(o.about) + (o.life ? (o.about ? ' \u00b7 ' : '') + '<span class="mono">#' + L.esc(o.life) + '</span> ' + hrLinkHtml(o.life) : '') + '</div>' +
+        '<div class="card-tags">' + o.tags + '</div></div>' +
+      '<div class="rc-score">' + cardScoresHtml(o.life) + '</div>' +
+      '<div class="rc-side">' + o.side + '</div></div>';
+  }
   function mareBreedBadgeHtml(st, misses) {
     if (!st || !st.status) return '';
     var below = misses && misses.length ? ' \u00b7 \u26a0 below goals' : '';
@@ -1808,21 +1837,20 @@
       html += '<div class="empty"><h3>No mares of yours recorded yet</h3>' +
         '<p>A mare shows up here once a breeding record lists "' + L.esc(myName) + '" as her owner — from your own offspring or bank pages.</p></div>';
     } else {
-      html += '<div class="stallion-grid">';
+      html += listViewBarHtml() + listGridOpen();
       maresIndex.forEach(function (m) {
         var mareInfo = (state.horseInfo && m.mareLifeNumber) ? state.horseInfo[m.mareLifeNumber] : null;
         var breedSt = L.mareBreedStatus(state, m.mareLifeNumber);
         var breedMisses = breedSt.status ? L.goalMisses(state, m.mareLifeNumber) : [];
-        html += '<div class="card stallion-card' + goalClass(m.mareLifeNumber) + (breedSt.status ? ' mare-' + breedSt.status : '') + (breedMisses.length ? ' mare-below' : '') + '" data-action="open-mare" data-key="' + L.esc(m.key) + '">' +
-          mareBreedBadgeHtml(breedSt, breedMisses) +
-                    (mareInfo && mareInfo.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(mareInfo.imageUrl) + '" alt="">', m.mareLifeNumber) : '') +
-          '<h3>' + L.esc(m.mareName) + '</h3>' +
-          (m.mareLifeNumber ? '<div class="lifenum mono">#' + L.esc(m.mareLifeNumber) + ' ' + hrLinkHtml(m.mareLifeNumber) + '</div>' : '') +
-          cardScoresHtml(m.mareLifeNumber) +
-          '<div class="card-tags">' + improverTagHtml(m.mareLifeNumber) + preferredGeneTagHtml(m.mareLifeNumber) + replaceTagHtml(m.mareLifeNumber) + limitTagHtml(m.mareLifeNumber) + '</div>' +
-          '<div class="card-foot">' + m.records.length + ' breeding' + (m.records.length === 1 ? '' : 's') + ' \u00b7 ' + (m.counts['Foal Born'] || 0) + ' foal' + (m.counts['Foal Born'] === 1 ? '' : 's') + ' born</div>' +
-          mareStatusRowHtml(m.mareLifeNumber) +
-        '</div>';
+        var born = m.counts['Foal Born'] || 0;
+        html += listCardHtml({
+          cls: goalClass(m.mareLifeNumber) + (breedSt.status ? ' mare-' + breedSt.status : '') + (breedMisses.length ? ' mare-below' : ''),
+          attrs: 'data-action="open-mare" data-key="' + L.esc(m.key) + '"',
+          life: m.mareLifeNumber, name: m.mareName, pic: mareInfo && mareInfo.imageUrl,
+          about: mareInfo ? [mareInfo.breed, mareInfo.color].filter(Boolean).join(' \u00b7 ') : '',
+          tags: mareBreedBadgeHtml(breedSt, breedMisses) + improverTagHtml(m.mareLifeNumber) + preferredGeneTagHtml(m.mareLifeNumber) + replaceTagHtml(m.mareLifeNumber) + limitTagHtml(m.mareLifeNumber),
+          side: '<div class="card-foot">' + m.records.length + ' breeding' + (m.records.length === 1 ? '' : 's') + ' \u00b7 ' + born + ' foal' + (born === 1 ? '' : 's') + ' born</div>' + mareStatusRowHtml(m.mareLifeNumber)
+        });
       });
       html += '</div>';
     }
@@ -1859,18 +1887,15 @@
     }
 
     function youngGrid(list) {
-      var out = '<div class="stallion-grid">';
+      var out = listViewBarHtml() + listGridOpen();
       list.forEach(function (h) {
-        out += '<div class="card stallion-card' + goalClass(h.lifeNumber) + '" data-action="open-passport" data-life="' + L.esc(h.lifeNumber) + '">' +
-          (h.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(h.imageUrl) + '" alt="">', h.lifeNumber) : '') +
-          '<h3>' + L.esc(h.name || 'Unnamed horse') + '</h3>' +
-          '<div class="lifenum mono">#' + L.esc(h.lifeNumber) + ' ' + hrLinkHtml(h.lifeNumber) + '</div>' +
-          '<div class="meta">' + L.esc([h.breed, h.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +
-          cardScoresHtml(h.lifeNumber) +
-          '<div class="card-tags">' + replaceTagHtml(h.lifeNumber) + limitTagHtml(h.lifeNumber) + '</div>' +
-          (h.dateOfBirth ? '<div class="row"><span>Born</span><span class="v mono">' + L.esc(h.dateOfBirth) + '</span></div>' : '') +
-          renderAgeControlHtml(h.lifeNumber) +
-          '</div>';
+        out += listCardHtml({
+          cls: goalClass(h.lifeNumber), attrs: 'data-action="open-passport" data-life="' + L.esc(h.lifeNumber) + '"',
+          life: h.lifeNumber, name: h.name || 'Unnamed horse', pic: h.imageUrl,
+          about: [h.breed, h.color].filter(Boolean).join(' \u00b7 ') || 'No breed set',
+          tags: replaceTagHtml(h.lifeNumber) + limitTagHtml(h.lifeNumber),
+          side: (h.dateOfBirth ? '<div class="row"><span>Born</span><span class="v mono">' + L.esc(h.dateOfBirth) + '</span></div>' : '') + renderAgeControlHtml(h.lifeNumber)
+        });
       });
       out += '</div>';
       return out;
@@ -5718,6 +5743,8 @@
       }
       else if (action === 'toggle-add-breeding') { addingBreeding = !addingBreeding; render(); }
       else if (action === 'cancel-breeding-form') { addingBreeding = false; render(); }
+      else if (action === 'list-view') { setListView({ rows: t.getAttribute('data-rows') === '1' }); }
+      else if (action === 'list-pics') { setListView({ pics: t.checked }); }
       else if (action === 'toggle-import') { importingBreeding = !importingBreeding; importError = ''; render(); }
       else if (action === 'export-backup') { exportBackup(); }
       else if (action === 'sync-choose') { syncChoose(); }

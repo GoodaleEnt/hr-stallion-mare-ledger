@@ -472,24 +472,39 @@
   .card-tags:empty{ display:none; }
   .card-tags > *{ margin:0 !important; }
   .card-foot{ margin-top:12px; padding-top:8px; border-top:1px solid var(--border); font-size:12px; color:var(--text-muted); }
+  .view-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; margin:0 0 16px; font-size:13px; }
+  .view-switch{ display:inline-flex; gap:4px; }
+  .view-bar label{ display:inline-flex; align-items:center; gap:8px; cursor:pointer; min-height:32px; }
+  .listcard{ display:flex; flex-direction:column; }
+  .listcard .meta{ margin-bottom:0; }
+  .listcard .card-tags{ margin:8px 0 0; }
+  .listcard .corner-badge{ position:static; }
+  .listcard h3 .pic-stars{ position:static; display:inline-flex; vertical-align:middle; }
+  .listcard h3 .pic-star, .stallion-grid.rows .pic-star{ width:18px; height:18px; font-size:18px; line-height:18px; }
+  .listcard h3 .pic-star b, .stallion-grid.rows .pic-star b{ font-size:6px; line-height:19px; }
+  .rc-side{ margin-top:auto; font-size:13px; }
+  .rc-side .fee-line{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:0 8px; padding:2px 0; }
   .stallion-grid.rows{ grid-template-columns:minmax(0,1fr); gap:8px; }
-  .stallion-card.rowcard{ display:grid; grid-template-columns:96px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,.9fr); gap:8px 24px; align-items:center; padding:12px 16px; }
-  .rowcard .portrait{ margin:0; display:block; }
-  .rowcard .pic-stars{ top:2px; left:2px; gap:0; }
-  .rowcard .pic-star{ width:18px; height:18px; font-size:18px; line-height:18px; }
-  .rowcard .pic-star b{ font-size:6px; line-height:19px; }
-  .rowcard h3{ font-size:16px; margin:0 0 4px; padding:0; }
-  .rowcard .meta{ font-size:12px; margin:0; }
-  .rowcard .card-tags{ margin:8px 0 0; }
-  .rowcard .card-nums{ margin:0 0 4px; }
-  .rowcard .card-num strong{ font-size:16px; }
-  .rowcard .card-goal{ margin:0; }
-  .rc-side{ display:flex; flex-direction:column; gap:4px; align-items:flex-end; text-align:right; font-size:13px; }
-  .rc-side .rc-sub{ color:var(--text-muted); font-size:12px; }
+  .stallion-grid.rows .listcard{ display:grid; grid-template-columns:96px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,.9fr); gap:8px 24px; align-items:center; padding:12px 16px; }
+  .stallion-grid.rows.nopics .listcard{ grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,.9fr); }
+  .stallion-grid.rows .portrait{ margin:0; display:block; }
+  .stallion-grid.rows .pic-stars{ gap:0; }
+  .stallion-grid.rows .rc-pic .pic-stars{ top:2px; left:2px; }
+  .stallion-grid.rows h3{ font-size:16px; margin:0 0 4px; padding:0; }
+  .stallion-grid.rows .meta{ font-size:12px; }
+  .stallion-grid.rows .card-nums{ margin:0 0 4px; }
+  .stallion-grid.rows .card-num strong{ font-size:16px; }
+  .stallion-grid.rows .card-goal{ margin:0; }
+  .stallion-grid.rows .rc-side{ margin:0; text-align:right; }
+  .stallion-grid.rows .rc-side .fee-line{ justify-content:flex-end; }
+  .stallion-grid.rows .card-foot{ margin:4px 0 0; padding:0; border:0; }
+  .stallion-grid.rows .rc-side .row{ justify-content:flex-end; gap:8px; }
   @media (max-width:760px){
-    .stallion-card.rowcard{ grid-template-columns:72px minmax(0,1fr); gap:8px 12px; }
-    .rowcard .rc-score{ grid-column:1 / -1; }
-    .rc-side{ grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; justify-content:space-between; }
+    .stallion-grid.rows .listcard{ grid-template-columns:72px minmax(0,1fr); gap:8px 12px; }
+    .stallion-grid.rows.nopics .listcard{ grid-template-columns:minmax(0,1fr); }
+    .stallion-grid.rows .rc-score, .stallion-grid.rows .rc-side{ grid-column:1 / -1; }
+    .stallion-grid.rows .rc-side{ text-align:left; }
+    .stallion-grid.rows .rc-side .fee-line, .stallion-grid.rows .rc-side .row{ justify-content:space-between; }
   }
   html.sidepanel .stallion-grid{ grid-template-columns:minmax(0, 1fr); gap:10px; }
   html.sidepanel .section-head{ margin:16px 0 8px; }

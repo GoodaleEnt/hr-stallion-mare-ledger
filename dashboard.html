@@ -506,8 +506,10 @@
     .stallion-grid.rows .rc-side{ text-align:left; }
     .stallion-grid.rows .rc-side .fee-line, .stallion-grid.rows .rc-side .row{ justify-content:space-between; }
   }
-  .calc-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 16px; }
+  .calc-top{ display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 16px; }
   .calc-top label{ font-weight:600; }
+  .calc-top select{ width:auto; max-width:100%; }
+  .calc-top label + select{ flex:0 0 auto; }
   .calc-why summary{ list-style:none; cursor:pointer; width:24px; height:24px; border-radius:50%; border:1px solid var(--border-strong); text-align:center; line-height:22px; font-weight:700; }
   .calc-why p{ margin:8px 0 0; max-width:60ch; font-size:13px; color:var(--text-muted); }
   .calc-filter{ margin:4px 0 8px; }

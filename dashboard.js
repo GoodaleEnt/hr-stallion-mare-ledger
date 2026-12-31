@@ -9,7 +9,7 @@
   var aggregates = {};
   var uniqueMareCount = 0;
   var maresIndex = [];
-  var activeTab = 'stallions';
+  var activeTab = 'today';   // the screen the ledger opens on; a link to a horse or the calculator goes there instead
   var calcShowAll = false; // Foal Calculator suggestions: also list partners whose foal would not be better
   var calcSuggOpen = {}; // which suggestion panels are open
   var calcRankOpen = {}; // which ranked partner lists are open (so they stay open when a planner control changes)
@@ -86,8 +86,6 @@
     if (savedUi.activeBreed) { activeBreed = String(savedUi.activeBreed); }
     if (savedUi.calcPlan) calcPlanOpt = Object.assign(calcPlanOpt, savedUi.calcPlan);
     if (savedUi.calcFilter) ['mare', 'stallion'].forEach(function (k) { if (savedUi.calcFilter[k]) calcFilter[k] = Object.assign(defaultCalcFilter(), savedUi.calcFilter[k]); });
-    if (savedUi.tab === 'calc') activeTab = 'calc';
-    if (savedUi.tab === 'young') activeTab = 'colts';
     if (savedUi.sort && typeof savedUi.sort === 'object') listSort = savedUi.sort;
     if (savedUi.an && typeof savedUi.an === 'object') anOpen = savedUi.an;
     if (savedUi.settingsSub) settingsSub = String(savedUi.settingsSub);
@@ -2901,6 +2899,7 @@
   function renderToday() {
     var due = L.foalsDue(state).filter(function (f) { return f.days == null || f.days <= 7; });
     return topHeaderHtml() + '<div class="section-head"><h2>Today</h2></div>' +
+      ((state.settings.myUsername || '').trim() ? '' : '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--accent-2);">Set your Horse Reality username under <button type="button" class="link-btn" data-action="show-tab" data-tab="settings">Settings</button> so the ledger knows which horses are yours.</div>') +
       offersCardHtml() +
       '<div style="margin-bottom:14px;">' + foalsDueCardHtml(due, 'No foals due in the next week.') + '</div>' +
       (renderNeedsReviewHtml() || '<div class="an-card"><h3>Coverings to check</h3><p class="notes-line" style="margin:0;">Nothing waiting.</p></div>');

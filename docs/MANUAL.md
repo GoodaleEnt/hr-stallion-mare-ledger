@@ -103,7 +103,7 @@ Studs that show up here only because they were needed to track one of *your mare
 
 On every horse's page on Horse Reality there is a white **Open in Ledger** pill inside the horse's picture, in the top-left corner. When the horse has status pills such as *Covered* or *Stud or semen* it sits beside them; when it doesn't, it sits in the same corner on its own. Click it to jump straight to that horse in the ledger: your stallions open on their stallion page, any other horse on its profile (your mares open on their mare page). If the dashboard is already open it is brought to the front instead of opening a second copy. If the ledger hasn't saved that horse yet, the dashboard opens with its life number in the search box. On mobile, the button opens the Ledger overlay on the same horse.
 
-**Refreshing keeps your place.** If you refresh the ledger's tab (F5), it comes back to the same tab, the same horse or list and the same place on the page, instead of going back to the Stallions tab. This is remembered for that browser tab only, so a new ledger tab still starts as usual. After *Open in Ledger* has taken you to a horse, the address is cleaned up so a later refresh does not jump back to that horse.
+**Refreshing keeps your place.** If you refresh the ledger's tab (F5), it comes back to the same tab, the same horse or list and the same place on the page, instead of going back to the Today tab. This is remembered for that browser tab only, so a new ledger tab still starts as usual. After *Open in Ledger* has taken you to a horse, the address is cleaned up so a later refresh does not jump back to that horse.
 
 Each horse's card or row has a **Horse Reality ↗** link to its page in the game. Click the name (or the card) for its ledger entry. In the phone and userscript versions the link closes the ledger and goes to the page.
 
@@ -220,7 +220,7 @@ The bottom of the **Settings** tab shows your version and since when it has been
 
 ## Today
 
-The **Today** tab lists offers on your horses, foals due in the next week and coverings to check. Offers are read when you open your Horse Reality notifications; press **Clear** to remove one.
+The ledger opens on the **Today** tab. A button or link for a particular horse or the Foal Calculator goes straight there instead. The **Today** tab lists offers on your horses, foals due in the next week and coverings to check. Offers are read when you open your Horse Reality notifications; press **Clear** to remove one.
 
 ## Bank and reminders
 

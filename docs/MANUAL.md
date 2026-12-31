@@ -348,6 +348,8 @@ In Chrome's address bar type **hrl**, press **Tab**, then a horse's name or life
 
 **When a foal is due.** Open Horse Reality's *Foal Calendar* and each foal's due time shows in your own time, there and in *Foals due* on the Mares tab.
 
+**Opened from HR Breeding Partners.** The calculator shows your pairing straight away; press **Show best partners** for the ranked lists and suggestions.
+
 **Clean-pedigree suggestions.** With a *Horses to limit* list, a mare's suggested stallions are split into clean pedigrees and the rest.
 
 ## Pictures

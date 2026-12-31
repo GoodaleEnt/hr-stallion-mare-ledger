@@ -32,7 +32,7 @@
   var suggestLife = null;
   var calcMare = '';
   var calcStallion = '';
-  var calcQuick = false;   // first draw of a pairing asked for elsewhere: the slow partner lists follow
+  var calcQuick = false;   // a pairing asked for elsewhere: the slow partner lists wait for a click
   var calcTime = '';   // how long the last opening from HR Breeding Partners took
   var calcMissing = [];   // horses another tool asked for that the ledger has not read
   var listFilterText = '';
@@ -888,6 +888,7 @@
     L.duringRead(state, drawPage);
   }
   function drawPage() {
+    if (activeTab !== 'calc') calcQuick = false;   // coming back to the calculator later shows everything as usual
     var app = document.getElementById('app');
     var html;
     // a selection belongs to the list it was made in: leaving that list (or switching the Table's scope) clears it
@@ -4031,7 +4032,7 @@
       '<div class="field"><label for="calc-mare">Mare</label>' + calcFilterHtml('mare') + calcTypeaheadHtml('mare', calcMare) + '</div>' +
       '<div class="field"><label for="calc-stallion">Stallion</label>' + calcFilterHtml('stallion') + calcTypeaheadHtml('stallion', calcStallion) + '</div>' +
       '</div>';
-    html += calcQuick ? '<p class="notes-line">Working out the best partners\u2026</p>' : calcRankedHtml('stallion') + calcRankedHtml('mare');
+    html += calcQuick ? '<p style="margin:0 0 14px;"><button type="button" class="btn btn-sm btn-primary" data-action="calc-lists">Show best partners</button></p>' : calcRankedHtml('stallion') + calcRankedHtml('mare');
     html += calcPlanHtml();
     if (!calcQuick) html += calcSuggestionsHtml();
     html += calcMareNoticeHtml() + calcSaleNoticeHtml();
@@ -5534,6 +5535,7 @@
       else if (action === 'preset-reset') { delete state.settings.presets; persist(); }
       else if (action === 'preset-icons-reset') { delete state.settings.presetIcons; persist(); }
       else if (action === 'sugg-expand-all' || action === 'sugg-collapse-all') { var open = action === 'sugg-expand-all'; document.querySelectorAll('details.sugg-card').forEach(function (e) { e.open = open; }); }
+      else if (action === 'calc-lists') { calcQuick = false; t.textContent = 'Working out the best partners\u2026'; t.disabled = true; setTimeout(render, 50); }
       else if (action === 'calc-pick-mare') { calcMare = t.getAttribute('data-life'); saveUi(); render(); }
       else if (action === 'calc-pick-stallion') { calcStallion = t.getAttribute('data-life'); saveUi(); render(); }
       else if (action === 'calc-refresh') {
@@ -6253,23 +6255,8 @@
     var el = document.getElementById('calc-time');
     if (el) el.textContent = calcTime;
   };
-  // Ranking every partner is most of the drawing. So the pairing is drawn first and the lists are added once it is on screen.
-  function fillCalcListsSoon() {
-    calcQuick = true;
-    requestAnimationFrame(function () {
-      setTimeout(function () {
-        var start = performance.now();
-        calcQuick = false;
-        render();
-        if (!calcTime) return;
-        calcTime += ' Partner lists added ' + (Math.round((performance.now() - start) / 100) / 10) + ' s later.';
-        var el = document.getElementById('calc-time');
-        if (el) el.textContent = calcTime;
-      }, 120);
-    });
-  }
   function presetCalc(mare, stallion) {
-    fillCalcListsSoon();
+    calcQuick = true;
     calcTime = '';
     var have = state.horseInfo || {};
     calcMissing = [mare, stallion].filter(function (l) { return l && !have[l]; });

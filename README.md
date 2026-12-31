@@ -93,3 +93,7 @@ Since `mobile/hr-ledger.user.js` pulls in the shared `lib.js`/`content.js`/`dash
 ## License
 
 MIT
+
+## Help
+
+Questions or stuck? Message **nemoriamini** on Discord.

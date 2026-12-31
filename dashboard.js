@@ -661,7 +661,7 @@
     }
     html += '</div>';
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
-    html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a></p>';
+    html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a> \u00b7 Need help? Message <b style="user-select:all">nemoriamini</b> on Discord</p>';
     return html;
   }
   // A change inside an open box (a gene, a price, a score) redraws the page; the boxes that were open stay open as long as it is

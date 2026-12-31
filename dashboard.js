@@ -1587,22 +1587,23 @@
         '<p>Browse to your bank page or a stallion\'s offspring page on Horse Reality and they\'ll appear here automatically — or add one by hand.</p>' +
         '<button class="btn btn-primary" data-action="toggle-add-stallion">+ Add Stallion</button></div>';
     } else if (shownStallions.length) {
-      html += '<div class="stallion-grid">';
+      html += '<div class="stallion-grid rows">';
       shownStallions.forEach(function (s) {
         var a = aggregates[s.id] || { count: 0, totals: {} };
         var pubFee = L.feeObj(s, 'Public'), privFee = L.feeObj(s, 'Private');
-        html += '<div class="card stallion-card' + goalClass(s.lifeNumber) + '" data-action="open-stallion" data-id="' + s.id + '">' +
-          (s.status && s.status !== 'Active' ? '<span class="pill corner-badge ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') +
-          (horsePictureUrl(s.lifeNumber) || s.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(horsePictureUrl(s.lifeNumber) || s.imageUrl) + '" alt="">', s.lifeNumber) : '') +
-          '<h3>' + L.esc(s.name) + '</h3>' +
-          (s.lifeNumber ? '<div class="lifenum mono">#' + L.esc(s.lifeNumber) + ' ' + hrLinkHtml(s.lifeNumber) + '</div>' : '') +
-          '<div class="meta">' + L.esc([s.breed, s.color].filter(Boolean).join(' · ') || 'No breed set') + '</div>' +
-          cardScoresHtml(s.lifeNumber) +
-          '<div class="card-tags">' + preferredGeneTagHtml(s.lifeNumber) + replaceTagHtml(s.lifeNumber) + limitTagHtml(s.lifeNumber) + '</div>' +
-          (L.moneyLine(pubFee) !== '\u2014' ? '<div class="row"><span>Public fee</span><span class="v fee mono">' + L.moneyLine(pubFee) + '</span></div>' : '') +
-          (L.moneyLine(privFee) !== '\u2014' ? '<div class="row"><span>Private fee</span><span class="v fee mono">' + L.moneyLine(privFee) + '</span></div>' : '') +
-          studSemenRowHtml(s.lifeNumber) +
-          '<div class="card-foot">' + a.count + ' breeding' + (a.count === 1 ? '' : 's') + (L.moneyLine(a.totals) !== '\u2014' ? ' \u00b7 earned ' + L.moneyLine(a.totals) : '') + '</div>' +
+        var pic = horsePictureUrl(s.lifeNumber) || s.imageUrl;
+        var fees = [['Public', L.moneyLine(pubFee)], ['Private', L.moneyLine(privFee)]].filter(function (f) { return f[1] !== '\u2014'; })
+          .map(function (f) { return '<span>' + f[0] + ' <b class="fee mono">' + f[1] + '</b></span>'; }).join('');
+        var earned = L.moneyLine(a.totals);
+        html += '<div class="card stallion-card rowcard' + goalClass(s.lifeNumber) + '" data-action="open-stallion" data-id="' + s.id + '">' +
+          '<div class="rc-pic">' + (pic ? picWrap('<img class="portrait" src="' + L.esc(pic) + '" alt="">', s.lifeNumber) : '') + '</div>' +
+          '<div class="rc-who"><h3>' + L.esc(s.name) + '</h3>' +
+            '<div class="meta">' + L.esc([s.breed, s.color].filter(Boolean).join(' \u00b7 ') || 'No breed set') + (s.lifeNumber ? ' \u00b7 <span class="mono">#' + L.esc(s.lifeNumber) + '</span> ' + hrLinkHtml(s.lifeNumber) : '') + '</div>' +
+            '<div class="card-tags">' + (s.status && s.status !== 'Active' ? '<span class="pill ' + L.stallionStatusClass(s.status) + '">' + L.esc(s.status) + '</span>' : '') + preferredGeneTagHtml(s.lifeNumber) + replaceTagHtml(s.lifeNumber) + limitTagHtml(s.lifeNumber) + '</div>' +
+          '</div>' +
+          '<div class="rc-score">' + cardScoresHtml(s.lifeNumber) + '</div>' +
+          '<div class="rc-side">' + fees + studSemenRowHtml(s.lifeNumber) +
+            '<span class="rc-sub">' + a.count + ' breeding' + (a.count === 1 ? '' : 's') + (earned !== '\u2014' ? ' \u00b7 earned ' + earned : '') + '</span></div>' +
           '</div>';
       });
       html += '</div>';

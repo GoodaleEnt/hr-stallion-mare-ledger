@@ -2976,7 +2976,7 @@
   function helpThreadHtml(t, owner) {
     var html = '<div class="an-card" style="margin-bottom:14px;' + (t.new ? 'border-color:var(--accent-2);' : '') + '"><h3>' + (HELP_KINDS[t.kind] || 'Message') +
       (owner ? ' from ' + L.esc(t.name || 'someone with no username set') : '') + (t.new ? ' <span class="badge">New</span>' : '') + '</h3>';
-    if (owner && t.app) html += '<p class="notes-line" style="margin:0 0 6px;">Ledger ' + L.esc(t.app) + '</p>';
+    if (owner && t.app) html += '<p class="notes-line" style="margin:0 0 6px;">' + (t.app.indexOf('Partners') === 0 ? '' : 'Ledger ') + L.esc(t.app) + '</p>';
     html += t.posts.map(function (p) {
       var who = p.owner === owner ? 'You' : owner ? (t.name || 'Them') : 'Nemoriamini';
       return '<div style="border-top:1px solid var(--border);padding:6px 0;"><strong>' + L.esc(who) + '</strong> <span class="sub">' + L.esc(new Date(p.at).toLocaleString()) + '</span>' +

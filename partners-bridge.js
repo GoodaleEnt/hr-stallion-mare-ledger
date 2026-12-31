@@ -36,8 +36,9 @@
     // answered at once; the ledger is not loaded here first, and the calculator says if it lacks a horse
     document.dispatchEvent(new CustomEvent('hrbp-calc-reply', { detail: JSON.stringify({ missing: [] }) }));
     if (window.HRMobileOverlay && window.HRLedgerOpenCalc) {
-      window.HRMobileOverlay.show();
+      // pick first, then show: the hidden ledger then draws the calculator only, not the page you were last on as well
       window.HRLedgerOpenCalc(mare, stallion);
+      window.HRMobileOverlay.show();
     } else {
       chrome.runtime.sendMessage({ type: 'HR_OPEN_CALC', mare: mare, stallion: stallion });
     }

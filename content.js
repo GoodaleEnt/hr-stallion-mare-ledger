@@ -4073,8 +4073,8 @@
   }
   function openInLedger(id) {
     if (window.HRMobileOverlay && window.HRLedgerOpenProfile) {
+      window.HRLedgerOpenProfile(id);   // before showing, so only the horse is drawn
       window.HRMobileOverlay.show();
-      window.HRLedgerOpenProfile(id);
       return;
     }
     // after the extension is updated or reloaded this page's copy of the script loses its connection: reload the page to get the new one

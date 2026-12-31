@@ -9,19 +9,21 @@ importScripts('lib.js', 'storage.js', 'hr-commands.js');
 var REVIEW_DAYS = 5; // a covering is settled 48 hours after breeding (wiki: Life); it is badged for review on day 5
 
 function refreshReviewBadge() {
-  HRStorage.getState(function (state) {
+  HRLib.helpCheck(function (help) { HRStorage.getState(function (state) {
     var review = HRLib.findReviewCandidates(state, REVIEW_DAYS).length;
     var due = HRLib.foalsDue(state).filter(function (f) { return f.days != null && f.days <= 7; }).length;
     var chores = HRLib.remindersDue(state, Date.now()).length;
-    var count = review + due + chores;
+    var count = review + due + chores + help;
     chrome.action.setBadgeText({ text: count ? String(count) : '' });
     chrome.action.setBadgeBackgroundColor({ color: '#d97706' });
     chrome.action.setTitle({
-      title: count
+      title: help
+        ? 'HR Stallion & Mare Ledger — ' + help + ' new message' + (help === 1 ? '' : 's') + ' in Help'
+        : count
         ? 'HR Stallion & Mare Ledger — ' + (review ? review + ' covering' + (review === 1 ? '' : 's') + ' ready to review' : '') + (review && due ? ', ' : '') + (due ? due + ' foal' + (due === 1 ? '' : 's') + ' due this week' : '') + (chores ? (review || due ? ', ' : '') + chores + ' reminder' + (chores === 1 ? '' : 's') + ' due' : '')
         : 'Open HR Stallion & Mare Ledger'
     });
-  });
+  }); });
 }
 
 chrome.runtime.onStartup.addListener(refreshReviewBadge);

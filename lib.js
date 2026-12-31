@@ -6242,7 +6242,57 @@
     };
   }
 
+  // ---------- Help: messages to the person who runs the ledger ----------
+  // Nothing is sent until you write a message (or, for the owner, save the owner key).
+  var HELP_SERVER = 'https://hrbreedingpartner.appaloosaheritage.com/ledger';
+  function helpCall(method, path, key, body) {
+    var url = HELP_SERVER + path;
+    var headers = { authorization: 'Bearer ' + key };
+    if (body) headers['content-type'] = 'application/json';
+    function done(status, data) {
+      if (status === 200 && data) return data;
+      var err = new Error((data && data.error) || 'The server could not be reached (' + status + ')');
+      err.status = status;
+      throw err;
+    }
+    // a userscript has to go through its manager, or Horse Reality's page rules block it
+    if (typeof GM !== 'undefined' && GM.xmlHttpRequest) {
+      return new Promise(function (resolve, reject) {
+        GM.xmlHttpRequest({
+          method: method, url: url, headers: headers, data: body ? JSON.stringify(body) : undefined, timeout: 20000,
+          onload: function (r) { var data = null; try { data = JSON.parse(r.responseText); } catch (e) { /* not JSON */ } try { resolve(done(r.status, data)); } catch (e) { reject(e); } },
+          onerror: function () { reject(new Error('Could not reach the server')); },
+          ontimeout: function () { reject(new Error('Could not reach the server')); }
+        });
+      });
+    }
+    return fetch(url, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .catch(function () { throw new Error('Could not reach the server'); })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (data) { return done(r.status, data); }); });
+  }
+  // how many messages you have not read; asks the server at most every 10 minutes, and only if you have used Help
+  var helpWaiting = null;      // callers that arrived while the server was being asked
+  function helpCheck(cb) {
+    if (helpWaiting) return helpWaiting.push(cb);
+    chrome.storage.local.get(['helpKey', 'helpOwnerKey', 'helpNew', 'helpChecked'], function (r) {
+      var key = r.helpOwnerKey || r.helpKey;
+      if (!key) return cb(0);
+      if (Date.now() - (r.helpChecked || 0) < 10 * 60000) return cb(r.helpNew || 0);
+      if (helpWaiting) return helpWaiting.push(cb);
+      helpWaiting = [cb];
+      function tell(count) {
+        chrome.storage.local.set({ helpNew: count, helpChecked: Date.now() }, function () {
+          var all = helpWaiting; helpWaiting = null;
+          all.forEach(function (f) { f(count); });
+        });
+      }
+      helpCall('GET', '/help/new', key).then(function (d) { tell(d.count); }, function () { tell(r.helpNew || 0); });
+    });
+  }
+
   global.HRLib = {
+    helpCall: helpCall,
+    helpCheck: helpCheck,
     settingsExport: settingsExport,
     settingsParse: settingsParse,
     settingsMerge: settingsMerge,

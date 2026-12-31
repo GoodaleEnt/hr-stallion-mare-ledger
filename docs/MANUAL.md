@@ -222,6 +222,15 @@ The bottom of the **Settings** tab shows your version and since when it has been
 
 The ledger opens on the **Today** tab. A button or link for a particular horse or the Foal Calculator goes straight there instead. The **Today** tab lists offers on your horses, foals due in the next week and coverings to check. Offers are read when you open your Horse Reality notifications; press **Clear** to remove one.
 
+## Help and messages
+
+1. Open the **Help** tab.
+2. Choose **a problem**, **a suggestion** or **something else**, write your message and press **Send**.
+3. When there is an answer, the Help tab shows **(1 new)**, Today says you have a new message, and the number on the Ledger button or toolbar icon goes up. The ledger looks about every 10 minutes while you are using it.
+4. Open Help to read it, and write back under the message.
+
+Only what you write, your Horse Reality username and the ledger version are sent, to Nemoriamini's server, and nothing is sent until you write. Answers show on the device you wrote from.
+
 ## Bank and reminders
 
 The **Bank** tab shows your balance and savings, income and spending by category and over time, a monthly statement, a savings goal and monthly budget, and a searchable history with CSV export.

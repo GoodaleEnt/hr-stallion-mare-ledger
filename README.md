@@ -1,6 +1,6 @@
 # HR Stallion & Mare Ledger
 
-A browser extension for [Horse Reality](https://www.horsereality.com) that automatically tracks your stallions' stud earnings, breeding history, and foal outcomes — all stored privately in your own browser. No account, no server, no data ever leaves your machine except to talk to Horse Reality itself.
+A browser extension for [Horse Reality](https://www.horsereality.com) that automatically tracks your stallions' stud earnings, breeding history, and foal outcomes — all stored privately in your own browser. No account, and your ledger never leaves your machine. The only thing sent to the developer is what you write in the Help tab.
 
 Inspired by tools like HRToolKit and Realtools, built specifically around stud-fee tracking and breeding outcomes.
 
@@ -67,7 +67,7 @@ Click the toolbar icon to open the full dashboard — a proper tab, not a crampe
 
 **What it does not read.** No real-world personal information (name, email, address), no passwords, no payment/financial data outside the game's own virtual currency, no browsing history outside horsereality.com, and no keystrokes, clicks, or mouse activity.
 
-**Where the data goes.** Everything captured is written to `chrome.storage.local` inside your own browser profile and never leaves your machine, except for the requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` (the same site you're already using) to read pages and fetch horse portrait images. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. A userscript copy does the same once a day, asking the place it was installed from. There is no backend server, no account, no analytics, and no third party ever receives this data — it is never sold, shared, or used for any purpose other than building your own breeding ledger.
+**Where the data goes.** Everything captured is written to `chrome.storage.local` inside your own browser profile and never leaves your machine, except for the requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` (the same site you're already using) to read pages and fetch horse portrait images. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. A userscript copy does the same once a day, asking the place it was installed from. A message you write in the **Help** tab is sent to the developer's server with your Horse Reality username and the ledger version. There is no account or analytics, and no third party ever receives this data — it is never sold, shared, or used for any purpose other than building your own breeding ledger.
 
 **Your control.** Since all data lives in your browser's local storage, uninstalling the extension or clearing its storage removes it completely. There is nothing to delete on a server because nothing is ever sent to one.
 

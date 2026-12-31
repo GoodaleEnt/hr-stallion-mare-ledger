@@ -32,7 +32,7 @@ Sync: keep several computers in step through a folder you pick (for example in G
 
 How to use: install, open Horse Reality, enter your Horse Reality username in the dashboard, then visit your horses, bank and offspring pages as usual.
 
-Privacy: everything stays on your computer. The extension only reads horsereality.com pages you are already viewing, has no account, and sends your data nowhere.
+Privacy: everything stays on your computer. The extension only reads horsereality.com pages you are already viewing, has no account, and sends nothing from your ledger anywhere. Only what you write in the Help tab is sent to the developer.
 
 Not affiliated with or endorsed by Horse Reality.
 
@@ -71,15 +71,15 @@ No remote code is loaded or executed. All scripts ship inside the package.
 
 ## Privacy & Data Use
 
-**Does the extension collect user data?** Yes, locally only. It stores the user's own Horse Reality game data (horse names, breeding records, stud fees) and the Horse Reality username they type in. None of it leaves the device.
+**Does the extension collect user data?** Locally, plus Help messages the user chooses to send. It stores the user's own Horse Reality game data (horse names, breeding records, stud fees) and the Horse Reality username they type in. None of it leaves the device, except that a message written in the Help tab is sent to the developer's server with the username and ledger version.
 
 | Data Type | Collected? | Transmitted Off-Device? | Purpose | Shared with Third Parties? |
 |-----------|-----------|------------------------|---------|---------------------------|
-| Personally identifiable info | Username typed in Settings (game username) | No | Tell the user's horses from others' | No |
+| Personally identifiable info | Username typed in Settings (game username) | Only with a Help message the user sends | Tell the user's horses from others' | No |
 | Health info | No | — | — | — |
 | Financial info | In-game currency fees only (not real money) | No | Earnings tracking | No |
 | Authentication info | No | — | — | — |
-| Personal communications | No | — | — | — |
+| Personal communications | Help messages and replies | Yes, when the user sends one | Support | No |
 | Location | No | — | — | — |
 | Web history | No | — | — | — |
 | User activity | No | — | — | — |

@@ -911,10 +911,16 @@
     else if (activeTab === 'settings') html = renderSettings();
     else if (activeTab === 'bank') html = renderBank();
     else if (activeTab === 'today') html = renderToday();
+    else if (activeTab === 'help') html = renderHelp();
     else html = renderStallionsList();
     var keptOpen = captureDetails();
+    // a redraw must not take you out of the message you are writing
+    var typing = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-help');
+    var caret = typing ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     app.removeAttribute('data-an');
     app.innerHTML = html;
+    var again = typing && app.querySelector('[data-help="' + typing + '"]');
+    if (again) { again.focus(); try { again.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text box */ } }
     restoreDetails(keptOpen);
     if (pendingConfirm) {
       var wrap = document.createElement('div');
@@ -1084,6 +1090,7 @@
         '<button class="tab-btn' + (activeTab === 'studbook' ? ' active' : '') + '" data-action="show-tab" data-tab="studbook" title="Your stallions at stud, as a list to share">Stud book</button>' +
         '<button class="tab-btn' + (activeTab === 'calc' ? ' active' : '') + '" data-action="show-tab" data-tab="calc">Foal Calculator</button>' +
         '<button class="tab-btn' + (activeTab === 'retired' ? ' active' : '') + '" data-action="show-tab" data-tab="retired" title="Horses you have retired, kept apart from your working lists">Retired' + (retiredCount ? ' (' + retiredCount + ')' : '') + '</button>' +
+        '<button class="tab-btn' + (activeTab === 'help' ? ' active' : '') + '" data-action="show-tab" data-tab="help" title="Report a problem, suggest something, read the answers">Help' + (helpUi.unread ? ' (' + helpUi.unread + ' new)' : '') + '</button>' +
         '<button class="tab-btn' + (activeTab === 'settings' ? ' active' : '') + '" data-action="show-tab" data-tab="settings" title="Username, goals, notes, purchase criteria, breeder focus, partners and backups">⚙ Settings</button>' +
       '</div>';
     if (inHorses) {
@@ -1099,7 +1106,7 @@
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
     var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table'].indexOf(activeTab) > -1;
-    if (activeTab !== 'today' && activeTab !== 'calc' && activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && (breedNames.length > 1 || activeBreed || isListTab)) {
+    if (activeTab !== 'today' && activeTab !== 'calc' && activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && activeTab !== 'help' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
         html += '<label for="global-breed" style="font-weight:600;font-size:13px;">Breed</label><select id="global-breed" data-action="global-breed"><option value="">All breeds</option>' +
@@ -2900,6 +2907,112 @@
     return html + '</div>';
   }
 
+  // ---------- Help: write to the person who runs the ledger, and read the answers ----------
+  var helpUi = { keys: null, threads: null, loading: false, busy: false, error: '', sent: '', unread: 0, kind: 'problem', drafts: {} };
+  var HELP_KINDS = { problem: 'Problem', suggestion: 'Suggestion', other: 'Something else' };
+  function helpLocal(cb) {
+    chrome.storage.local.get(['helpKey', 'helpOwnerKey'], function (r) { helpUi.keys = { user: r.helpKey || '', owner: r.helpOwnerKey || '' }; cb(helpUi.keys); });
+  }
+  function helpRandomKey() {
+    return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(24)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function helpSetUnread(n) {
+    var changed = n !== helpUi.unread;
+    helpUi.unread = n;
+    chrome.storage.local.set({ helpNew: n });
+    if (changed) render();
+  }
+  function helpPoll() { L.helpCheck(function (n) { if (n !== helpUi.unread) { helpUi.unread = n; helpUi.threads = null; render(); } }); }
+  function helpLoad() {
+    if (helpUi.loading) return;
+    helpUi.loading = true;
+    helpLocal(function (keys) {
+      var key = keys.owner || keys.user;
+      function show(threads) { helpUi.threads = threads; helpUi.loading = false; render(); }
+      if (!key) return show([]);
+      L.helpCall('GET', '/help', key).then(function (d) {
+        helpUi.error = '';
+        // shown with their "New" tag this time, and counted as read from now on
+        d.threads.filter(function (t) { return t.new; }).forEach(function (t) { L.helpCall('POST', '/help/' + t.id + '/seen', key, {}).catch(function () {}); });
+        helpUi.unread = 0;
+        chrome.storage.local.set({ helpNew: 0 });
+        show(d.threads);
+      }, function (e) { helpUi.error = e.message; show([]); });
+    });
+  }
+  function helpSend(id) {
+    var text = (helpUi.drafts[id] || '').trim();
+    if (helpUi.busy) return;
+    if (!text) { helpUi.error = 'Write a message first.'; helpUi.sent = ''; render(); return; }
+    helpUi.busy = true; helpUi.error = ''; helpUi.sent = '';
+    render();
+    helpLocal(function (keys) {
+      var key = keys.owner || keys.user;
+      var go = function () {
+        var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
+        var body = id === 'new' ? { kind: helpUi.kind, text: text, name: (state.settings.myUsername || '').trim(), app: version + (window.HRMobileOverlay ? ' userscript' : ' extension') } : { text: text };
+        L.helpCall('POST', id === 'new' ? '/help' : '/help/' + id, key, body).then(function () {
+          delete helpUi.drafts[id];
+          helpUi.busy = false; helpUi.sent = 'Sent.'; helpLoad(); render();
+        }, function (e) { helpUi.busy = false; helpUi.error = e.message; render(); });
+      };
+      if (key) return go();
+      key = helpRandomKey();
+      chrome.storage.local.set({ helpKey: key }, go);
+    });
+  }
+  function helpSaveOwner() {
+    var key = (helpUi.drafts.owner || '').trim();
+    delete helpUi.drafts.owner;
+    if (!/^[a-f0-9]{48}$/.test(key)) { helpUi.error = 'That is not an owner key.'; helpUi.sent = ''; render(); return; }
+    L.helpCall('GET', '/help/new', key).then(function (d) {
+      if (!d.owner) { helpUi.error = 'That is not the owner key.'; render(); return; }
+      chrome.storage.local.set({ helpOwnerKey: key, helpChecked: 0 }, function () { helpUi.error = ''; helpUi.sent = 'Owner key saved. Messages people send you appear here.'; helpUi.threads = null; render(); });
+    }, function (e) { helpUi.error = e.message; render(); });
+  }
+  function helpBox(id, label, placeholder) {
+    return '<textarea class="help-input" data-help="' + id + '" rows="3" maxlength="2000" aria-label="' + L.esc(label) + '" placeholder="' + L.esc(placeholder) + '" style="width:100%;box-sizing:border-box;">' + L.esc(helpUi.drafts[id] || '') + '</textarea>';
+  }
+  function helpThreadHtml(t, owner) {
+    var html = '<div class="an-card" style="margin-bottom:14px;' + (t.new ? 'border-color:var(--accent-2);' : '') + '"><h3>' + (HELP_KINDS[t.kind] || 'Message') +
+      (owner ? ' from ' + L.esc(t.name || 'someone with no username set') : '') + (t.new ? ' <span class="badge">New</span>' : '') + '</h3>';
+    if (owner && t.app) html += '<p class="notes-line" style="margin:0 0 6px;">Ledger ' + L.esc(t.app) + '</p>';
+    html += t.posts.map(function (p) {
+      var who = p.owner === owner ? 'You' : owner ? (t.name || 'Them') : 'Nemoriamini';
+      return '<div style="border-top:1px solid var(--border);padding:6px 0;"><strong>' + L.esc(who) + '</strong> <span class="sub">' + L.esc(new Date(p.at).toLocaleString()) + '</span>' +
+        '<div style="white-space:pre-wrap;overflow-wrap:anywhere;">' + L.esc(p.text) + '</div></div>';
+    }).join('');
+    return html + helpBox(t.id, 'Your reply', 'Write a reply') +
+      '<div style="display:flex;gap:8px;margin-top:6px;"><button type="button" class="btn btn-sm btn-primary" data-action="help-send" data-id="' + t.id + '">Reply</button>' +
+      (owner ? '<button type="button" class="btn btn-sm btn-ghost" data-action="help-delete" data-id="' + t.id + '">Delete</button>' : '') + '</div></div>';
+  }
+  function renderHelp() {
+    if (!helpUi.threads) helpLoad();
+    var owner = !!(helpUi.keys && helpUi.keys.owner), threads = helpUi.threads;
+    var html = topHeaderHtml() + '<div class="section-head"><h2>Help &amp; messages</h2></div>';
+    if (helpUi.error) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--danger);">' + L.esc(helpUi.error) + '</div>';
+    else if (helpUi.sent) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;">' + L.esc(helpUi.sent) + '</div>';
+    if (!owner) {
+      html += '<div class="an-card" style="margin-bottom:14px;"><h3>Write to Nemoriamini</h3>' +
+        '<label style="display:block;margin-bottom:6px;">It is <select class="help-kind">' + Object.keys(HELP_KINDS).map(function (k) { return '<option value="' + k + '"' + (k === helpUi.kind ? ' selected' : '') + '>' + (k === 'other' ? 'something else' : 'a ' + k) + '</option>'; }).join('') + '</select></label>' +
+        helpBox('new', 'Your message', 'What happened, or what would you like?') +
+        '<p class="notes-line" style="margin:4px 0 8px;">Sends what you write, your Horse Reality username and the ledger version. Nothing else from your ledger. Answers show up here, on this device.</p>' +
+        '<button type="button" class="btn btn-sm btn-primary" data-action="help-send" data-id="new">' + (helpUi.busy ? 'Sending\u2026' : 'Send') + '</button></div>';
+    }
+    html += '<div class="section-head"><h2>' + (owner ? 'Messages to you' : 'Your messages') + '</h2> <button type="button" class="btn btn-sm" data-action="help-refresh">Check again</button></div>';
+    if (!threads) html += '<p class="notes-line">Loading\u2026</p>';
+    else if (!threads.length) html += '<p class="notes-line">No messages yet.</p>';
+    else html += threads.map(function (t) { return helpThreadHtml(t, owner); }).join('');
+    html += '<details class="an-card" style="margin-top:14px;"><summary>I run this ledger</summary>';
+    if (owner) html += '<p class="notes-line">The owner key is saved on this device.</p><button type="button" class="btn btn-sm btn-ghost" data-action="help-owner-forget">Remove the key from this device</button>';
+    else html += '<p class="notes-line">Only for Nemoriamini.</p><input type="password" class="help-input" data-help="owner" aria-label="Owner key" placeholder="Owner key" autocomplete="off" value="' + L.esc(helpUi.drafts.owner || '') + '"> <button type="button" class="btn btn-sm" data-action="help-owner-save">Save</button>';
+    return html + '</details></div>';
+  }
+  function helpNoticeHtml() {
+    if (!helpUi.unread) return '';
+    return '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--accent-2);">You have ' + helpUi.unread + ' new message' + (helpUi.unread === 1 ? '' : 's') + '. <button type="button" class="link-btn" data-action="show-tab" data-tab="help">Open Help</button></div>';
+  }
+
   // ---------- Today: what needs a look ----------
   function onToday() { return activeTab === 'today' && !suggestLife && !selectedPassportLife && !selectedId && !selectedMareKey; }
   function offersCardHtml() {
@@ -2915,7 +3028,7 @@
   }
   function renderToday() {
     var due = L.foalsDue(state).filter(function (f) { return f.days == null || f.days <= 7; });
-    return topHeaderHtml() + '<div class="section-head"><h2>Today</h2></div>' +
+    return topHeaderHtml() + '<div class="section-head"><h2>Today</h2></div>' + helpNoticeHtml() +
       ((state.settings.myUsername || '').trim() ? '' : '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--accent-2);">Set your Horse Reality username under <button type="button" class="link-btn" data-action="show-tab" data-tab="settings">Settings</button> so the ledger knows which horses are yours.</div>') +
       offersCardHtml() +
       '<div style="margin-bottom:14px;">' + foalsDueCardHtml(due, 'No foals due in the next week.') + '</div>' +
@@ -5742,8 +5855,17 @@
         try { localStorage.setItem('hrLedgerTheme', nx); } catch (e) {}
         applyTheme(); render();
       }
+      else if (action === 'help-send') helpSend(t.getAttribute('data-id'));
+      else if (action === 'help-refresh') { helpUi.sent = ''; helpUi.threads = null; render(); }
+      else if (action === 'help-owner-save') helpSaveOwner();
+      else if (action === 'help-owner-forget') chrome.storage.local.set({ helpOwnerKey: '', helpNew: 0, helpChecked: 0 }, function () { helpUi.threads = null; helpUi.sent = ''; helpSetUnread(0); render(); });
+      else if (action === 'help-delete') {
+        if (!window.confirm('Delete this message and its replies?')) return;
+        L.helpCall('DELETE', '/help/' + t.getAttribute('data-id'), helpUi.keys.owner).then(function () { helpUi.threads = null; render(); }, function (e) { helpUi.error = e.message; render(); });
+      }
       else if (action === 'show-tab') {
         activeTab = t.getAttribute('data-tab');
+        if (activeTab === 'help') { helpUi.threads = null; helpUi.error = ''; helpUi.sent = ''; }
         listFilterText = '';
         saveUi();
         selectedMareKey = null; selectedId = null; selectedPassportLife = null; suggestLife = null;
@@ -6065,7 +6187,12 @@
     // are added only once (adding them each time piled up thousands of listeners and leaked memory).
     if (!app.getAttribute('data-wired')) {
       app.setAttribute('data-wired', '1');
+      app.addEventListener('change', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('help-kind')) helpUi.kind = e.target.value;
+      });
       app.addEventListener('input', function (e) {
+        var helpId = e.target && e.target.getAttribute && e.target.getAttribute('data-help');
+        if (helpId) helpUi.drafts[helpId] = e.target.value;
         var ia = e.target && e.target.getAttribute && e.target.getAttribute('data-action');
         if (ia === 'studbook-field' && e.target.getAttribute('data-field') !== 'template') studBookTyped(e.target);
         else if (ia === 'studbook-terms') studBookTyped(e.target);
@@ -6537,6 +6664,9 @@
       HRStorage.hydrateImages(function (n) { if (n) { HRStorage.applyImages(state); render(); } });
     });
   }
+
+  helpPoll();
+  setInterval(helpPoll, 5 * 60000);
 
   // Live-update if a content script writes new data while this tab is open.
   var liveTimer = null, liveState = null;

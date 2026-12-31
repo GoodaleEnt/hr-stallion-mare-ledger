@@ -33,18 +33,18 @@
   (document.body || document.documentElement).appendChild(btn);
 
   function refreshBadge() {
-    HRStorage.getState(function (state) {
+    HRLib.helpCheck(function (help) { HRStorage.getState(function (state) {
       var review = HRLib.findReviewCandidates(state, REVIEW_DAYS).length, chores = HRLib.remindersDue(state, Date.now()).length;
-      var count = review + chores;
+      var count = review + chores + help;
       if (count) {
         badge.textContent = String(count);
         badge.style.display = 'inline-flex';
-        btn.title = [review ? review + ' covering' + (review === 1 ? '' : 's') + ' ready to review' : '', chores ? chores + ' reminder' + (chores === 1 ? '' : 's') + ' due' : ''].filter(Boolean).join(', ');
+        btn.title = [help ? help + ' new message' + (help === 1 ? '' : 's') + ' in Help' : '', review ? review + ' covering' + (review === 1 ? '' : 's') + ' ready to review' : '', chores ? chores + ' reminder' + (chores === 1 ? '' : 's') + ' due' : ''].filter(Boolean).join(', ');
       } else {
         badge.style.display = 'none';
         btn.title = 'Open HR Stallion & Mare Ledger';
       }
-    });
+    }); });
   }
 
   refreshBadge();

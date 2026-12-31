@@ -1,6 +1,6 @@
 # Privacy Policy — HR Stallion & Mare Ledger
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-31_
 
 HR Stallion & Mare Ledger is a browser extension that records your own Horse Reality game data in a private ledger on your computer.
 
@@ -11,13 +11,17 @@ HR Stallion & Mare Ledger is a browser extension that records your own Horse Rea
 - Your in-game bank balance, savings and transaction rows from the bank page, the Riding School countdown, and your reminders.
 - Your own notes and tags (status, role, project, purchase prices, scores) and the Horse Reality username you enter in Settings.
 
-All of this is kept in your browser's local extension storage. It is not sent to the developer or to any third party, and the extension has no account, analytics, advertising or tracking.
+All of this is kept in your browser's local extension storage. None of it is sent to the developer or to any third party, apart from what you choose to send from the Help tab (below). The extension has no account, analytics, advertising or tracking.
 
 ## What it connects to
 
 - **horsereality.com** — it reads the pages you open and asks Horse Reality's own API for details of the horse you are viewing, using your existing Horse Reality login in your browser.
 - **GitHub** — a copy installed from a folder (not from the Chrome Web Store) asks raw.githubusercontent.com once a day for the newest version number, to tell you about updates. A userscript copy does the same once a day, asking the place it was installed from. Nothing from your ledger is sent; GitHub receives your IP address, as with any web request.
 - **Google Fonts** — the dashboard page loads its fonts from Google, which means Google receives your IP address with that request, as with any web font.
+
+## Help messages
+
+If you write to the developer from the **Help** tab, your message, your Horse Reality username and the ledger version are sent to the developer's server (hrbreedingpartner.appaloosaheritage.com) and kept there with the replies, until the developer deletes them. A random key made on your device lets only you (and the developer) read them; the server also keeps a scrambled form of your IP address to limit abuse. After you have written, the ledger asks the server every so often whether there is a reply. If you never use Help, nothing is sent.
 
 ## HR Breeding Partners
 

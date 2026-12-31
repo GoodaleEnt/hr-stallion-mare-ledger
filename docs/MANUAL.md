@@ -928,8 +928,6 @@ Everything lives in `chrome.storage.local` inside your own browser profile and n
 
 Still stuck? Message **nemoriamini** on Discord.
 
-- **The ledger is slow to open.** The bottom of the Settings tab says how many seconds the tab took to open; send that line with your message. A ledger tab left open answers much faster.
-
 - **"Extension context invalidated" in the extension's Errors list.** This appears when the extension is reloaded or updated while a Horse Reality tab is still open: that tab keeps running the old copy of the page script. It is harmless and the old script now stops quietly; reload the Horse Reality tab to get the new one.
 - **Nothing is showing up.** Make sure you've set your username in Settings (Stallions tab) — most auto-tracking depends on matching it against a horse's owner.
 - **A stallion I don't own is cluttering things.** If it only exists to anchor one of your mares' breeding history with an outside stud, it's intentionally kept off the Stallions grid — check that mare's own detail page instead.

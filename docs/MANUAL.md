@@ -203,6 +203,10 @@ Every horse card, herd row and horse page then shows five labelled boxes above i
 
 **Reading the page.** Every page now opens with a line in plain words saying what it is for. On the lists of horses (Stallions, Mares, Colts, Fillies, My Herd and Other Horses) a small **colour key** under it says what the goal boxes mean: green meets your goal, red misses it, gold is excellent, grey means there is no goal or no data yet. **Set your goals** in the key takes you straight to Settings → Goals & buying.
 
+## Which version do I have?
+
+The bottom of the **Settings** tab shows your version and since when it has been on this device.
+
 ## Today
 
 The **Today** tab lists offers on your horses, foals due in the next week and coverings to check. Offers are read when you open your Horse Reality notifications; press **Clear** to remove one.

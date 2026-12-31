@@ -665,6 +665,7 @@
     html += '</div>';
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
     html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a> \u00b7 Need help? Message <b style="user-select:all">nemoriamini</b> on Discord</p>';
+    html += '<p class="notes-line" style="margin:4px 0 0;">' + L.esc(versionSince()) + '</p>';
     return html;
   }
   // A change inside an open box (a gene, a price, a score) redraws the page; the boxes that were open stay open as long as it is
@@ -1131,6 +1132,14 @@
     } catch (e) { return ''; }
   }
   function runningVersion() { return scriptVersion() || (folderInstall() ? appVersion() : ''); }
+  // the version on this device and since when, shown at the bottom of Settings
+  function versionSince() {
+    var v = scriptVersion() || appVersion(), ran = {};
+    if (!v) return '';
+    try { ran = JSON.parse(localStorage.getItem('hrLedgerRan')) || {}; } catch (e) {}
+    if (ran.v !== v) { ran = { v: v, at: Date.now() }; try { localStorage.setItem('hrLedgerRan', JSON.stringify(ran)); } catch (e) {} }
+    return 'Version ' + v + ', on this device since ' + new Date(ran.at).toLocaleDateString(undefined, { dateStyle: 'medium' }) + '.';
+  }
   function updateAvailable() {
     var mine = runningVersion();
     return !!mine && /^\d+(\.\d+)*$/.test(latestVersion) && latestVersion.localeCompare(mine, undefined, { numeric: true }) > 0;
@@ -6334,6 +6343,7 @@
   window.addEventListener('hashchange', openFromHash);
 
   // ---------- boot ----------
+  versionSince();   // note the day a new version first runs, not the day Settings is first opened
   HRStorage.getState(function (loaded) {
     state = loaded;
     recompute();

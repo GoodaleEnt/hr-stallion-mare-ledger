@@ -69,7 +69,7 @@ Click the toolbar icon to open the full dashboard — a proper tab, not a crampe
 
 **Where the data goes.** Everything captured is written to `chrome.storage.local` inside your own browser profile and never leaves your machine, except for the requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` (the same site you're already using) to read pages and fetch horse portrait images. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. A userscript copy does the same once a day, asking the place it was installed from. A message you write in the **Help** tab is sent to the developer's server with your Horse Reality username and the ledger version. There is no account or analytics, and no third party ever receives this data — it is never sold, shared, or used for any purpose other than building your own breeding ledger.
 
-**Your control.** Since all data lives in your browser's local storage, uninstalling the extension or clearing its storage removes it completely. There is nothing to delete on a server because nothing is ever sent to one.
+**Your control.** Your ledger lives in your browser's local storage, so uninstalling the extension or clearing its storage removes it from that browser. Backup files you exported, and the sync file if you turned on Sync between computers, stay where you saved them. Messages you sent from the **Help** tab are kept on the developer's server with the replies until the developer deletes them.
 
 ## Mobile
 

@@ -960,7 +960,7 @@ Each row links straight to **her page on Horse Reality** — since the failure n
 
 ## Privacy
 
-Everything lives in `chrome.storage.local` inside your own browser profile and never leaves your machine, except for requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` — the same site you're already using — to read pages and fetch horse data. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. A userscript copy does the same once a day, asking the place it was installed from. There is no backend, no account, and no analytics. See the [full privacy policy](../README.md#privacy) for details.
+Everything lives in `chrome.storage.local` inside your own browser profile and never leaves your machine, except for requests the extension itself makes to `horsereality.com`/`v2.horsereality.com` — the same site you're already using — to read pages and fetch horse data. A copy installed from a folder also asks GitHub (raw.githubusercontent.com) once a day for the newest version number, to tell you about updates; nothing from your ledger is sent. A userscript copy does the same once a day, asking the place it was installed from. A message you write in the **Help** tab is sent to the developer's server with your Horse Reality username and the ledger version, and kept there with the replies until the developer deletes it. There is no account and no analytics. See the [full privacy policy](../README.md#privacy) for details.
 
 ## Troubleshooting
 

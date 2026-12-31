@@ -25,7 +25,7 @@ If you write to the developer from the **Help** tab, your message, your Horse Re
 
 ## HR Breeding Partners
 
-If you also install the separate HR Breeding Partners tool, the ledger passes it your saved horse details (names, breed, scores, tested and hand-entered genetics, health tests, fertility, pedigree, owner name and private stud fee) when it asks, inside your own browser. It does not pass earnings, purchase prices, notes or breeding records. That tool has its own privacy notes about what it shares with partners.
+If you also install the separate HR Breeding Partners tool, the ledger passes it your saved horse details (names, breed, scores, tested and hand-entered genetics, health tests, fertility, pedigree, owner name and private stud fee) when it asks, inside your own browser. It can also ask how a partner's horse fits your goals; only the result is passed back. It does not pass earnings, purchase prices, notes or breeding records. That tool has its own privacy notes about what it shares with partners.
 
 ## Sharing and sale
 

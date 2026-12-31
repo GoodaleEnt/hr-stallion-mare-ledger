@@ -1810,6 +1810,37 @@
     return [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (x) { return x.state === 'bad' && !x.skip; }).map(function (x) { return x.label; });
   }
 
+  // How someone else's horse (as HR Breeding Partners holds it) fits your goals: each goal group for its breed, or your
+  // general goals if the breed has none. [{ name, met, missed: [labels], unknown }], empty when no goal applies.
+  function partnerFit(state, x) {
+    var life = String((x && x.life) || '');
+    function filled(o) { return o && typeof o === 'object' && Object.keys(o).length ? o : null; }
+    // what your ledger has read of this horse, topped up with what the partner shared
+    var info = Object.assign({}, state.horseInfo && state.horseInfo[life]);
+    var shared = { sex: x.sex, breed: x.breed, geneticPotential: x.gp, conformation: x.conformation, confTraits: filled(x.confTraits), health: filled(x.health), fertility: x.fertility, ageMonths: x.ageMonths };
+    Object.keys(shared).forEach(function (k) { if (shared[k] !== undefined && shared[k] !== null && shared[k] !== '') info[k] = shared[k]; });
+    var meta = Object.assign({}, state.horseMeta && state.horseMeta[life]);
+    meta.confBest = Math.max(Number(meta.confBest) || 0, Number(x.conf) || 0);
+    var temp = { settings: state.settings || {}, horseInfo: {}, horseMeta: {} };
+    temp.horseInfo[life] = info;
+    temp.horseMeta[life] = meta;
+    var breed = breedKeyOf(info.breed), groups = goalGroups(state), sets = [], forBreed = false;
+    Object.keys(groups).forEach(function (id) {
+      var key = breedKeyOf(groups[id].breed || '');
+      if (key && key !== breed) return;
+      if (key) forBreed = true;
+      sets.push({ name: groups[id].name, goals: normalizeGoals(groups[id].goals || {}) });
+    });
+    if (!forBreed) sets.unshift({ name: '', goals: goalsOf(state, info.sex) });
+    return sets.map(function (set) {
+      var s = goalSectionsWith(temp, life, set.goals);
+      var list = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (y) { return y.text !== 'no goal' && !y.skip; });
+      var ok = list.filter(function (y) { return y.state === 'ok'; }).length;
+      var missed = list.filter(function (y) { return y.state === 'bad'; }).map(function (y) { return y.label; });
+      return { name: set.name, total: list.length, met: ok, missed: missed, unknown: list.length - ok - missed.length };
+    }).filter(function (r) { return r.total > 0; });
+  }
+
   // ---------- where a mare stands: covered, or in foal ----------
   // 'pregnant' = her page says she is pregnant, or a breeding of hers succeeded and no foal has been
   // recorded for it yet. 'covered' = a covering within the last 7 days that has no result yet (Horse
@@ -6293,6 +6324,7 @@
   global.HRLib = {
     helpCall: helpCall,
     helpCheck: helpCheck,
+    partnerFit: partnerFit,
     settingsExport: settingsExport,
     settingsParse: settingsParse,
     settingsMerge: settingsMerge,

@@ -293,6 +293,8 @@ Hover the badge for the rank and every reason. Cards for horses not yet saved in
 
 ## Tags, partners and other tools
 
+Partner horses in HR Breeding Partners are marked with how they fit your goals: a goal group for their breed if you have one, otherwise your general goals.
+
 ### Taglines from HRToolkit on the ranch page
 
 If you use the **HRToolkit** extension, each horse's tagline on your **ranch page** holds numbers the ledger would otherwise need a visit to the horse's page for: for example `3G|6A|3BA|580|64|69.176` (3 Good, 6 Average, 3 Below average traits, genetic potential 580, Breed Total 64, conformation 69.176) and its private stable tag `69.18-62.69|GGGGG` (all-time high and low conformation, then the five health ratings). When you open the ranch page the ledger reads these for every horse on it: it fills in a missing genetic potential, raises the top conformation score, keeps the **all-time low**, uses the trait counts for the goal check when the individual traits have not been read, and fills in health ratings that are missing. A tag is only used when its numbers agree with each other (the Breed Total must match the genetic potential and conformation), so a differently laid-out tagline is simply ignored. Ratings read from a tag are replaced by the real ones the next time you open the horse's page.

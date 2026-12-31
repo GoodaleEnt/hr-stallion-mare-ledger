@@ -1,5 +1,5 @@
 // Hands horse details to the HR Breeding Partners tool, if the player has it, so they need no backup file.
-// Only when that tool asks, and only horse details and private stud fees: no earnings, purchase prices, notes or breeding records.
+// Only when that tool asks, and only horse details, private stud fees and how partner horses fit your goals: no earnings, purchase prices, notes or breeding records.
 // It goes through the page itself (the two are separate extensions), so it stays in this browser.
 (function () {
   'use strict';
@@ -27,6 +27,17 @@
     });
   }
   document.addEventListener('hrbp-ledger-request', send);
+
+  // How partner horses fit your goals. Only the answer goes back, not your goals.
+  document.addEventListener('hrbp-fit-request', function (e) {
+    var horses;
+    try { horses = JSON.parse(e.detail).horses || []; } catch (err) { return; }
+    HRStorage.getState(function (state) {
+      var fits = {};
+      horses.forEach(function (x) { fits[x.life] = HRLib.partnerFit(state, x); });
+      document.dispatchEvent(new CustomEvent('hrbp-fit-reply', { detail: JSON.stringify({ goals: HRLib.anyGoals(state), fits: fits }) }));
+    });
+  });
 
   // "Try in Foal Calculator" in that tool: open the calculator with the pair picked
   document.addEventListener('hrbp-calc-request', function (e) {

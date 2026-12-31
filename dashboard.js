@@ -32,6 +32,7 @@
   var suggestLife = null;
   var calcMare = '';
   var calcStallion = '';
+  var openTimes = {};   // how long this tab took to open, in seconds, shown on the Settings tab
   var calcMissing = [];   // horses another tool asked for that the ledger has not read
   var listFilterText = '';
   var facet = L.facetBlank(); // the clean / predicate / gene filters above the lists, and the "More filters" panel
@@ -663,6 +664,7 @@
     html += '</div>';
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
     html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a> \u00b7 Need help? Message <b style="user-select:all">nemoriamini</b> on Discord</p>';
+    html += '<p class="notes-line" style="margin:4px 0 0;" id="open-times">' + L.esc(openTimesText()) + '</p>';
     return html;
   }
   // A change inside an open box (a gene, a price, a score) redraws the page; the boxes that were open stay open as long as it is
@@ -6293,7 +6295,9 @@
   window.addEventListener('hashchange', openFromHash);
 
   // ---------- boot ----------
+  var askedAt = performance.now();
   HRStorage.getState(function (loaded) {
+    openTimes.read = secondsSince(askedAt);
     state = loaded;
     recompute();
     checkRestoredView();
@@ -6322,9 +6326,21 @@
     if (!document.hidden && syncMeta && syncMeta.auto !== false && Date.now() - (syncMeta.lastAt || 0) > 180000) syncRun(false);
   });
   // The pictures are stored apart from the ledger: read them after the first draw and draw again
+  function secondsSince(from) { return Math.round((performance.now() - (from || 0)) / 100) / 10; }
+  function openTimesText() {
+    if (openTimes.shown == null) return '';
+    return 'This tab showed after ' + openTimes.shown + ' s (reading the ledger ' + openTimes.read + ' s)' +
+      (openTimes.pictures == null ? '' : ', and was finished after ' + Math.max(openTimes.done, openTimes.shown) + ' s (' + openTimes.pictures + ' saved pictures)') + '.';
+  }
+  function showOpenTimes() { var el = document.getElementById('open-times'); if (el) el.textContent = openTimesText(); }
   function bringInImages() {
+    // the next frame after the first draw is when you first see the page
+    requestAnimationFrame(function () { setTimeout(function () { openTimes.shown = secondsSince(); showOpenTimes(); }, 0); });
     HRStorage.migrateImages(function () {
-      HRStorage.hydrateImages(function (n) { if (n) { HRStorage.applyImages(state); render(); } });
+      HRStorage.hydrateImages(function (n) {
+        if (n) { HRStorage.applyImages(state); render(); }
+        openTimes.pictures = n; openTimes.done = secondsSince(); showOpenTimes();
+      });
     });
   }
 

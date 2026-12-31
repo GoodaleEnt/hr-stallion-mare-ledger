@@ -506,6 +506,32 @@
     .stallion-grid.rows .rc-side{ text-align:left; }
     .stallion-grid.rows .rc-side .fee-line, .stallion-grid.rows .rc-side .row{ justify-content:space-between; }
   }
+  .calc-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 16px; }
+  .calc-top label{ font-weight:600; }
+  .calc-why summary{ list-style:none; cursor:pointer; width:24px; height:24px; border-radius:50%; border:1px solid var(--border-strong); text-align:center; line-height:22px; font-weight:700; }
+  .calc-why p{ margin:8px 0 0; max-width:60ch; font-size:13px; color:var(--text-muted); }
+  .calc-filter{ margin:4px 0 8px; }
+  .calc-filter > summary{ display:inline-flex; list-style:none; min-height:32px; }
+  .calc-done summary{ cursor:pointer; padding:8px 0; font-size:13px; color:var(--text-muted); border-top:1px solid var(--border); }
+  .calc-summary{ padding:24px; margin-bottom:16px; }
+  .cs-pair{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:16px; align-items:center; }
+  .cs-horse{ display:flex; gap:12px; align-items:center; min-width:0; overflow-wrap:anywhere; }
+  .cs-horse img{ width:96px; height:72px; object-fit:contain; border-radius:8px; background:var(--surface-2); flex-shrink:0; }
+  .cs-label{ font-size:12px; color:var(--text-muted); }
+  .cs-x{ font-size:24px; color:var(--text-muted); }
+  .cs-verdict{ margin:16px 0; padding:8px 16px; border-radius:8px; font-weight:600; }
+  .cs-verdict.ok{ background:var(--success-bg); color:var(--success); }
+  .cs-verdict.warn{ background:var(--warn-bg); color:var(--warn); }
+  .cs-verdict.bad{ background:var(--warn-bg); color:var(--danger); }
+  .cs-line{ display:grid; grid-template-columns:88px minmax(0,1fr); gap:16px; padding:4px 0; }
+  .cs-key{ font-weight:700; color:var(--text-muted); }
+  .cs-key.ok{ color:var(--success); }
+  .cs-key.bad{ color:var(--danger); }
+  .cs-key.warn{ color:var(--warn); }
+  @media (max-width:600px){
+    .calc-summary{ padding:16px; }
+    .cs-horse{ flex-direction:column; align-items:flex-start; }
+  }
   html.sidepanel .stallion-grid{ grid-template-columns:minmax(0, 1fr); gap:10px; }
   html.sidepanel .section-head{ margin:16px 0 8px; }
   html.sidepanel .section-head h2{ font-size:17px; }

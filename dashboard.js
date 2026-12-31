@@ -1098,7 +1098,7 @@
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
     var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table'].indexOf(activeTab) > -1;
-    if (activeTab !== 'today' && activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && (breedNames.length > 1 || activeBreed || isListTab)) {
+    if (activeTab !== 'today' && activeTab !== 'calc' && activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
         html += '<label for="global-breed" style="font-weight:600;font-size:13px;">Breed</label><select id="global-breed" data-action="global-breed"><option value="">All breeds</option>' +
@@ -3343,9 +3343,9 @@
       return '<label title="' + L.esc(title || '') + '" style="display:inline-flex;align-items:center;gap:4px;margin:0 12px 4px 0;font-size:12.5px;font-weight:400;cursor:pointer;"><input type="checkbox" data-action="calc-filter" data-side="' + sex + '" data-key="' + key + '"' + (checked ? ' checked' : '') + '> ' + label + '</label>';
     }
     var other = sex === 'mare' ? calcStallion : calcMare;
-    return '<div style="margin:2px 0 6px;">' + box('all', 'All', all, 'Show every ' + sex) + box('adult', '3+', f.adult) + box('young', 'Under 3', f.young) +
+    return '<details class="calc-filter" data-side="' + sex + '"' + (calcFilterOpen[sex] ? ' open' : '') + '><summary class="btn btn-sm">Filter' + (all ? '' : ' (on)') + '</summary><div style="margin:8px 0 0;">' + box('all', 'All', all, 'Show every ' + sex) + box('adult', '3+', f.adult) + box('young', 'Under 3', f.young) +
       box('mine', 'My horses', f.mine) + box('other', 'Other horses', f.other) +
-      box('sugg', 'Suggestions', f.sugg, other ? 'Only the ' + sex + 's suggested for the horse picked on the other side' : 'Pick a ' + (sex === 'mare' ? 'stallion' : 'mare') + ' first') + '</div>' +
+      box('sugg', 'Suggestions', f.sugg, other ? 'Only the ' + sex + 's suggested for the horse picked on the other side' : 'Pick a ' + (sex === 'mare' ? 'stallion' : 'mare') + ' first') + '</div></details>' +
       (f.sugg && !calcSuggestedSet(sex) ? '<div class="notes-line" style="margin:0 0 6px;">Pick a ' + (sex === 'mare' ? 'stallion' : 'mare') + ' first and this shows the ' + sex + 's suggested for it.</div>' : '');
   }
   // The breeding plan: pairings you have decided on, ticked off when done.
@@ -3357,14 +3357,17 @@
     var html = '<details class="an-card" style="margin-bottom:14px;"' + (plan.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600;">Breeding plan (' + plan.filter(function (p) { return !p.done; }).length + ' to do)</summary><div style="margin-top:8px;">';
     if (both && !already) html += '<button type="button" class="btn btn-sm btn-primary" data-action="plan-add">Add ' + L.esc(name(calcMare)) + ' \u00d7 ' + L.esc(name(calcStallion)) + ' to the plan</button>';
     if (!plan.length) html += '<p class="notes-line" style="margin:8px 0 0;">Pick a mare and a stallion, then add the pairing here to keep a list of the coverings you plan to do.</p>';
+    var doneHtml = '', doneCount = 0;
     plan.forEach(function (p, i) {
       var st = L.mareBreedStatus(state, p.mare);
-      html += '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--border);padding:7px 0;' + (p.done ? 'opacity:.6;' : '') + '">' +
+      var row = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--border);padding:7px 0;' + (p.done ? 'opacity:.6;' : '') + '">' +
         '<label style="display:inline-flex;gap:6px;align-items:center;flex:1 1 260px;margin:0;"><input type="checkbox" data-action="plan-toggle" data-i="' + i + '"' + (p.done ? ' checked' : '') + '> <span' + (p.done ? ' style="text-decoration:line-through;"' : '') + '>' + L.esc(name(p.mare)) + ' \u00d7 ' + L.esc(name(p.stallion)) + '</span></label>' +
         (st.status && !p.done ? '<span class="tag">' + (st.status === 'pregnant' ? 'mare is in foal' : 'mare is covered') + '</span>' : '') +
         '<button type="button" class="btn btn-sm" data-action="calc-open" data-mare="' + L.esc(p.mare) + '" data-stallion="' + L.esc(p.stallion) + '">Open</button>' +
         '<button type="button" class="btn btn-sm" data-action="plan-remove" data-i="' + i + '">Remove</button></div>';
+      if (p.done) { doneHtml += row; doneCount++; } else html += row;
     });
+    if (doneCount) html += '<details class="calc-done"><summary>Finished (' + doneCount + ')</summary>' + doneHtml + '</details>';
     return html + '</div></details>';
   }
   // Suggested partners for the mare and/or stallion that is picked.
@@ -4069,11 +4072,35 @@
     var many = names.length > 1;
     return '<div style="background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:14px;"><strong>\u26A0 For sale: ' + L.esc(names.join(' and ')) + '</strong><div style="margin-top:3px;">You have listed ' + (many ? 'these horses' : 'this horse') + ' for sale. Breed ' + (many ? 'them' : 'it') + ' only if you mean to keep ' + (many ? 'them' : 'it') + ' a while longer.</div></div>';
   }
+  var calcTab = 'summary', calcFilterOpen = { mare: false, stallion: false };
+  // The answer first: who with whom, inbreeding, and what he helps with or could pull down.
+  function calcSummaryHtml(mareLife, studLife, common, coi, gaps) {
+    var mare = state.horseInfo[mareLife], stud = state.horseInfo[studLife], h = L.stallionHelp(state, mareLife, studLife);
+    var names = function (rows) { return rows.map(function (r) { return L.esc(r.trait); }).join(', ') || 'none'; };
+    var side = function (label, life, info) {
+      var pic = horsePictureUrl(life) || info.imageUrl;
+      return '<div class="cs-horse">' + (pic ? '<img src="' + L.esc(pic) + '" alt="">' : '') + '<div><div class="cs-label">' + label + '</div><strong>' + L.esc(info.name || '#' + life) + '</strong>' +
+        '<div class="cs-label">GP ' + L.esc(info.geneticPotential != null ? String(info.geneticPotential) : '\u2013') + '</div></div></div>';
+    };
+    var bad = common.length, unsure = !bad && gaps.length;
+    var line = function (cls, label, text) { return '<div class="cs-line"><span class="cs-key ' + cls + '">' + label + '</span><span>' + text + '</span></div>'; };
+    var diff = mare.geneticPotential != null && stud.geneticPotential != null ? Number(stud.geneticPotential) - Number(mare.geneticPotential) : null;
+    return '<div class="card calc-summary"><div class="cs-pair">' + side('Mare', mareLife, mare) + '<span class="cs-x">\u00d7</span>' + side('Stallion', studLife, stud) + '</div>' +
+      '<div class="cs-verdict ' + (bad ? 'bad' : unsure ? 'warn' : 'ok') + '">' + (bad ? '\u26a0 ' + common.length + ' shared ancestor' + (common.length === 1 ? '' : 's') + ' \u00b7 about ' + coi.toFixed(2) + '% inbreeding' : unsure ? 'No shared ancestors found, but the pedigree is incomplete' : '\u2713 No shared ancestors \u00b7 0% inbreeding') + '</div>' +
+      (h.traitsKnown ? line('ok', 'Helps', names(h.helps)) + line('bad', 'Risks', names(h.hurts)) + (h.bothWeak.length ? line('warn', 'Both weak', names(h.bothWeak)) : '') : '') +
+      (diff == null ? '' : line('', 'Potential', diff === 0 ? 'the same as hers' : 'his is ' + Math.abs(diff) + (diff > 0 ? ' higher' : ' lower') + ' than hers')) +
+      '</div>';
+  }
+  function calcTabsHtml() {
+    return '<div class="view-bar calc-tabs">' + [['summary', 'Summary'], ['traits', 'Traits'], ['colour', 'Colour'], ['pedigree', 'Pedigree']].map(function (t) {
+      return '<button type="button" class="btn btn-sm' + (calcTab === t[0] ? ' btn-primary' : '') + '" aria-pressed="' + (calcTab === t[0]) + '" data-action="calc-tab" data-t="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+  }
   function renderCalculator() {
     var html = topHeaderHtml();
     html += '<div class="section-head"><h2>Foal Calculator</h2><button type="button" class="btn btn-sm" data-action="calc-refresh" title="Reload the saved horses and recalculate. Your mare and stallion stay selected.">Refresh</button></div>';
-    html += pageIntroHtml('Pick a mare and a stallion to see the foal to expect: its scores, colour chances and pedigree. Or pick just one and the partners that suit her or him are ranked.');
-    html += '<div class="card" style="padding:12px 16px;margin-bottom:12px;max-width:380px;"><label for="calc-breed" style="font-weight:600;">Breed</label>' + breedSelectHtml('calc-breed', 'calc-breed', calcBreed) + '</div>';
+    html += '<div class="calc-top"><label for="calc-breed">Breed</label>' + breedSelectHtml('calc-breed', 'calc-breed', calcBreed) +
+      '<details class="calc-why"><summary title="What is this?">?</summary><p>Pick a mare and a stallion to see the foal to expect. Or pick just one and the partners that suit her or him are ranked.</p></details></div>';
     html += '<p class="notes-line" id="calc-time" style="margin:0 0 8px;">' + L.esc(calcTime) + '</p>';
     html += calcMissingHtml();
     html += breedNoteHtml(breedInForce(calcBreed, calcMare || calcStallion), calcBreed, calcMare || calcStallion);
@@ -4081,16 +4108,16 @@
       '<div class="field"><label for="calc-mare">Mare</label>' + calcFilterHtml('mare') + calcTypeaheadHtml('mare', calcMare) + '</div>' +
       '<div class="field"><label for="calc-stallion">Stallion</label>' + calcFilterHtml('stallion') + calcTypeaheadHtml('stallion', calcStallion) + '</div>' +
       '</div>';
-    html += calcQuick ? '<p style="margin:0 0 14px;"><button type="button" class="btn btn-sm btn-primary" data-action="calc-lists">Show best partners</button></p>' : calcRankedHtml('stallion') + calcRankedHtml('mare');
-    html += calcPlanHtml();
-    if (!calcQuick) html += calcSuggestionsHtml();
-    html += calcMareNoticeHtml() + calcSaleNoticeHtml();
+    var under = '';
+    under += calcQuick ? '<p style="margin:0 0 14px;"><button type="button" class="btn btn-sm btn-primary" data-action="calc-lists">Show best partners</button></p>' : calcRankedHtml('stallion') + calcRankedHtml('mare');
+    under += calcPlanHtml();
+    if (!calcQuick) under += calcSuggestionsHtml();
+    under += calcMareNoticeHtml() + calcSaleNoticeHtml();
 
     if (!calcMare || !calcStallion || !state.horseInfo[calcMare] || !state.horseInfo[calcStallion]) {
       html += '<div class="empty"><h3>Pick a mare and a stallion</h3>' +
         '<p>Choose from horses whose pages you\'ve visited on Horse Reality — the calculator checks their cached pedigrees for shared ancestors up to ' + CALC_GENERATIONS + ' generations behind each parent.</p></div>';
-      html += calcLimitHtml(null, null);
-      return html;
+      return html + under + calcLimitHtml(null, null);
     }
 
     var mareInfo = state.horseInfo[calcMare], studInfo = state.horseInfo[calcStallion];
@@ -4102,6 +4129,15 @@
     var gpA = studInfo.geneticPotential, gpB = mareInfo.geneticPotential;
     var avgGp = (gpA != null && gpB != null) ? Math.round((Number(gpA) + Number(gpB)) / 2) : null;
 
+    html += calcSummaryHtml(calcMare, calcStallion, common, coi, gaps) + calcTabsHtml();
+    if (calcTab === 'summary') {
+    html += '<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:16px;">' +
+      parentCardHtml('Mare', calcMare) + parentCardHtml('Stallion', calcStallion) + '</div>';
+    html += statsCompareHtml(calcMare, calcStallion);
+    html += foalOutlookHtml(calcMare, calcStallion);
+    }
+    if (calcTab === 'traits') html += calcHelpHtml(calcMare, calcStallion) + traitsCompareHtml(calcMare, calcStallion);
+    if (calcTab === 'pedigree') {
     html += '<div class="stats-bar">' +
       '<div class="stat-tile"><div class="num mono">' + (avgGp != null ? avgGp : '—') + '</div><div class="label">Avg parent GP</div></div>' +
       '<div class="stat-tile"><div class="num mono">' + common.length + '</div><div class="label">Shared ancestors</div></div>' +
@@ -4109,12 +4145,6 @@
       '<div class="stat-tile"><div class="num mono multi">Stallion ' + a.depth + ' · Mare ' + b.depth + '</div><div class="label">Generations known</div></div>' +
       '</div>';
 
-    html += '<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:16px;">' +
-      parentCardHtml('Mare', calcMare) + parentCardHtml('Stallion', calcStallion) + '</div>';
-    html += statsCompareHtml(calcMare, calcStallion);
-    html += traitsCompareHtml(calcMare, calcStallion);
-    html += foalOutlookHtml(calcMare, calcStallion);
-    html += calcHelpHtml(calcMare, calcStallion);
     html += calcLimitHtml(calcMare, calcStallion);
     html += foalPedigreeHtml(calcStallion, calcMare, common);
 
@@ -4142,9 +4172,9 @@
     }
 
     html += calcFullPedigreeHtml(calcMare, calcStallion);
-    html += preferredChancesHtml(calcStallion, calcMare);
-    html += colourSectionHtml(calcStallion, calcMare);
-    return html;
+    }
+    if (calcTab === 'colour') html += preferredChancesHtml(calcStallion, calcMare) + colourSectionHtml(calcStallion, calcMare);
+    return html + under;
   }
 
   // ---------- Foal Calculator: colour odds ----------
@@ -5744,6 +5774,7 @@
       else if (action === 'cancel-breeding-form') { addingBreeding = false; render(); }
       else if (action === 'list-view') { setListView({ rows: t.getAttribute('data-rows') === '1' }); }
       else if (action === 'list-pics') { setListView({ pics: t.checked }); }
+      else if (action === 'calc-tab') { calcTab = t.getAttribute('data-t'); render(); }
       else if (action === 'toggle-import') { importingBreeding = !importingBreeding; importError = ''; render(); }
       else if (action === 'export-backup') { exportBackup(); }
       else if (action === 'sync-choose') { syncChoose(); }
@@ -6233,6 +6264,7 @@
         persist();
       }
       else if (action === 'calc-filter') {
+        calcFilterOpen[t.getAttribute('data-side')] = true;
         var side = t.getAttribute('data-side'), key = t.getAttribute('data-key'), cf = calcFilter[side];
         if (key === 'all') calcFilter[side] = Object.assign(defaultCalcFilter(), t.checked ? {} : { adult: false, young: false, mine: false, other: false });
         else cf[key] = t.checked;

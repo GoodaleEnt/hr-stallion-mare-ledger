@@ -4833,7 +4833,13 @@
   // out. Each result says whether the foal might fit your minimum Breed Total / conformation goals, judged from the
   // average of the two parents' genetic potential and top conformation. Split into your horses and other players'.
   // opts.young: a horse under 3 is judged as the breeder it will become, not turned away (for a horse being bought)
+  // Ranking every possible partner is the slowest part of the calculator, and one page asks for the same horse's
+  // several times (with different list lengths), so it is worked out once per draw and cut to length here.
   function pairIdeas(state, life, limit, opts) {
+    var all = memo(state, 'pair:' + life + (opts && opts.young ? ':young' : ''), function () { return rankPartners(state, life, opts); });
+    return Object.assign({}, all, { mine: all.mine.slice(0, limit || 10), other: all.other.slice(0, limit || 10) });
+  }
+  function rankPartners(state, life, opts) {
     life = String(life || '');
     var info = state.horseInfo && state.horseInfo[life];
     var out = { life: life, name: (info && info.name) || ('#' + life), kind: '', mine: [], other: [], error: '', hasGoal: false, notAvailable: 0, byNotes: 0, hiddenRelated: 0 };
@@ -4923,8 +4929,8 @@
       list.push({ partner: partnerOwnerOf(state, ci), better: cmpQ.verdict, d: cmpQ.d, foal: { conf: conf != null ? Math.round(conf * 10) / 10 : null, gp: Math.round(gp), weak: trq.weak, strong: trq.strong, n: trq.n }, unlisted: usableQ === 'unlisted', life: cl, name: ci.name || ('#' + cl), mine: mine, fits: fits, estBT: estBT != null ? Math.round(estBT * 10) / 10 : null, coi: Math.round(coi * 100) / 100, score: score, reasons: reasons });
     });
     list.sort(function (a, b) { return b.score - a.score; });
-    out.mine = list.filter(function (x) { return x.mine; }).slice(0, limit || 10);
-    out.other = list.filter(function (x) { return !x.mine; }).slice(0, limit || 10);
+    out.mine = list.filter(function (x) { return x.mine; });
+    out.other = list.filter(function (x) { return !x.mine; });
     return out;
   }
 

@@ -910,6 +910,7 @@
     else if (activeTab === 'studbook') html = renderStudBook();
     else if (activeTab === 'settings') html = renderSettings();
     else if (activeTab === 'bank') html = renderBank();
+    else if (activeTab === 'today') html = renderToday();
     else html = renderStallionsList();
     var keptOpen = captureDetails();
     app.removeAttribute('data-an');
@@ -1046,7 +1047,7 @@
       '</div>' + '<button type="button" class="btn btn-sm" data-action="theme-cycle" title="Colour theme: follow the computer, light or dark (click to change)">' + ({ auto: '\u25d0 Auto', light: '\u2600 Light', dark: '\u263e Dark' })[themeMode()] + '</button>' + (document.documentElement.classList.contains('sidepanel') ? '<a class="btn btn-sm" style="text-decoration:none;" href="dashboard.html" target="_blank" rel="noopener" title="Open the full ledger in a tab">Full view ↗</a>' : '') + '<a class="btn btn-sm" style="text-decoration:none;" href="' + L.esc((chrome.runtime.getURL && chrome.runtime.getURL('manual.html')) || 'https://github.com/GoodaleEnt/hr-stallion-mare-ledger/blob/master/docs/MANUAL.md') + '" target="_blank" rel="noopener">User Manual</a></header>';
 
     html += apiWarningBannerHtml();
-    html += renderNeedsReviewHtml();
+    if (!onToday()) html += renderNeedsReviewHtml();   // Today has its own place for these
     html += overuseBannerHtml();
 
     html += '<form class="search-row" data-action="submit-search">' +
@@ -1076,6 +1077,7 @@
     if (inHorses) lastHorseTab = activeTab;
     var retiredCount = horsesWithStatus('Retired').length;
     html += '<div class="tabs">' +
+        '<button class="tab-btn' + (activeTab === 'today' ? ' active' : '') + '" data-action="show-tab" data-tab="today" title="Foals due, coverings to check and offers on your horses">Today</button>' +
         '<button class="tab-btn' + (inHorses ? ' active' : '') + '" data-action="show-tab" data-tab="' + L.esc(lastHorseTab) + '" title="Stallions, mares, colts, fillies, your herd and other horses">Horses</button>' +
         '<button class="tab-btn' + (activeTab === 'analytics' ? ' active' : '') + '" data-action="show-tab" data-tab="analytics">Analytics</button>' +
         '<button class="tab-btn' + (activeTab === 'bank' ? ' active' : '') + '" data-action="show-tab" data-tab="bank" title="Balance, spending, history and chore reminders">Bank</button>' +
@@ -1097,7 +1099,7 @@
     });
     (state.stallions || []).forEach(function (s) { var k = L.breedKeyOf(s.breed); if (k && !breedsHere[k]) { breedsHere[k] = true; breedNames.push(s.breed); } });
     var isListTab = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table'].indexOf(activeTab) > -1;
-    if (activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && (breedNames.length > 1 || activeBreed || isListTab)) {
+    if (activeTab !== 'today' && activeTab !== 'settings' && activeTab !== 'studbook' && activeTab !== 'bank' && (breedNames.length > 1 || activeBreed || isListTab)) {
       html += '<div style="margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">';
       if (breedNames.length > 1 || activeBreed) {
         html += '<label for="global-breed" style="font-weight:600;font-size:13px;">Breed</label><select id="global-breed" data-action="global-breed"><option value="">All breeds</option>' +
@@ -2840,20 +2842,45 @@
     return rows;
   }
 
+  function foalsDueCardHtml(due, none) {
+    return '<div class="an-card"><h3>Foals due</h3>' + (due.length ? due.map(function (f) {
+      return '<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:6px 0;"><span><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(f.life) + '">' + L.esc(f.name) + '</button>' + (f.stallion ? ' <span class="sub">by ' + L.esc(f.stallion) + '</span>' : '') + '</span>' +
+        '<span class="mono" style="' + (f.days != null && f.days <= 3 ? 'color:var(--warn);font-weight:600;' : '') + '">' + L.esc(f.due || 'due date not read yet') + (f.at ? '<br><strong>' + L.esc(L.foalTimeText(f.at)) + '</strong>' : '') + '</span></div>';
+    }).join('') + (due.some(function (f) { return !f.at; }) ? '<p class="notes-line" style="margin:6px 0 0;">For the time of day, open the <a href="https://v2.horsereality.com/foal-calendar" target="_blank" rel="noopener">Foal Calendar</a> once.</p>' : '<p class="notes-line" style="margin:6px 0 0;">Times are your own local time.</p>') : '<p class="notes-line" style="margin:0;">' + none + '</p>') + '</div>';
+  }
+
   // ---------- breeding calendar (Mares tab): foals due and mares ready ----------
   function breedingCalendarHtml() {
     var due = L.foalsDue(viewState()), ready = L.readyMares(viewState());
     if (!due.length && !ready.length) return '';
     var html = '<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:18px;">';
-    html += '<div class="an-card"><h3>Foals due</h3>' + (due.length ? due.map(function (f) {
-      return '<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:6px 0;"><span><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(f.life) + '">' + L.esc(f.name) + '</button>' + (f.stallion ? ' <span class="sub">by ' + L.esc(f.stallion) + '</span>' : '') + '</span>' +
-        '<span class="mono" style="' + (f.days != null && f.days <= 3 ? 'color:var(--warn);font-weight:600;' : '') + '">' + L.esc(f.due || 'due date not read yet') + (f.at ? '<br><strong>' + L.esc(L.foalTimeText(f.at)) + '</strong>' : '') + '</span></div>';
-    }).join('') + (due.some(function (f) { return !f.at; }) ? '<p class="notes-line" style="margin:6px 0 0;">For the time of day, open the <a href="https://v2.horsereality.com/foal-calendar" target="_blank" rel="noopener">Foal Calendar</a> once.</p>' : '<p class="notes-line" style="margin:6px 0 0;">Times are your own local time.</p>') : '<p class="notes-line" style="margin:0;">No mares in foal right now.</p>') + '</div>';
+    html += foalsDueCardHtml(due, 'No mares in foal right now.');
     html += '<div class="an-card"><h3>Mares ready to breed</h3>' + (ready.length ? ready.slice(0, 8).map(function (r) {
       return '<div style="display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:6px 0;"><span><button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(r.life) + '">' + L.esc(r.name) + '</button></span>' +
         '<span class="sub">' + (r.days == null ? 'never bred' : r.days + ' day' + (r.days === 1 ? '' : 's') + ' since last') + ' <button type="button" class="link-btn" data-action="calc-open" data-mare="' + L.esc(r.life) + '" data-stallion="">pick a stallion \u2192</button></span></div>';
     }).join('') : '<p class="notes-line" style="margin:0;">Every mare is covered or in foal.</p>') + '</div>';
     return html + '</div>';
+  }
+
+  // ---------- Today: what needs a look ----------
+  function onToday() { return activeTab === 'today' && !suggestLife && !selectedPassportLife && !selectedId && !selectedMareKey; }
+  function offersCardHtml() {
+    var list = L.saleOffers(state);
+    var html = '<div class="an-card" style="margin-bottom:14px;"><h3>Offers on your horses</h3>';
+    if (!list.length) return html + '<p class="notes-line" style="margin:0;">None in the last week. Open your <a href="https://v2.horsereality.com/notifications" target="_blank" rel="noopener">notifications</a> so the ledger can read new ones.</p></div>';
+    return html + list.map(function (o) {
+      var name = o.life ? '<button type="button" class="link-btn" data-action="open-passport" data-life="' + L.esc(o.life) + '">' + L.esc(o.name) + '</button>' : L.esc(o.name);
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding:6px 0;"><span>' + name + ' <span class="sub">' + L.esc(L.fmtDate(o.date)) + '</span></span>' +
+        '<span><strong class="mono">' + bankNum(o.amount) + ' ' + L.esc(o.currency) + '</strong> <a class="btn btn-sm" style="text-decoration:none;" href="https://v2.horsereality.com/market/trade/' + L.esc(o.trade) + '" target="_blank" rel="noopener">View</a> ' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="offer-dismiss" data-trade="' + L.esc(o.trade) + '">Clear</button></span></div>';
+    }).join('') + '</div>';
+  }
+  function renderToday() {
+    var due = L.foalsDue(state).filter(function (f) { return f.days == null || f.days <= 7; });
+    return topHeaderHtml() + '<div class="section-head"><h2>Today</h2></div>' +
+      offersCardHtml() +
+      '<div style="margin-bottom:14px;">' + foalsDueCardHtml(due, 'No foals due in the next week.') + '</div>' +
+      (renderNeedsReviewHtml() || '<div class="an-card"><h3>Coverings to check</h3><p class="notes-line" style="margin:0;">Nothing waiting.</p></div>');
   }
 
   // ---------- money, compare and fee watch (Analytics) ----------
@@ -5568,6 +5595,7 @@
         selectedMareKey = null; selectedId = null; selectedPassportLife = null; suggestLife = null;
         render();
       }
+      else if (action === 'offer-dismiss') { var so = (state.saleOffers || {})[t.getAttribute('data-trade')]; if (so) { so.dismissed = true; persist(); } }
       else if (action === 'calc-clear-mare') { calcMare = ''; saveUi(); render(); }
       else if (action === 'calc-clear-stallion') { calcStallion = ''; saveUi(); render(); }
       else if (action === 'partner-remove') { if (L.removePartner(state, t.getAttribute('data-name'))) { notesOpen = true; persist(); } }

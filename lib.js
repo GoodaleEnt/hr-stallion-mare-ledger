@@ -5209,6 +5209,24 @@
     return null;
   }
 
+  // ---------- offers on your horses, for the Today screen ----------
+  // "You received an offer of 15 000 HRC on <horse name>!" from the notifications page
+  function plainOfferName(s) { return String(s || '').replace(/\u2186/g, '').replace(/^!/, '').replace(/\s+/g, ' ').trim().replace(/\s*\|$/, '').toLowerCase(); }
+  function parseSaleOffer(text) {
+    var m = /You received an offer of\s+([\d\s.,]+?)\s*(HRC|DP|FT|WT)\s+on\s+(.+?)!/i.exec(String(text || '').replace(/\s+/g, ' '));
+    var amount = m ? Number(m[1].replace(/[^\d]/g, '')) : 0;
+    return amount ? { amount: amount, currency: m[2].toUpperCase(), name: m[3].replace(/\u2186/g, '').replace(/\s*\|\s*$/, '').trim() } : null;
+  }
+  // an auction runs 7 days at most, so an older offer is over; newest first
+  function saleOffers(state, now) {
+    now = now || Date.now();
+    var all = (state && state.saleOffers) || {};
+    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (o) {
+      var at = o.date ? new Date(o.date + 'T00:00:00').getTime() : o.seenAt;
+      return !o.dismissed && now - at < 8 * DAY_MS;
+    }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || b.seenAt - a.seenAt; });
+  }
+
   function foalsDue(state) {
     var out = [];
     ownedHorses(state).forEach(function (h) {
@@ -6316,6 +6334,9 @@
     sameBreed: sameBreed,
     foalAccuracy: foalAccuracy,
     foalsDue: foalsDue,
+    parseSaleOffer: parseSaleOffer,
+    plainOfferName: plainOfferName,
+    saleOffers: saleOffers,
     herdAdvice: herdAdvice,
     partnerAdvice: partnerAdvice,
     markStable: markStable,

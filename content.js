@@ -1521,10 +1521,42 @@
     });
     saveBid(id, { amount: amt || null, status: 'placed', placedAt: Date.now() });
   }, true);
+  // Offers made on your sale horses, read from the notifications page and listed on the ledger's Today screen
+  function scrapeSaleOffers() {
+    if (!/notif/i.test(location.pathname)) return;
+    var found = [];
+    document.querySelectorAll('a[href*="/market/trade/"]').forEach(function (a) {
+      var trade = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href') || '') || [])[1];
+      var row = a, offer = null;
+      // no higher than the link's own notification: a box holding several would give this link another one's offer
+      for (var i = 0; i < 4 && row && !offer && row.querySelectorAll('a[href*="/market/trade/"]').length <= 1; i++) {
+        offer = HRLib.parseSaleOffer(row.textContent);
+        if (offer) offer.date = parseRowDate(row.textContent) || today10Local();
+        row = row.parentElement;
+      }
+      if (trade && offer) found.push(Object.assign({ trade: trade }, offer));
+    });
+    if (!found.length) return;
+    HRStorage.getState(function (state) {
+      var all = Object.assign({}, state.saleOffers), mine = HRLib.ownedHorses(state), fresh = 0;
+      found.forEach(function (f) {
+        var cur = all[f.trade];
+        if (cur && cur.amount >= f.amount) return;
+        var same = mine.filter(function (h) { return HRLib.plainOfferName(h.info.name) === HRLib.plainOfferName(f.name); });
+        all[f.trade] = Object.assign({}, f, { life: same.length === 1 ? same[0].lifeNumber : '', seenAt: Date.now() });
+        fresh++;
+      });
+      if (!fresh) return;
+      var keys = Object.keys(all);
+      if (keys.length > 100) keys.sort(function (a, b) { return all[a].seenAt - all[b].seenAt; }).slice(0, keys.length - 100).forEach(function (k) { delete all[k]; });
+      state.saleOffers = all;
+      HRStorage.setState(state, function () { showToast('HR Ledger: ' + fresh + ' offer' + (fresh === 1 ? '' : 's') + ' on your horses noted'); });
+    });
+  }
   var bidTimers = [];
   function scheduleBidScan() {
     bidTimers.forEach(clearTimeout);
-    bidTimers = [1500, 4000, 9000].map(function (ms) { return setTimeout(function () { scanTradeStatus(); scrapeBidNotifications(); }, ms); });
+    bidTimers = [1500, 4000, 9000].map(function (ms) { return setTimeout(function () { scanTradeStatus(); scrapeBidNotifications(); scrapeSaleOffers(); }, ms); });
   }
   // The site's notifications say when an auction you bid on is over: that you were outbid or lost it, or that you won it.
   // The listing (or the horse) the notification links to gets the outcome, which turns the mark on its Explore row into

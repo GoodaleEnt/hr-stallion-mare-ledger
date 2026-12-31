@@ -247,6 +247,8 @@ The **Bank** tab shows your balance and savings, income and spending by category
 
 In **Highlight goals**, tick **Separate goals for mares & fillies and for stallions & colts** if the two should have different goals. Two buttons then appear: **Mares & fillies** and **Stallions & colts**. Click one to edit that set; a line under them says which set you are editing. Each horse's goal boxes, the "fit your goals" counts, the outlines, Analytics and the goal suggestions then use the goals for its own sex. The foal partner suggestions count a foal as fitting if it would fit either set. Un-tick the box to go back to one set for everyone; your two sets are kept if you tick it again. Saved goal sets keep the whole arrangement.
 
+**Goal groups.** In **Highlight goals**, type a name under **Goal groups**, choose a breed and press **Add group**. The group starts as a copy of your general goals; click its button and change the fields to set its own. You can make as many groups per breed as you like. Put a horse in one with the **Goal group** box on its page, or choose several on **My Herd**, **Table** or **Other Horses** (**Select horses to tag or group**) and press **Set goal group**. A horse in a group is checked against that group's goals only; horses in no group use the general goals. Deleting a group sends its horses back to the general goals.
+
 ## Fit summary on Horse Reality pages
 
 When you open a horse's page on Horse Reality, a small card appears in the bottom-left corner of the page saying whether the horse fits your criteria and why. Its colour shows the verdict: **green** (fits), **blue** (off by one), **red** (misses two or more). Click it to open the reasons, each with a ✓ (met), ✗ (missed) or • (not known yet or a note):

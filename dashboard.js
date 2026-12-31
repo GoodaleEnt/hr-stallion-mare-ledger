@@ -40,6 +40,7 @@
   var facetAdvOpen = false;
   var bulkMode = false, bulkSel = {}, bulkNote = '', bulkKey = ''; // My Herd, Table and Other Horses: choose several horses, then add or remove a tag on all of them
   var compareA = '', compareB = '';
+  var goalsEditGroup = ''; // the goal group whose goals the panel is editing; '' is the general goals
   var goalsEdit = 'mare'; // which goal set the Highlight goals panel is editing when mares and stallions have their own
   var calcBreed = '', compareBreed = '';
   // Light / dark / follow the computer (the choice is kept in this browser).
@@ -1351,6 +1352,7 @@
     var href = L.safeUrl('https://www.horsereality.com/horses/' + selectedPassportLife + '/');
     var html = '<button class="back-link" data-action="close-passport">' + (activeTab === 'herd' ? '← Back to herd' : activeTab === 'retired' ? '← Back to retired' : activeTab === 'others' ? '← Back to other horses' : '← Back to search') + '</button>';
     html += suggestionsLinkHtml(selectedPassportLife);
+    html += goalGroupPickHtml(selectedPassportLife);
     html += goalStripHtml(selectedPassportLife);
     html += '<div class="detail-head profile-goal' + goalClass(selectedPassportLife) + '"><div class="name-row">' +
       (info.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(info.imageUrl) + '" alt="">', selectedPassportLife) : '') +
@@ -1795,7 +1797,7 @@
       (v.pics ? '<div class="rc-pic">' + (o.pic ? picWrap('<img class="portrait" src="' + L.esc(o.pic) + '" alt="" loading="lazy">', o.life) : '') + '</div>' : '') +
       '<div class="rc-who"><h3>' + L.esc(o.name) + (v.pics && o.pic ? '' : ' ' + picStarsHtml(o.life)) + '</h3>' +
         '<div class="meta">' + L.esc(o.about) + (o.life ? (o.about ? ' \u00b7 ' : '') + '<span class="mono">#' + L.esc(o.life) + '</span> ' + hrLinkHtml(o.life) : '') + '</div>' +
-        '<div class="card-tags">' + o.tags + '</div></div>' +
+        '<div class="card-tags">' + goalGroupTagHtml(o.life) + o.tags + '</div></div>' +
       '<div class="rc-score">' + cardScoresHtml(o.life) + '</div>' +
       '<div class="rc-side">' + o.side + '</div></div>';
   }
@@ -2201,6 +2203,7 @@
       '</div>' : '') +
     '</div>';
     html += suggestionsLinkHtml(m.mareLifeNumber);
+    html += goalGroupPickHtml(m.mareLifeNumber);
     html += goalStripHtml(m.mareLifeNumber);
     html += '<div class="detail-head profile-goal' + goalClass(m.mareLifeNumber) + '">' +
       '<div><h1>' + L.esc(m.mareName) + '</h1>' +
@@ -2304,13 +2307,14 @@
       '</div>';
   }
   function bulkBarHtml() {
-    if (!bulkMode) return '<div style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-action="bulk-toggle">Select horses to tag</button></div>';
+    if (!bulkMode) return '<div style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-action="bulk-toggle">Select horses to tag or group</button></div>';
     var n = Object.keys(bulkSel).filter(function (k) { return bulkSel[k]; }).length;
     return '<div class="card" style="padding:10px 14px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-color:var(--accent-2);">' +
       '<strong id="bulk-count">' + n + ' selected</strong>' +
       '<button type="button" class="btn btn-sm" data-action="bulk-all">Select all shown</button><button type="button" class="btn btn-sm" data-action="bulk-none">Clear</button>' +
       '<input id="bulk-tag" type="text" list="hr-tags-list" maxlength="30" placeholder="tag" autocomplete="off" style="max-width:180px;">' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="bulk-add">Add tag</button><button type="button" class="btn btn-sm" data-action="bulk-remove">Remove tag</button>' +
+      (Object.keys(L.goalGroups(state)).length ? '<select id="bulk-group" aria-label="Goal group">' + goalGroupOptions('', '') + '</select><button type="button" class="btn btn-sm btn-primary" data-action="bulk-group">Set goal group</button>' : '') +
       '<button type="button" class="btn btn-sm" data-action="bulk-toggle">Done</button>' + tagsDatalistHtml() +
       '<div id="bulk-note" class="sub" style="flex-basis:100%;font-size:12.5px;' + (bulkNote ? '' : 'display:none;') + '" role="status">' + L.esc(bulkNote) + '</div></div>';
   }
@@ -2332,6 +2336,19 @@
     bulkNote = (add ? 'Added' : 'Removed') + ' #' + tag + ' on ' + changed + ' of ' + lives.length + ' horse' + (lives.length === 1 ? '' : 's') +
       (left > 0 ? ' (' + (full ? full + ' already at the limit of ' + L.MAX_TAGS + ' tags' + (left > full ? ', ' : '') : '') + (left > full ? (left - full) + (add ? ' already had it' : ' did not have it') : '') + ')' : '') + '.';
     if (changed) persist(); else render();
+  }
+  function bulkGroupApply() {
+    var id = document.getElementById('bulk-group').value, g = L.goalGroups(state)[id];
+    var lives = Object.keys(bulkSel).filter(function (k) { return bulkSel[k]; });
+    if (!lives.length) { bulkNote = 'Tick the horses first, then set their goal group.'; render(); return; }
+    var other = 0, done = 0;
+    lives.forEach(function (life) {
+      var breed = state.horseInfo[life] && state.horseInfo[life].breed;
+      if (g && g.breed && breed && breed !== g.breed) { other++; return; }
+      setGoalGroup(life, id); done++;
+    });
+    bulkNote = done + ' horse' + (done === 1 ? '' : 's') + ' now use' + (done === 1 ? 's ' : ' ') + (g ? 'the group ' + g.name : 'the general goals') + (other ? ' (' + other + ' of another breed left as they were)' : '') + '.';
+    if (done) persist(); else render();
   }
   function herdListHtml(horses) {
     var html = bulkBarHtml() + '<div class="ledger"><div class="herd-head"><div></div><div>Horse</div><div>Details</div><div>Role</div><div>Status</div><div>Project</div><div>Show scores</div></div><div class="card">';
@@ -2404,7 +2421,7 @@
     html += '<div class="section-head"><h2>My Herd</h2>' +
       (archived.length ? '<button class="btn btn-sm" data-action="toggle-archive">' + (showArchive ? 'Hide archive' : 'Show archive (' + archived.length + ')') + '</button>' : '') +
       '</div>';
-    html += pageIntroHtml('Every horse you own in one list. Give each a role, a status and a project, and note its show scores. Use Select horses to tag to put a tag on several at once.') + colourKeyHtml();
+    html += pageIntroHtml('Every horse you own in one list. Give each a role, a status and a project, and note its show scores. Use Select horses to tag or group to do several at once.') + colourKeyHtml();
     html += '<div class="herd-filters">' +
       '<label>Role <select data-action="herd-filter-role">' + optionsHtml(L.HERD_ROLES, herdRoleFilter, 'All roles') + '</select></label>' +
       '<label>Project <select data-action="herd-filter-project">' + optionsHtml(projects, herdProjectFilter, 'All projects') + '</select></label>' +
@@ -4378,6 +4395,50 @@
         '<select id="goalset-del" aria-label="Delete a saved goal set"><option value="">Delete a set\u2026</option>' + names.map(function (n) { return '<option value="' + L.esc(n) + '">' + L.esc(n) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-sm" data-action="goalset-delete">Delete</button>' : '') +
       '<input id="goalset-name" type="text" placeholder="Name this set (e.g. Appaloosa)" style="max-width:220px;"><button type="button" class="btn btn-sm" data-action="goalset-save">Save current goals as set</button></div>';
   }
+  // Goal groups: pick which goals the fields below edit, or make a new group.
+  function goalGroupsHtml() {
+    var groups = L.goalGroups(state), ids = Object.keys(groups);
+    var count = {};
+    Object.keys(state.horseMeta || {}).forEach(function (l) { var id = state.horseMeta[l] && state.horseMeta[l].goalGroup; if (id) count[id] = (count[id] || 0) + 1; });
+    var btn = function (id, label) {
+      return '<button type="button" class="btn btn-sm' + (goalsEditGroup === id ? ' btn-primary' : '') + '" aria-pressed="' + (goalsEditGroup === id) + '" data-action="goalgroup-edit" data-id="' + L.esc(id) + '">' + label + '</button>';
+    };
+    var html = '<div style="margin:12px 0;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">' +
+      '<strong style="font-size:13px;">Goal groups</strong>' +
+      '<p class="notes-line" style="margin:4px 0 8px;">A group has its own goals. Put a horse in a group (on its page, or several at once on My Herd) and it is checked against that group. Horses in no group use the general goals.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + btn('', 'General goals') + ids.map(function (id) {
+        return btn(id, L.esc(groups[id].name) + (groups[id].breed ? ' \u00b7 ' + L.esc(groups[id].breed) : '') + ' (' + (count[id] || 0) + ')');
+      }).join('') + '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;"><input id="goalgroup-name" type="text" maxlength="40" placeholder="New group name (e.g. Show line)" style="max-width:240px;">' +
+      '<span style="width:220px;max-width:100%;">' + breedSelectHtml('goalgroup-breed', 'goalgroup-breed', '') + '</span>' +
+      '<button type="button" class="btn btn-sm" data-action="goalgroup-add">Add group</button></div>';
+    if (groups[goalsEditGroup]) {
+      html += '<p style="margin:12px 0 0;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><strong>Editing the goals for the group \u201c' + L.esc(groups[goalsEditGroup].name) + '\u201d.</strong>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-action="goalgroup-delete">Delete this group</button></p>';
+    }
+    return html + '</div>';
+  }
+  // the group choices for a horse, or for several: groups of its breed first, then the rest
+  function goalGroupOptions(breed, current) {
+    var groups = L.goalGroups(state);
+    var fits = function (id) { return !breed || !groups[id].breed || groups[id].breed === breed || id === current; };
+    return '<option value="">General goals</option>' + Object.keys(groups).filter(fits).map(function (id) {
+      return '<option value="' + L.esc(id) + '"' + (id === current ? ' selected' : '') + '>' + L.esc(groups[id].name) + (groups[id].breed ? ' (' + L.esc(groups[id].breed) + ')' : '') + '</option>';
+    }).join('');
+  }
+  function goalGroupPickHtml(life) {
+    if (!life || !Object.keys(L.goalGroups(state)).length) return '';
+    var cur = L.goalGroupOf(state, life);
+    return '<div class="card" style="padding:12px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><label for="goal-group-pick" style="font-size:13px;color:var(--text-muted);">Goal group</label>' +
+      '<select id="goal-group-pick" data-action="horse-goal-group" data-life="' + L.esc(life) + '">' + goalGroupOptions(state.horseInfo[life] && state.horseInfo[life].breed, cur ? cur.id : '') + '</select></div>';
+  }
+  function goalGroupTagHtml(life) {
+    var g = L.goalGroupOf(state, life);
+    return g ? '<span class="tag" style="margin:0;" title="Checked against the goals of this group">\u25ce ' + L.esc(g.name) + '</span>' : '';
+  }
+  function setGoalGroup(life, id) {
+    state.horseMeta[life] = Object.assign({}, state.horseMeta[life], { goalGroup: id });
+  }
   // Suggestions on when to raise the goals and to what, from the herd and recent foals.
   function goalAdviceHtml() {
     var a = goalAdviceAll();
@@ -4905,7 +4966,9 @@
   }
   function goalsPanelHtml() {
     var splitOn = !!state.settings.goalsSplit;
-    var g = L.goalsOf(state, splitOn ? goalsEdit : undefined);
+    var group = L.goalGroups(state)[goalsEditGroup];
+    if (!group) goalsEditGroup = '';
+    var g = group ? L.normalizeGoals(group.goals || {}) : L.goalsOf(state, splitOn ? goalsEdit : undefined);
     var any = L.anyGoals(state);
     var hits = 0;
     if (any) {
@@ -4925,8 +4988,8 @@
     var adv = goalAdviceAll(), goalTipCount = adv.tips.length + adv.review.length;
     return '<details class="goals-panel"' + (goalsOpen ? ' open' : '') + '><summary>Highlight goals' +
       (any ? ' \u2014 ' + hits + ' horse' + (hits === 1 ? '' : 's') + ' meet all of them' : '') + (goalTipCount ? ' \u00b7 ' + goalTipCount + ' suggestion' + (goalTipCount === 1 ? '' : 's') : '') + '</summary>' +
-      goalsSwitchHtml() + (splitOn ? '<p class="notes-line" style="margin:6px 0 0;"><strong>Editing the goals for ' + (goalsEdit === 'stallion' ? 'stallions &amp; colts' : 'mares &amp; fillies') + '.</strong></p>' : '') +
-      '<p class="notes-line" style="margin:6px 0 0;">Each horse shows six boxes above its picture (Conformation, Genetic Potential, Breed Total, Conformation traits, Health, Fertility): green if it meets that goal, red if not, grey if there is no goal or no data yet. A horse that meets <strong>every</strong> goal you fill in is outlined. Leave a goal on \u201cno limit\u201d or empty to ignore it.</p>' +
+      goalGroupsHtml() + (group ? '' : goalsSwitchHtml()) + (splitOn && !group ? '<p class="notes-line" style="margin:6px 0 0;"><strong>Editing the goals for ' + (goalsEdit === 'stallion' ? 'stallions &amp; colts' : 'mares &amp; fillies') + '.</strong></p>' : '') +
+      '<p class="notes-line" style="margin:6px 0 0;">Each horse\u2019s own page shows six boxes (Conformation, Genetic Potential, Breed Total, Conformation traits, Health, Fertility): green if it meets that goal, red if not, grey if there is no goal or no data yet. A horse that meets <strong>every</strong> goal you fill in is outlined. Leave a goal on \u201cno limit\u201d or empty to ignore it.</p>' +
       '<div class="goals-grid">' +
         field('Min top conformation', 'minConf', 'any') +
         field('Min Genetic Potential (GP)', 'minGP', 'any') +
@@ -4942,7 +5005,7 @@
         selectField('Worst health rating accepted', 'healthWorst', [['', 'no limit'], ['good', 'Good'], ['average', 'Average'], ['fair', 'Fair'], ['poor', 'Poor']]) +
         selectField('How many at that rating (of 5)', 'healthWorstMax', [['', 'none (0)'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]) +
         selectField('Min fertility', 'minFert', [['', 'no limit'], ['poor', 'Poor'], ['fair', 'Fair'], ['average', 'Average'], ['good', 'Good'], ['excellent', 'Excellent']]) +
-      '</div>' + goalAdviceHtml() + goalSetsHtml() + '</details>';
+      '</div>' + (group ? '' : goalAdviceHtml() + goalSetsHtml()) + '</details>';
   }
 
   // ---------- health & fertility (read from the horse's Health box) ----------
@@ -5377,6 +5440,7 @@
     if (editingStallion) {
       html += renderStallionForm(s);
     } else {
+      html += goalGroupPickHtml(s.lifeNumber);
       html += goalStripHtml(s.lifeNumber);
       html += '<div class="detail-head profile-goal' + goalClass(s.lifeNumber) + '"><div class="name-row">' +
         (s.imageUrl ? picWrap('<img class="portrait" src="' + L.esc(s.imageUrl) + '" alt="">', s.lifeNumber) : '') +
@@ -5527,6 +5591,28 @@
       else if (action === 'trash-restore') {
         if (L.restoreTrash(state, t.getAttribute('data-id'))) persist();
       }
+      else if (action === 'goalgroup-edit') { goalsEditGroup = t.getAttribute('data-id'); goalsOpen = true; render(); }
+      else if (action === 'goalgroup-add') {
+        var ggn = (document.getElementById('goalgroup-name').value || '').trim();
+        if (!ggn) { document.getElementById('goalgroup-name').focus(); return; }
+        var ggid = 'g' + Date.now().toString(36);
+        var ggs = Object.assign({}, state.settings.goalGroups);
+        ggs[ggid] = { name: ggn, breed: document.getElementById('goalgroup-breed').value, goals: Object.assign({}, L.goalsOf(state, state.settings.goalsSplit ? goalsEdit : undefined)) };
+        state.settings.goalGroups = ggs;
+        goalsEditGroup = ggid; goalsOpen = true; persist();
+      }
+      else if (action === 'goalgroup-delete') {
+        var gid = goalsEditGroup, gg = L.goalGroups(state)[gid];
+        if (!gg) return;
+        askConfirm('Delete the goal group "' + gg.name + '"? Its horses go back to the general goals.', function () {
+          var left = Object.assign({}, state.settings.goalGroups);
+          delete left[gid];
+          state.settings.goalGroups = left;
+          Object.keys(state.horseMeta || {}).forEach(function (l) { if (state.horseMeta[l] && state.horseMeta[l].goalGroup === gid) setGoalGroup(l, ''); });
+          goalsEditGroup = ''; goalsOpen = true; persist();
+        });
+      }
+      else if (action === 'bulk-group') { bulkGroupApply(); }
       else if (action === 'goalset-save') {
         var gsn = (document.getElementById('goalset-name').value || '').trim();
         if (!gsn) { document.getElementById('goalset-name').focus(); return; }
@@ -6288,6 +6374,16 @@
       else if (action === 'herd-filter-project') { herdProjectFilter = t.value; render(); }
       else if (action === 'toggle-auto-delete') {
         state.settings.autoDeleteRetired = t.checked;
+        persist();
+      }
+      else if (action === 'horse-goal-group') { setGoalGroup(t.getAttribute('data-life'), t.value); persist(); }
+      else if (action === 'update-goal' && L.goalGroups(state)[goalsEditGroup]) {
+        var ugs = Object.assign({}, state.settings.goalGroups), ug = Object.assign({}, ugs[goalsEditGroup]);
+        ug.goals = Object.assign({}, ug.goals);
+        ug.goals[t.getAttribute('data-field')] = t.value.trim();
+        ugs[goalsEditGroup] = ug;
+        state.settings.goalGroups = ugs;
+        goalsOpen = true;
         persist();
       }
       else if (action === 'update-goal') {

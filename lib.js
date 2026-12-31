@@ -1693,7 +1693,17 @@
       healthWorst: healthWorst, healthWorstMax: num(g.healthWorstMax)
     };
   }
+  // Goal groups: named goals, usually one or more per breed (settings.goalGroups = { id: { name, breed, goals } }). A horse put in
+  // a group (horseMeta.goalGroup) is checked against that group's goals instead of the general ones.
+  function goalGroups(state) { return (state && state.settings && state.settings.goalGroups) || {}; }
+  function goalGroupOf(state, life) {
+    var id = state && state.horseMeta && state.horseMeta[life] && state.horseMeta[life].goalGroup;
+    var g = id && goalGroups(state)[id];
+    return g ? { id: id, name: g.name, breed: g.breed || '', goals: normalizeGoals(g.goals || {}) } : null;
+  }
   function anyGoals(state) {
+    var groups = goalGroups(state);
+    if (Object.keys(groups).some(function (id) { var g = normalizeGoals(groups[id].goals || {}); return Object.keys(g).some(function (k) { return g[k] != null; }); })) return true;
     return ['mare', 'stallion'].some(function (sx) {
       var g = goalsOf(state, sx);
       return Object.keys(g).some(function (k) { return g[k] != null; });
@@ -1725,7 +1735,8 @@
   }
   function goalSections(state, life) {
     var info = (state.horseInfo && state.horseInfo[life]) || {};
-    return goalSectionsWith(state, life, goalsOf(state, info.sex));
+    var group = goalGroupOf(state, life);
+    return goalSectionsWith(state, life, group ? group.goals : goalsOf(state, info.sex));
   }
   function goalSectionsWith(state, life, g) {
     var meta = (state.horseMeta && state.horseMeta[life]) || {};
@@ -6413,6 +6424,9 @@
     goalsOf: goalsOf,
     goalsKeyFor: goalsKeyFor,
     anyGoals: anyGoals,
+    goalGroups: goalGroups,
+    goalGroupOf: goalGroupOf,
+    normalizeGoals: normalizeGoals,
     healthCounts: healthCounts,
     goalSections: goalSections,
     goalCheck: goalCheck,

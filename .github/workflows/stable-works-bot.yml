@@ -1,0 +1,28 @@
+name: Stable Works Bot timer
+
+# Opens the Discord bot's scheduled task. The key is the repository secret BOT_CRON_KEY.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: stable-works-bot
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the bot's scheduled task
+        env:
+          KEY: ${{ secrets.BOT_CRON_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::The BOT_CRON_KEY secret is not set"; exit 1; fi
+          # The reply is not printed: logs of a public repository can be read by anyone.
+          reply=$(curl -sS --fail --max-time 60 "https://hrbreedingpartner.appaloosaheritage.com/discord-bot/cron.php?key=$KEY")
+          case "$reply" in
+            *Done*|*"Already running"*) echo "Ran" ;;
+            *) echo "::error::The bot did not finish"; exit 1 ;;
+          esac

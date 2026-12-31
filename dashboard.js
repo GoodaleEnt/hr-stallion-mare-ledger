@@ -32,6 +32,7 @@
   var suggestLife = null;
   var calcMare = '';
   var calcStallion = '';
+  var calcQuick = false;   // first draw of a pairing asked for elsewhere: the slow partner lists follow
   var calcTime = '';   // how long the last opening from HR Breeding Partners took
   var calcMissing = [];   // horses another tool asked for that the ledger has not read
   var listFilterText = '';
@@ -3428,7 +3429,7 @@
     var calcBreedKey = breedInForce(calcBreed, sex === 'mare' ? calcStallion : calcMare);
     // best fit for the horse picked on the other side: the ledger's own partner ranking (a higher score is a better fit)
     var other = sex === 'mare' ? calcStallion : calcMare, ideas = {};
-    if (other && state.horseInfo[other]) { try { var pr = L.pairIdeas(state, other, 3000); pr.mine.concat(pr.other).forEach(function (x) { ideas[x.life] = x; }); } catch (e) { /* no ranking */ } }
+    if (!calcQuick && other && state.horseInfo[other]) { try { var pr = L.pairIdeas(state, other, 3000); pr.mine.concat(pr.other).forEach(function (x) { ideas[x.life] = x; }); } catch (e) { /* no ranking */ } }
     var rows = Object.keys(state.horseInfo || {}).filter(function (life) { return state.horseInfo[life].sex === sex; }).filter(function (life) {
       if (life === selected) return true;
       // a retired horse is left out, unless it is a stallion with semen vials available
@@ -4030,9 +4031,9 @@
       '<div class="field"><label for="calc-mare">Mare</label>' + calcFilterHtml('mare') + calcTypeaheadHtml('mare', calcMare) + '</div>' +
       '<div class="field"><label for="calc-stallion">Stallion</label>' + calcFilterHtml('stallion') + calcTypeaheadHtml('stallion', calcStallion) + '</div>' +
       '</div>';
-    html += calcRankedHtml('stallion') + calcRankedHtml('mare');
+    html += calcQuick ? '<p class="notes-line">Working out the best partners\u2026</p>' : calcRankedHtml('stallion') + calcRankedHtml('mare');
     html += calcPlanHtml();
-    html += calcSuggestionsHtml();
+    if (!calcQuick) html += calcSuggestionsHtml();
     html += calcMareNoticeHtml() + calcSaleNoticeHtml();
 
     if (!calcMare || !calcStallion || !state.horseInfo[calcMare] || !state.horseInfo[calcStallion]) {
@@ -6252,7 +6253,24 @@
     var el = document.getElementById('calc-time');
     if (el) el.textContent = calcTime;
   };
+  // Ranking every partner is most of the drawing. So the pairing is drawn first and the lists are added once it is on screen.
+  function fillCalcListsSoon() {
+    calcQuick = true;
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        var start = performance.now();
+        calcQuick = false;
+        render();
+        if (!calcTime) return;
+        calcTime += ' Partner lists added ' + (Math.round((performance.now() - start) / 100) / 10) + ' s later.';
+        var el = document.getElementById('calc-time');
+        if (el) el.textContent = calcTime;
+      }, 120);
+    });
+  }
   function presetCalc(mare, stallion) {
+    fillCalcListsSoon();
+    calcTime = '';
     var have = state.horseInfo || {};
     calcMissing = [mare, stallion].filter(function (l) { return l && !have[l]; });
     if (mare) calcMare = have[mare] ? String(mare) : '';

@@ -318,6 +318,8 @@ The **Mare** and **Stallion** boxes in the Foal Calculator are typeahead boxes: 
 
 Under **My notes → Breeding partners**, add the Horse Reality user names of up to 20 players whose stallions you breed to. Their stallions saved in the ledger are marked **Partner** on the suggestion cards and ranked a little higher, and `#partner` (or `#bp`) in a list filter finds their horses. Horses of theirs you open are saved like any other horse.
 
+If you also use HR Breeding Partners, its **Try in Foal Calculator** button opens the calculator here with that pair picked. Both horses need to have been seen by the ledger first.
+
 ### How each gene shows
 
 - **Dominant, shows with one copy:** Tobiano, Sabino, Agouti (A), White spotting (W20), Champagne, Roan and Silver (silver only on a black-based coat).

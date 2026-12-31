@@ -6241,12 +6241,25 @@
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(function () { pendingY = null; }, 2500);
   };
+  // the calculator with a pair already picked, for HR Breeding Partners; either one may be left empty
+  window.HRLedgerOpenCalc = function (mare, stallion) {
+    if (!state) return;
+    if (mare) calcMare = String(mare);
+    if (stallion) calcStallion = String(stallion);
+    activeTab = 'calc'; herdSub = ''; selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null; pendingConfirm = null;
+    saveUi(); render(); window.scrollTo(0, 0);
+  };
   function openFromHash() {
     var m = /horse=([0-9]+)/.exec(location.hash || '');
     // the address is cleaned once it has been acted on: a refresh keeps you where you are instead of reopening that horse
     function consumeHash() { restoredView = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
     if (m) { consumeHash(); window.HRLedgerOpenProfile(m[1]); return; }
     var t = /tab=(\w+)/.exec(location.hash || '');
+    if (t && t[1] === 'calc') {
+      var pick = function (key) { return (new RegExp('[#&]' + key + '=([0-9]+)').exec(location.hash) || [])[1] || ''; };
+      var mare = pick('mare'), stallion = pick('stallion');
+      if (mare || stallion) { consumeHash(); window.HRLedgerOpenCalc(mare, stallion); return; }
+    }
     var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table', 'analytics', 'calc', 'settings', 'bank'];
     if (t && tabs.indexOf(t[1]) > -1) {
       activeTab = t[1]; herdSub = '';

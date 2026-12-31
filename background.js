@@ -71,6 +71,11 @@ chrome.action.onClicked.addListener(function () { openDashboard(); });
 // done here instead — the background service worker gets an unrestricted
 // fetch for any host covered by host_permissions.
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+  if (msg && msg.type === 'HR_OPEN_CALC') {
+    var num = function (v) { return String(v || '').replace(/[^0-9]/g, ''); };
+    openDashboardHash('tab=calc&mare=' + num(msg.mare) + '&stallion=' + num(msg.stallion));
+    return false;
+  }
   if (msg && msg.type === 'HR_OPEN_PROFILE') {
     openDashboard(String(msg.life || '').replace(/[^0-9]/g, ''));
     sendResponse({ ok: true });
@@ -179,13 +184,16 @@ function openCommand(cmd) {
   openDashboardTab(OMNI_TABS[cmd] || '');
 }
 // the dashboard opens on a tab when the address ends in #tab=<name>
-async function openDashboardTab(tab) {
+function openDashboardTab(tab) {
+  return openDashboardHash(tab ? 'tab=' + encodeURIComponent(tab) : '');
+}
+async function openDashboardHash(hash) {
   var url = chrome.runtime.getURL('dashboard.html');
-  var target = tab ? url + '#tab=' + encodeURIComponent(tab) + '&t=' + Date.now() : url;
+  var target = hash ? url + '#' + hash + '&t=' + Date.now() : url;
   try {
     var contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
     var open = contexts.find(function (c) { return c.documentUrl && c.documentUrl.split('#')[0] === url && c.tabId >= 0; });
-    if (open) { await chrome.tabs.update(open.tabId, { active: true, url: target }); await chrome.windows.update(open.windowId, { focused: true }); return; }
+    if (open) { await chrome.tabs.update(open.tabId, hash ? { active: true, url: target } : { active: true }); await chrome.windows.update(open.windowId, { focused: true }); return; }
   } catch (e) { /* open a new tab */ }
   chrome.tabs.create({ url: target });
 }

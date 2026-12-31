@@ -32,6 +32,7 @@
   var suggestLife = null;
   var calcMare = '';
   var calcStallion = '';
+  var calcMissing = [];   // horses another tool asked for that the ledger has not read
   var listFilterText = '';
   var facet = L.facetBlank(); // the clean / predicate / gene filters above the lists, and the "More filters" panel
   var facetAdvOpen = false;
@@ -4021,6 +4022,7 @@
     html += '<div class="section-head"><h2>Foal Calculator</h2><button type="button" class="btn btn-sm" data-action="calc-refresh" title="Reload the saved horses and recalculate. Your mare and stallion stay selected.">Refresh</button></div>';
     html += pageIntroHtml('Pick a mare and a stallion to see the foal to expect: its scores, colour chances and pedigree. Or pick just one and the partners that suit her or him are ranked.');
     html += '<div class="card" style="padding:12px 16px;margin-bottom:12px;max-width:380px;"><label for="calc-breed" style="font-weight:600;">Breed</label>' + breedSelectHtml('calc-breed', 'calc-breed', calcBreed) + '</div>';
+    html += calcMissingHtml();
     html += breedNoteHtml(breedInForce(calcBreed, calcMare || calcStallion), calcBreed, calcMare || calcStallion);
     html += '<div class="card" style="padding:16px;margin-bottom:16px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));">' +
       '<div class="field"><label for="calc-mare">Mare</label>' + calcFilterHtml('mare') + calcTypeaheadHtml('mare', calcMare) + '</div>' +
@@ -6242,24 +6244,44 @@
     pendingTimer = setTimeout(function () { pendingY = null; }, 2500);
   };
   // the calculator with a pair already picked, for HR Breeding Partners; either one may be left empty
+  function presetCalc(mare, stallion) {
+    var have = state.horseInfo || {};
+    calcMissing = [mare, stallion].filter(function (l) { return l && !have[l]; });
+    if (mare) calcMare = have[mare] ? String(mare) : '';
+    if (stallion) calcStallion = have[stallion] ? String(stallion) : '';
+    activeTab = 'calc'; herdSub = ''; selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null; pendingConfirm = null;
+  }
   window.HRLedgerOpenCalc = function (mare, stallion) {
     if (!state) return;
-    if (mare) calcMare = String(mare);
-    if (stallion) calcStallion = String(stallion);
-    activeTab = 'calc'; herdSub = ''; selectedId = null; selectedMareKey = null; selectedPassportLife = null; suggestLife = null; pendingConfirm = null;
+    presetCalc(mare, stallion);
     saveUi(); render(); window.scrollTo(0, 0);
   };
+  // a pair asked for in the address is picked before the first draw, so the page is drawn once
+  function calcFromHash() {
+    var hash = location.hash || '';
+    var pick = function (key) { return (new RegExp('[#&]' + key + '=([0-9]+)').exec(hash) || [])[1] || ''; };
+    var mare = pick('mare'), stallion = pick('stallion');
+    if (!/tab=calc/.test(hash) || !(mare || stallion)) return false;
+    restoredView = null;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    presetCalc(mare, stallion);
+    saveUi();
+    return true;
+  }
+  function calcMissingHtml() {
+    var left = calcMissing.filter(function (l) { return !(state.horseInfo || {})[l]; });
+    if (!left.length) return '';
+    return '<div class="card" style="padding:12px 16px;margin-bottom:14px;">The ledger has not read ' + left.map(function (l) {
+      return '<a href="https://v2.horsereality.com/horses/' + L.esc(l) + '/" target="_blank" rel="noopener">horse #' + L.esc(l) + '</a>';
+    }).join(' or ') + ' yet. Open the page once, then try the pairing again.</div>';
+  }
   function openFromHash() {
+    if (calcFromHash()) { render(); window.scrollTo(0, 0); return; }
     var m = /horse=([0-9]+)/.exec(location.hash || '');
     // the address is cleaned once it has been acted on: a refresh keeps you where you are instead of reopening that horse
     function consumeHash() { restoredView = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
     if (m) { consumeHash(); window.HRLedgerOpenProfile(m[1]); return; }
     var t = /tab=(\w+)/.exec(location.hash || '');
-    if (t && t[1] === 'calc') {
-      var pick = function (key) { return (new RegExp('[#&]' + key + '=([0-9]+)').exec(location.hash) || [])[1] || ''; };
-      var mare = pick('mare'), stallion = pick('stallion');
-      if (mare || stallion) { consumeHash(); window.HRLedgerOpenCalc(mare, stallion); return; }
-    }
     var tabs = ['stallions', 'mares', 'colts', 'fillies', 'herd', 'retired', 'others', 'table', 'analytics', 'calc', 'settings', 'bank'];
     if (t && tabs.indexOf(t[1]) > -1) {
       activeTab = t[1]; herdSub = '';
@@ -6277,6 +6299,7 @@
     checkRestoredView();
     var scoresChanged = L.refreshBreedTotals(state) + L.dedupeFoals(state) + L.purgeIgnored(state) + L.purgeTrash(state) + L.repairSwappedBreedings(state) + L.mergeFoalCoverings(state) + L.settleCoverings(state);
     checkForUpdate();
+    calcFromHash();
     if (L.adoptOwnedStallions(state) || scoresChanged) { persist(function () { restoreScroll(); openFromHash(); bringInImages(); }); return; }
     recompute();
     render();

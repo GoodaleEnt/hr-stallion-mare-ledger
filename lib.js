@@ -1681,6 +1681,49 @@
     if (!split) return 'goals';
     return sex === 'stallion' ? 'goalsStallion' : sex === 'mare' ? 'goalsMare' : 'goals';
   }
+  var COAT_COLOURS = ['Chestnut', 'Palomino', 'Cremello', 'Bay', 'Buckskin', 'Perlino', 'Black', 'Smokey Black', 'Smokey Cream', 'Red Dun', 'Dun', 'Grulla', 'Grey'];
+  // every choice a colour goal can have: [value, label, group]
+  function colourGoalChoices() {
+    return COAT_COLOURS.map(function (c) { return ['c:' + c, c, 'Coat colour']; })
+      .concat(preferLoci().map(function (l) { return ['g:' + l.id, l.name, 'Has the gene']; }));
+  }
+  function colourGoalList(v) {
+    if (!Array.isArray(v)) return null;
+    var known = colourGoalChoices().map(function (c) { return c[0]; });
+    var out = v.filter(function (x, i) { return known.indexOf(x) > -1 && v.indexOf(x) === i; });
+    return out.length ? out : null;
+  }
+  // the coat a horse's genes give, without patterns and modifiers; '' when too little was tested to say
+  function coatOf(g) {
+    if (g.G && g.G.indexOf('G') > -1) return 'Grey';
+    if (!g.E || (g.E.indexOf('E') > -1 && !g.A)) return '';
+    var core = { E: g.E, CR: g.CR || ['n', 'n'] };
+    if (g.A) core.A = g.A.map(function (a) { return a === 'a' ? 'a' : 'A'; });
+    if (g.D) core.D = g.D;
+    var name = baseColourLabel(core).replace(/ Pseudo Dun$/, '');
+    return copies(core.CR, 'CR') ? name.replace(/ Dun$/, '') : name;
+  }
+  function colourSection(state, life, goals) {
+    var want = goals.colours;
+    if (!want) return { label: 'Colour', state: 'na', text: 'no goal' };
+    var g = horseGenotype(state, life), tested = Object.keys(g).length > 0, coat = coatOf(g);
+    var labels = {};
+    colourGoalChoices().forEach(function (c) { labels[c[0]] = c[1].replace(/ \(.*\)$/, ''); });
+    var yes = [], no = [], unknown = 0;
+    want.forEach(function (w) {
+      var has = null;
+      if (w.indexOf('c:') === 0) has = coat ? coat === w.slice(2) : null;
+      else {
+        var locus = preferLoci().filter(function (l) { return l.id === w.slice(2); })[0];
+        has = !tested ? null : !!g[locus.id] && g[locus.id].indexOf(interestingAllele(locus)) > -1;
+      }
+      if (has === null) unknown++; else (has ? yes : no).push(labels[w]);
+    });
+    var all = goals.colourMode === 'all';
+    if (all ? !no.length && !unknown : yes.length) return { label: 'Colour', state: 'ok', text: yes.join(', ') };
+    if (all ? no.length : !unknown) return { label: 'Colour', state: 'bad', text: (all ? 'missing ' + no.join(', ') : 'not ' + no.join(' or ')) };
+    return { label: 'Colour', state: 'na', text: 'no data yet' };
+  }
   function goalsOf(state, sex) {
     var st = (state && state.settings) || {};
     var raw = st[goalsKeyFor(state, sex)];
@@ -1695,7 +1738,9 @@
       minFert: FERT_RANK[fert] != null ? fert : null,
       minConf: num(g.minConf), minBT: num(g.minBT), minGP: num(g.minGP),
       traitWorst: traitWorst, traitWorstMax: num(g.traitWorstMax),
-      healthWorst: healthWorst, healthWorstMax: num(g.healthWorstMax)
+      healthWorst: healthWorst, healthWorstMax: num(g.healthWorstMax),
+      // colour goals: coat names ('c:Palomino') and genes ('g:TO'); any one of them is enough unless colourMode is 'all'
+      colours: colourGoalList(g.colours), colourMode: g.colourMode === 'all' && colourGoalList(g.colours) ? 'all' : null
     };
   }
   // Goal groups: named goals, usually one or more per breed (settings.goalGroups = { id: { name, breed, goals } }). A horse put in
@@ -1791,11 +1836,11 @@
     if (String((info && info.fertility) || '').toLowerCase().trim() === 'excellent') { fertility.gold = true; fertility.goldText = 'Excellent'; }
     // Fertility can only be tested from age 3: for a younger horse it is not part of the goals
     if (isYoungInfo(info)) fertility = { label: 'Fertility', state: 'na', text: 'tested from age 3', skip: true };
-    return { conf: minSection('Conformation', g.minConf, conf), gp: minSection('Genetic Potential', g.minGP, Number(info.geneticPotential) || 0), bt: minSection('Breed Total', g.minBT, bt), traits: traits, health: health, fertility: fertility };
+    return { colour: colourSection(state, life, g), conf: minSection('Conformation', g.minConf, conf), gp: minSection('Genetic Potential', g.minGP, Number(info.geneticPotential) || 0), bt: minSection('Breed Total', g.minBT, bt), traits: traits, health: health, fertility: fertility };
   }
   function goalCheck(state, life) {
     var s = goalSections(state, life);
-    var list = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (x) { return x.text !== 'no goal' && !x.skip; });
+    var list = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility, s.colour].filter(function (x) { return x.text !== 'no goal' && !x.skip; });
     return {
       active: list.length > 0,
       met: list.length > 0 && list.every(function (x) { return x.state === 'ok'; }),
@@ -1807,7 +1852,7 @@
     var c = goalCheck(state, life);
     if (!c.active) return [];
     var s = c.sections;
-    return [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (x) { return x.state === 'bad' && !x.skip; }).map(function (x) { return x.label; });
+    return [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility, s.colour].filter(function (x) { return x.state === 'bad' && !x.skip; }).map(function (x) { return x.label; });
   }
 
   // How someone else's horse (as HR Breeding Partners holds it) fits your goals: each goal group for its breed, or your
@@ -1817,10 +1862,15 @@
     function filled(o) { return o && typeof o === 'object' && Object.keys(o).length ? o : null; }
     // what your ledger has read of this horse, topped up with what the partner shared
     var info = Object.assign({}, state.horseInfo && state.horseInfo[life]);
-    var shared = { sex: x.sex, breed: x.breed, geneticPotential: x.gp, conformation: x.conformation, confTraits: filled(x.confTraits), health: filled(x.health), fertility: x.fertility, ageMonths: x.ageMonths };
+    var shared = { sex: x.sex, breed: x.breed, geneticPotential: x.gp, conformation: x.conformation, confTraits: filled(x.confTraits), health: filled(x.health), fertility: x.fertility, ageMonths: x.ageMonths, testedColours: x.colours };
     Object.keys(shared).forEach(function (k) { if (shared[k] !== undefined && shared[k] !== null && shared[k] !== '') info[k] = shared[k]; });
     var meta = Object.assign({}, state.horseMeta && state.horseMeta[life]);
     meta.confBest = Math.max(Number(meta.confBest) || 0, Number(x.conf) || 0);
+    // genes they entered by hand arrive as 'STY STY/n, FL f/f'
+    if (x.hidden) {
+      meta.genes = Object.assign({}, meta.genes);
+      String(x.hidden).split(', ').forEach(function (part) { var p = part.split(' '); if (p.length === 2) meta.genes[p[0]] = p[1]; });
+    }
     var temp = { settings: state.settings || {}, horseInfo: {}, horseMeta: {} };
     temp.horseInfo[life] = info;
     temp.horseMeta[life] = meta;
@@ -1834,7 +1884,7 @@
     if (!forBreed) sets.unshift({ name: '', goals: goalsOf(state, info.sex) });
     return sets.map(function (set) {
       var s = goalSectionsWith(temp, life, set.goals);
-      var list = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (y) { return y.text !== 'no goal' && !y.skip; });
+      var list = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility, s.colour].filter(function (y) { return y.text !== 'no goal' && !y.skip; });
       var ok = list.filter(function (y) { return y.state === 'ok'; }).length;
       var missed = list.filter(function (y) { return y.state === 'bad'; }).map(function (y) { return y.label; });
       return { name: set.name, total: list.length, met: ok, missed: missed, unknown: list.length - ok - missed.length };
@@ -3407,7 +3457,7 @@
     var tc = traitCounts(info);
     var tsec = sec.traits.text !== 'no goal' ? sec.traits : (sec.need && sec.need.text !== 'no goal' ? sec.need : null);
     if (tsec) chip('Traits', tc ? (tc.VG + tc.GP + tc.G) + ' good+' + (tc.BA ? ', ' + tc.BA + ' BA' : '') : '?', tsec);
-    var judged = [sec.gp, sec.conf, sec.bt, sec.traits, sec.health, sec.fertility, sec.need].filter(function (x) { return x && x.text !== 'no goal' && !x.skip; });
+    var judged = [sec.gp, sec.conf, sec.bt, sec.traits, sec.health, sec.fertility, sec.colour, sec.need].filter(function (x) { return x && x.text !== 'no goal' && !x.skip; });
     var bad = judged.filter(function (x) { return x.state === 'bad'; }), unknown = judged.filter(function (x) { return x.state === 'na'; });
     var overPrice = !!(crit.maxPrice && market.asking && market.asking > crit.maxPrice);
     var pass = judged.length > 0 && !bad.length && !unknown.length && !overPrice;
@@ -3529,7 +3579,7 @@
     if (tsec) chip('Traits', tc ? (tc.VG + tc.GP + tc.G) + ' good+' + (tc.BA ? ', ' + tc.BA + ' BA' : '') : '?', tsec);
     var fert = String(info.fertility || '').trim();
     if (fert) chip('Fert', fert, sec.fertility);
-    var judged = [sec.gp, sec.conf, sec.bt, sec.traits, sec.health, sec.fertility, sec.need].filter(function (x) { return x && x.text !== 'no goal' && !x.skip; });
+    var judged = [sec.gp, sec.conf, sec.bt, sec.traits, sec.health, sec.fertility, sec.colour, sec.need].filter(function (x) { return x && x.text !== 'no goal' && !x.skip; });
     var bad = judged.filter(function (x) { return x.state === 'bad'; });
     // your free adult mares of this breed, and what a foal by him would be against a foal by your own best stallion
     var LM = learnedModel(state), me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
@@ -4343,7 +4393,7 @@
     var buying = !!me && String(info.ownerName || '').trim().toLowerCase() !== me && !!String(info.ownerName || '').trim();
     var crit = buying ? buyCriteriaOf(state, info.breed, info.sex) : null;
     var sec = buying && crit.any ? purchaseSections(state, life, crit) : goalSections(state, life), misses = [], criteria = 0;
-    var secList = [sec.conf, sec.gp, sec.bt, sec.traits, sec.health, sec.fertility];
+    var secList = [sec.conf, sec.gp, sec.bt, sec.traits, sec.health, sec.fertility, sec.colour];
     if (sec.need) secList.push(sec.need);
     secList.forEach(function (x) {
       if (x.text === 'no goal') return;
@@ -6070,8 +6120,8 @@
       if (!c.active) return;
       if (c.met) { goalHits.push({ name: h.info.name || ('#' + h.lifeNumber), life: h.lifeNumber }); return; }
       var s = c.sections;
-      var bad = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (x) { return x.state === 'bad'; });
-      var unknown = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility].filter(function (x) { return x.state === 'na' && x.text === 'no data yet'; });
+      var bad = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility, s.colour].filter(function (x) { return x.state === 'bad'; });
+      var unknown = [s.conf, s.gp, s.bt, s.traits, s.health, s.fertility, s.colour].filter(function (x) { return x.state === 'na' && x.text === 'no data yet'; });
       if (bad.length === 1 && !unknown.length) nearMiss.push({ name: h.info.name || ('#' + h.lifeNumber), life: h.lifeNumber, missing: bad[0].label, detail: bad[0].text, why: bad[0].label + ' ' + bad[0].text });
     });
     if (nearMiss.length) tips.push({ level: 'tip', text: nearMiss.length + ' horse' + (nearMiss.length === 1 ? ' misses' : 's miss') + ' your goals by only one box: ' + nearMiss.slice(0, 5).map(function (n) { return n.name + ' (' + n.why + ')'; }).join('; ') + '.' });
@@ -6325,6 +6375,7 @@
     helpCall: helpCall,
     helpCheck: helpCheck,
     partnerFit: partnerFit,
+    colourGoalChoices: colourGoalChoices,
     settingsExport: settingsExport,
     settingsParse: settingsParse,
     settingsMerge: settingsMerge,

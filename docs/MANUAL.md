@@ -252,6 +252,8 @@ The **Bank** tab shows your balance and savings, income and spending by category
 - **Mark For Sale:** each Sell ideas row has a button that sets the horse's status to For Sale.
 - **Backup reminder:** if you haven't exported a backup for 30 days, a bar at the top offers to export one (or to remind you in a week).
 
+**Colour goals:** under your highlight goals, press **Add a colour** and pick coat colours (such as Buckskin) or colour genes (such as Tobiano). Choose whether any one is enough or a horse needs all of them. A horse with no colour test or genes entered shows as not known.
+
 ## Separate goals for mares and stallions
 
 In **Highlight goals**, tick **Separate goals for mares & fillies and for stallions & colts** if the two should have different goals. Two buttons then appear: **Mares & fillies** and **Stallions & colts**. Click one to edit that set; a line under them says which set you are editing. Each horse's goal boxes, the "fit your goals" counts, the outlines, Analytics and the goal suggestions then use the goals for its own sex. The foal partner suggestions count a foal as fitting if it would fit either set. Un-tick the box to go back to one set for everyone; your two sets are kept if you tick it again. Saved goal sets keep the whole arrangement.

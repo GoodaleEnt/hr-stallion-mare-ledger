@@ -4480,14 +4480,14 @@
       if (sec.gold) text = sec.label === 'Health' ? sec.goldText + (hasGoal ? ' \u00b7 ' + sec.text : '') : (hasGoal ? sec.text : sec.goldText);
       return '<div class="goal-sec ' + (sec.gold ? 'gold' : sec.state) + '" title="' + L.esc(sec.label + ': ' + text) + '"><span class="gl">' + L.esc(sec.label) + '</span>' + L.esc(text) + '</div>';
     }
-    return '<div class="goal-strip">' + box(c.sections.conf) + box(c.sections.gp) + box(c.sections.bt) + box(c.sections.traits) + box(c.sections.health) + box(c.sections.fertility) + '</div>';
+    return '<div class="goal-strip">' + box(c.sections.conf) + box(c.sections.gp) + box(c.sections.bt) + box(c.sections.traits) + box(c.sections.health) + box(c.sections.fertility) + (c.sections.colour.text === 'no goal' ? '' : box(c.sections.colour)) + '</div>';
   }
   // On a list card: one line saying how the horse stands against your goals, then its three main numbers. The full
   // boxes, with every limit, are on the horse's own page.
   function cardScoresHtml(life) {
     var c = L.goalCheck(state, life);
     if (!c.active) return '';
-    var keys = ['conf', 'gp', 'bt', 'traits', 'health', 'fertility'];
+    var keys = ['conf', 'gp', 'bt', 'traits', 'health', 'fertility', 'colour'];
     var misses = keys.filter(function (k) { return c.sections[k].state === 'bad' && !c.sections[k].gold; }).map(function (k) { return c.sections[k]; });
     var line = misses.length
       ? '<div class="card-goal miss" title="' + L.esc(misses.map(function (m) { return m.label + ': ' + m.text; }).join('\n')) + '">Below goal: ' + L.esc(misses.map(function (m) { return m.label.toLowerCase(); }).join(', ')) + '</div>'
@@ -5077,6 +5077,42 @@
     }
     return html + '</div>';
   }
+  function colourGoalsHtml(g) {
+    var choices = L.colourGoalChoices(), chosen = g.colours || [], groups = {};
+    choices.forEach(function (c) { if (chosen.indexOf(c[0]) === -1) (groups[c[2]] = groups[c[2]] || []).push(c); });
+    var label = function (v) { var c = choices.filter(function (x) { return x[0] === v; })[0]; return c ? (v.indexOf('g:') === 0 ? 'Gene: ' : '') + c[1] : v; };
+    return '<p class="notes-line" style="margin:10px 0 0;"><strong>Colour</strong> \u2014 the coat colours or colour genes you are breeding for.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;">' +
+      chosen.map(function (v) { return '<button type="button" class="btn btn-sm" data-action="goal-colour-del" data-value="' + L.esc(v) + '" title="Remove">' + L.esc(label(v)) + ' \u2715</button>'; }).join('') +
+      '<select data-action="goal-colour-add" aria-label="Add a colour you want"><option value="">' + (chosen.length ? '+ Add another\u2026' : 'Add a colour\u2026') + '</option>' +
+      Object.keys(groups).map(function (name) { return '<optgroup label="' + name + '">' + groups[name].map(function (c) { return '<option value="' + L.esc(c[0]) + '">' + L.esc(c[1]) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>' +
+      (chosen.length > 1 ? '<select data-action="goal-colour-mode" aria-label="How many of these a horse needs"><option value="">Any one of these is enough</option><option value="all"' + (g.colourMode === 'all' ? ' selected' : '') + '>It needs all of these</option></select>' : '') +
+      '</div>';
+  }
+  // writes one goal where the panel is editing: the chosen group, or the general goals
+  function setGoalField(field, value) {
+    var group = L.goalGroups(state)[goalsEditGroup];
+    if (group) {
+      var all = Object.assign({}, state.settings.goalGroups), one = Object.assign({}, group);
+      one.goals = Object.assign({}, one.goals);
+      one.goals[field] = value;
+      all[goalsEditGroup] = one;
+      state.settings.goalGroups = all;
+    } else {
+      var key = L.goalsKeyFor(state, state.settings.goalsSplit ? goalsEdit : undefined);
+      var goals = Object.assign({}, state.settings[key] || state.settings.goals);
+      goals[field] = value;
+      state.settings[key] = goals;
+      state.settings.goalsUpdatedAt = Date.now();
+    }
+    goalsOpen = true;
+    persist();
+  }
+  function goalColours() {
+    var group = L.goalGroups(state)[goalsEditGroup];
+    var g = group ? L.normalizeGoals(group.goals || {}) : L.goalsOf(state, state.settings.goalsSplit ? goalsEdit : undefined);
+    return g.colours || [];
+  }
   function goalsPanelHtml() {
     var splitOn = !!state.settings.goalsSplit;
     var group = L.goalGroups(state)[goalsEditGroup];
@@ -5118,7 +5154,7 @@
         selectField('Worst health rating accepted', 'healthWorst', [['', 'no limit'], ['good', 'Good'], ['average', 'Average'], ['fair', 'Fair'], ['poor', 'Poor']]) +
         selectField('How many at that rating (of 5)', 'healthWorstMax', [['', 'none (0)'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']]) +
         selectField('Min fertility', 'minFert', [['', 'no limit'], ['poor', 'Poor'], ['fair', 'Fair'], ['average', 'Average'], ['good', 'Good'], ['excellent', 'Excellent']]) +
-      '</div>' + (group ? '' : goalAdviceHtml() + goalSetsHtml()) + '</details>';
+      '</div>' + colourGoalsHtml(g) + (group ? '' : goalAdviceHtml() + goalSetsHtml()) + '</details>';
   }
 
   // ---------- health & fertility (read from the horse's Health box) ----------
@@ -5726,6 +5762,7 @@
         });
       }
       else if (action === 'bulk-group') { bulkGroupApply(); }
+      else if (action === 'goal-colour-del') { var gone = t.getAttribute('data-value'); setGoalField('colours', goalColours().filter(function (v) { return v !== gone; })); }
       else if (action === 'goalset-save') {
         var gsn = (document.getElementById('goalset-name').value || '').trim();
         if (!gsn) { document.getElementById('goalset-name').focus(); return; }
@@ -6503,6 +6540,8 @@
         state.settings.autoDeleteRetired = t.checked;
         persist();
       }
+      else if (action === 'goal-colour-add') { if (t.value) setGoalField('colours', goalColours().concat([t.value])); }
+      else if (action === 'goal-colour-mode') { setGoalField('colourMode', t.value); }
       else if (action === 'horse-goal-group') { setGoalGroup(t.getAttribute('data-life'), t.value); persist(); }
       else if (action === 'update-goal' && L.goalGroups(state)[goalsEditGroup]) {
         var ugs = Object.assign({}, state.settings.goalGroups), ug = Object.assign({}, ugs[goalsEditGroup]);

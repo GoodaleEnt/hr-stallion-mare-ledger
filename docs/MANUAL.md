@@ -346,6 +346,10 @@ In Chrome's address bar type **hrl**, press **Tab**, then a horse's name or life
 - **When a word means two things:** the ledger's own words come first, so **hrl settings** opens the ledger's Settings tab. The game's account settings are **hrl account** (also **hrl settings billing**, **settings noti** and **settings blocked**). A horse whose name starts like a command is still reached by typing its name in full or choosing it from the list.
 - **hrl commands** opens a page listing every command with a search box and an Open link for each; it is also linked from **Settings → On Horse Reality → Address-bar commands**.
 
+**When a foal is due.** Open Horse Reality's *Foal Calendar* and each foal's due time shows in your own time, there and in *Foals due* on the Mares tab.
+
+**Clean-pedigree suggestions.** With a *Horses to limit* list, a mare's suggested stallions are split into clean pedigrees and the rest.
+
 ## Pictures
 
 The ledger saves a **link** to each horse's picture, not a copy of it, and your browser loads the picture from Horse Reality when the ledger shows it. This takes almost no space, but a picture needs an internet connection, and one that Horse Reality removes will no longer show. Pictures saved as copies by older versions are kept, under their own storage keys that Horse Reality pages never load, until that horse's page gives a newer picture, and **Backup** includes them. In the stud book, **Copy picture**, **Save picture** and the pictures in **Save as web page** need the Chrome extension.

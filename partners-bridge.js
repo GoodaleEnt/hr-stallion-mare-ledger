@@ -37,8 +37,14 @@
     document.dispatchEvent(new CustomEvent('hrbp-calc-reply', { detail: JSON.stringify({ missing: [] }) }));
     if (window.HRMobileOverlay && window.HRLedgerOpenCalc) {
       // pick first, then show: the hidden ledger then draws the calculator only, not the page you were last on as well
+      var start = performance.now();
       window.HRLedgerOpenCalc(mare, stallion);
       window.HRMobileOverlay.show();
+      var drawn = performance.now();
+      // the frame after the drawing is when it appears on screen
+      requestAnimationFrame(function () {
+        setTimeout(function () { if (window.HRLedgerShowTime) window.HRLedgerShowTime(drawn - start, performance.now() - drawn); }, 0);
+      });
     } else {
       chrome.runtime.sendMessage({ type: 'HR_OPEN_CALC', mare: mare, stallion: stallion });
     }

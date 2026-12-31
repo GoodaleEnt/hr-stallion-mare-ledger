@@ -32,6 +32,7 @@
   var suggestLife = null;
   var calcMare = '';
   var calcStallion = '';
+  var calcTime = '';   // how long the last opening from HR Breeding Partners took
   var calcMissing = [];   // horses another tool asked for that the ledger has not read
   var listFilterText = '';
   var facet = L.facetBlank(); // the clean / predicate / gene filters above the lists, and the "More filters" panel
@@ -4022,6 +4023,7 @@
     html += '<div class="section-head"><h2>Foal Calculator</h2><button type="button" class="btn btn-sm" data-action="calc-refresh" title="Reload the saved horses and recalculate. Your mare and stallion stay selected.">Refresh</button></div>';
     html += pageIntroHtml('Pick a mare and a stallion to see the foal to expect: its scores, colour chances and pedigree. Or pick just one and the partners that suit her or him are ranked.');
     html += '<div class="card" style="padding:12px 16px;margin-bottom:12px;max-width:380px;"><label for="calc-breed" style="font-weight:600;">Breed</label>' + breedSelectHtml('calc-breed', 'calc-breed', calcBreed) + '</div>';
+    html += '<p class="notes-line" id="calc-time" style="margin:0 0 8px;">' + L.esc(calcTime) + '</p>';
     html += calcMissingHtml();
     html += breedNoteHtml(breedInForce(calcBreed, calcMare || calcStallion), calcBreed, calcMare || calcStallion);
     html += '<div class="card" style="padding:16px;margin-bottom:16px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));">' +
@@ -6244,6 +6246,12 @@
     pendingTimer = setTimeout(function () { pendingY = null; }, 2500);
   };
   // the calculator with a pair already picked, for HR Breeding Partners; either one may be left empty
+  window.HRLedgerShowTime = function (drawMs, showMs) {
+    var s = function (ms) { return (Math.round(ms / 100) / 10) + ' s'; };
+    calcTime = 'Opened in ' + s(drawMs + showMs) + ' (drawing ' + s(drawMs) + ', putting it on screen ' + s(showMs) + ').';
+    var el = document.getElementById('calc-time');
+    if (el) el.textContent = calcTime;
+  };
   function presetCalc(mare, stallion) {
     var have = state.horseInfo || {};
     calcMissing = [mare, stallion].filter(function (l) { return l && !have[l]; });

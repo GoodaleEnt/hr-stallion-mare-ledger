@@ -3003,6 +3003,8 @@
     if (!threads) html += '<p class="notes-line">Loading\u2026</p>';
     else if (!threads.length) html += '<p class="notes-line">No messages yet.</p>';
     else html += threads.map(function (t) { return helpThreadHtml(t, owner); }).join('');
+    // only shown to the owner; the key is what actually protects the inbox
+    if (!owner && (state.settings.myUsername || '').trim().toLowerCase() !== 'nemoriamini') return html + '</div>';
     html += '<details class="an-card" style="margin-top:14px;"><summary>I run this ledger</summary>';
     if (owner) html += '<p class="notes-line">The owner key is saved on this device.</p><button type="button" class="btn btn-sm btn-ghost" data-action="help-owner-forget">Remove the key from this device</button>';
     else html += '<p class="notes-line">Only for Nemoriamini.</p><input type="password" class="help-input" data-help="owner" aria-label="Owner key" placeholder="Owner key" autocomplete="off" value="' + L.esc(helpUi.drafts.owner || '') + '"> <button type="button" class="btn btn-sm" data-action="help-owner-save">Save</button>';

@@ -96,4 +96,4 @@ MIT
 
 ## Help
 
-Questions or stuck? Message **nemoriamini** on Discord.
+Questions or stuck? Message [**nemoriamini**](https://discord.com/users/212024698119127050) on Discord.

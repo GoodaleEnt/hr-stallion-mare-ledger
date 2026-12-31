@@ -964,7 +964,7 @@ Everything lives in `chrome.storage.local` inside your own browser profile and n
 
 ## Troubleshooting
 
-Still stuck? Message **nemoriamini** on Discord.
+Still stuck? Message [**nemoriamini**](https://discord.com/users/212024698119127050) on Discord.
 
 - **The Foal Calculator is slow to open from HR Breeding Partners.** In the userscript versions, a line at the top of the calculator says how long it took; send that line with your message.
 

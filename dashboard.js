@@ -663,7 +663,7 @@
     }
     html += '</div>';
     var version = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '';
-    html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a> \u00b7 Need help? Message <b style="user-select:all">nemoriamini</b> on Discord</p>';
+    html += '<p class="notes-line" style="margin:14px 0 0;">HR Stallion &amp; Mare Ledger ' + (version ? 'v' + L.esc(version) : '') + ' \u00b7 <a href="manual.html" target="_blank" rel="noopener">User manual</a> \u00b7 Need help? Message <a href="https://discord.com/users/212024698119127050" target="_blank" rel="noopener"><b>nemoriamini</b></a> on Discord</p>';
     html += '<p class="notes-line" style="margin:4px 0 0;">' + L.esc(versionSince()) + '</p>';
     return html;
   }
@@ -2997,7 +2997,8 @@
         '<label style="display:block;margin-bottom:6px;">It is <select class="help-kind">' + Object.keys(HELP_KINDS).map(function (k) { return '<option value="' + k + '"' + (k === helpUi.kind ? ' selected' : '') + '>' + (k === 'other' ? 'something else' : 'a ' + k) + '</option>'; }).join('') + '</select></label>' +
         helpBox('new', 'Your message', 'What happened, or what would you like?') +
         '<p class="notes-line" style="margin:4px 0 8px;">Sends what you write, your Horse Reality username and the ledger version. Nothing else from your ledger. Answers show up here, on this device.</p>' +
-        '<button type="button" class="btn btn-sm btn-primary" data-action="help-send" data-id="new">' + (helpUi.busy ? 'Sending\u2026' : 'Send') + '</button></div>';
+        '<button type="button" class="btn btn-sm btn-primary" data-action="help-send" data-id="new">' + (helpUi.busy ? 'Sending\u2026' : 'Send') + '</button>' +
+        '<p class="notes-line" style="margin:8px 0 0;">Or message <a href="https://discord.com/users/212024698119127050" target="_blank" rel="noopener">nemoriamini</a> on Discord.</p></div>';
     }
     html += '<div class="section-head"><h2>' + (owner ? 'Messages to you' : 'Your messages') + '</h2> <button type="button" class="btn btn-sm" data-action="help-refresh">Check again</button></div>';
     if (!threads) html += '<p class="notes-line">Loading\u2026</p>';

@@ -225,20 +225,25 @@
     });
     return n;
   }
-  function findReviewCandidates(state, minDays) {
+  // Coverings are counted on Horse Reality's clock, not this device's. With the time of covering saved, a day is 24 hours
+  // from it. With only a date (a Horse Reality date), she may have been covered as late as midnight there, so count from then.
+  function findReviewCandidates(state, minDays, now) {
     var out = [];
+    now = now || Date.now();
+    var today = serverParts(now), todayDay = Date.UTC(today.y, today.m, today.d);
     (state.stallions || []).forEach(function (s) {
       var list = (state.breedings && state.breedings[s.id]) || [];
       list.forEach(function (b) {
         if (b.status !== 'Pending' || !b.date) return;
-        var age = daysSince(b.date);
-        if (age == null || age < minDays) return;
+        var p = String(b.date).split('-').map(Number), at = b.coveredAt || (p.length === 3 ? serverToUtc(p[0], p[1] - 1, p[2], 1440) : NaN);
+        if (!isFinite(at) || now - at < minDays * 86400000) return;
         if (coveringSuperseded(state, b)) return;
         var hasFoal = list.some(function (other) {
           return other !== b && other.mareLifeNumber && other.mareLifeNumber === b.mareLifeNumber && other.status === 'Foal Born';
         });
         if (hasFoal) return;
-        out.push({ stallionId: s.id, stallionName: s.name, breeding: b, days: Math.floor(age) });
+        var cv = b.coveredAt ? serverParts(b.coveredAt) : null, coveredDay = cv ? Date.UTC(cv.y, cv.m, cv.d) : Date.UTC(p[0], p[1] - 1, p[2]);
+        out.push({ stallionId: s.id, stallionName: s.name, breeding: b, days: Math.round((todayDay - coveredDay) / 86400000) });
       });
     });
     return out;

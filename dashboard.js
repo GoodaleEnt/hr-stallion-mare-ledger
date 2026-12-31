@@ -990,7 +990,7 @@
     candidates.sort(function (a, b) { return b.days - a.days; });
     var html = '<div class="empty" style="border-color:#d97706;text-align:left;margin-bottom:16px;">' +
       '<h3 style="color:#d97706;">' + candidates.length + ' covering' + (candidates.length === 1 ? '' : 's') + ' ready to review</h3>' +
-      '<p style="margin-top:0;">Still marked Pending ' + REVIEW_DAYS + '+ days after breeding with no foal recorded yet. Horse Reality announces a failed covering on day 2 and a miscarriage on day 4, but only to the ' +
+      '<p style="margin-top:0;">Still marked Pending ' + REVIEW_DAYS + '+ days after breeding (counted on Horse Reality\u2019s clock) with no foal recorded yet. Horse Reality announces a failed covering on day 2 and a miscarriage on day 4, but only to the ' +
       '<em>mare\'s</em> owner. From day 5 her page says "Due on ..." if she is in foal (the foal then comes 13.5 to 17 days after breeding). Check her page: a covering is only marked Failed on its own when her page, seen on day 5 or later, shows no pregnancy, or when 17 days have passed with no foal.</p>';
     html += '<div class="ledger">';
     candidates.forEach(function (c) {

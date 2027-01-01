@@ -3,6 +3,9 @@
 <!-- Add a "## version" section with every version bump. RealmKeeper posts it to Discord.
      Lines starting "Private:" are not posted, but this file is public on GitHub. -->
 
+## 1.42.7
+- The Help tab has a link to join the HR Stable Works Discord.
+
 ## 1.42.6
 - Your tagline preset is kept as "Stats tagline".
 - The manuals now describe the totals in the horse page's header.

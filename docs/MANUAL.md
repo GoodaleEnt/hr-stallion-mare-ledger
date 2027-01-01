@@ -224,6 +224,8 @@ The ledger opens on the **Today** tab. A button or link for a particular horse o
 
 ## Help and messages
 
+You can also join the [HR Stable Works Discord](https://discord.gg/KdvEMcT253) to chat, get help and suggest features. The link is at the top of the Help tab.
+
 1. Open the **Help** tab.
 2. Choose **a problem**, **a suggestion** or **something else**, write your message and press **Send**.
 3. When there is an answer, the Help tab shows **(1 new)**, Today says you have a new message, and the number on the Ledger button or toolbar icon goes up. The ledger looks about every 10 minutes while you are using it.

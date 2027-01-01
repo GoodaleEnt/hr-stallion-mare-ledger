@@ -2989,7 +2989,8 @@
   function renderHelp() {
     if (!helpUi.threads) helpLoad();
     var owner = !!(helpUi.keys && helpUi.keys.owner), threads = helpUi.threads;
-    var html = topHeaderHtml() + '<div class="section-head"><h2>Help &amp; messages</h2></div>';
+    var html = topHeaderHtml() + '<div class="section-head"><h2>Help &amp; messages</h2></div>' +
+      '<div class="card" style="padding:10px 14px;margin:0 0 14px;">Chat, get help and suggest features on the <a href="https://discord.gg/KdvEMcT253" target="_blank" rel="noopener">HR Stable Works Discord</a>.</div>';
     if (helpUi.error) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;border-color:var(--danger);">' + L.esc(helpUi.error) + '</div>';
     else if (helpUi.sent) html += '<div class="card" style="padding:10px 14px;margin:0 0 14px;">' + L.esc(helpUi.sent) + '</div>';
     if (!owner) {

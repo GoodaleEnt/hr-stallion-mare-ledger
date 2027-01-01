@@ -3059,6 +3059,72 @@
   // the "Latest 25 competition results" block on one of your horse's Stats tab: each line is judged against the highest and lowest
   // score the ledger has recorded for the horse in that discipline (and the lines listed here, in case they are not saved yet):
   // blue matches the highest, gold the lowest
+  // The Conformation panel's header on a horse page carries the totals, e.g. "Conformation - 1G 5A 6BA" with "581GP" at the right,
+  // unless the page (or HR Tools) already says so. Good+ comes from what the ledger has saved: the page's table says plain Good.
+  function paintConfHeader() {
+    var id = parseHorseIdFromUrl();
+    if (!id) return;
+    var heads = [];
+    (function visit(root) {
+      var all = root.querySelectorAll('*');
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i];
+        if (el.shadowRoot) visit(el.shadowRoot);
+        var t = el.firstChild;
+        if (t && t.nodeType === 3 && t.textContent.trim() === 'Conformation') heads.push(el);
+      }
+    })(document);
+    heads.forEach(function (head) {
+      // the panel is the nearest box around the header that holds the trait table
+      var box = head.parentElement, found = {};
+      for (var up = 0; box && up < 4; up++, box = box.parentElement) {
+        found = {};
+        box.querySelectorAll('*').forEach(function (el) {
+          if (el.children.length) return;
+          var name = (el.textContent || '').trim();
+          if (CONF_TRAIT_NAMES.indexOf(name) === -1) return;
+          var cell = el.nextElementSibling || (el.parentElement && el.parentElement.nextElementSibling);
+          var rating = cell ? (cell.textContent || '').replace(/\s+/g, ' ').trim() : '';
+          if (CONF_RATING_RE.test(rating)) found[name] = rating;
+        });
+        if (Object.keys(found).length >= 8) break;
+      }
+      if (!box || Object.keys(found).length < 8) return;
+      var mine = head.querySelector('[data-hrl-conf]');
+      var others = (head.parentElement === box ? head : head.parentElement).textContent || '';
+      if (!mine && /\d\s*(VG|G\+|BA|G|A)(?![A-Za-z])|\d\s*GP/.test(others)) return;
+      HRStorage.peekState(function (state) {
+        var info = (state.horseInfo || {})[id] || {}, traits = {};
+        Object.keys(found).forEach(function (k) {
+          var saved = String((info.confTraits || {})[k] || '');
+          traits[k] = /^good$/i.test(found[k]) && /^good\s*\+$/i.test(saved) ? saved : found[k];
+        });
+        var c = HRLib.traitCounts({ confTraits: traits });
+        if (!c) return;
+        var counts = [['VG', 'VG'], ['GP', 'G+'], ['G', 'G'], ['A', 'A'], ['BA', 'BA']]
+          .filter(function (p) { return c[p[0]]; }).map(function (p) { return c[p[0]] + p[1]; }).join(' ');
+        if (!counts) return;
+        var gp = Number(info.geneticPotential) > 0 ? info.geneticPotential + 'GP' : '';
+        var span = head.querySelector('[data-hrl-conf]');
+        if (!span) {
+          span = document.createElement('span');
+          span.setAttribute('data-hrl-conf', '1');
+          head.insertBefore(span, head.firstChild.nextSibling);
+        }
+        var key = counts + '|' + gp;
+        if (span.getAttribute('data-key') === key) return;
+        span.setAttribute('data-key', key);
+        span.textContent = ' - ' + counts;
+        if (gp) {
+          var right = document.createElement('span');
+          right.textContent = gp;
+          right.style.cssText = 'float:right;margin-left:16px;';
+          span.appendChild(right);
+        }
+      });
+    });
+  }
+
   function paintCompetitionStatsRows() {
     var id = parseHorseIdFromUrl();
     if (!id) return;
@@ -5092,6 +5158,7 @@
     paintShowResults();
     paintCompetitionResults();
     paintCompetitionStatsRows();
+    paintConfHeader();
     paintMarketEndTimes();
     injectShortcuts();
     watchShowEntryCare();

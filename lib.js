@@ -3740,13 +3740,17 @@
       { id: 'd-genes', kind: 'name', title: 'Number + genes that show (E¹ A¹ nd1¹)', template: '{id}|{genes}' },
       { id: 'd-colour', kind: 'name', title: 'Number + tested colours', template: '{id}|{colour}' },
       { id: 'd-icons', kind: 'name', title: 'Number + predicate icons + clean pedigree', template: '{id}|{preds}{clean}' },
-      { id: 'd-tagline', kind: 'tagline', title: 'Stats tagline (HRToolkit style)', template: '{tagline}' },
       { id: 'd-private', kind: 'private', title: 'Score range + health', template: '{high}-{low}|{health}' },
       { id: 'd-public', kind: 'public', title: 'Breeding summary', template: 'GP {gp} \u00b7 BT {bt1} \u00b7 top conformation {conf} \u00b7 {counts}' },
       { id: 'd-earned', kind: 'public', title: 'Breeding summary + earnings', template: 'GP {gp} \u00b7 BT {bt1} \u00b7 earned {earned}' }
     ];
   }
-  function presetsOf(state) { var p = state && state.settings && state.settings.presets; return Array.isArray(p) ? p : defaultPresets(); }
+  function presetsOf(state) {
+    var p = state && state.settings && state.settings.presets;
+    if (!Array.isArray(p)) return defaultPresets();
+    // a starter preset that was taken out: dropped from saved lists too, unless it has been changed
+    return p.filter(function (x) { return !(x && x.id === 'd-tagline' && x.title === 'Stats tagline (HRToolkit style)' && x.template === '{tagline}'); });
+  }
   // 1+G|9A|2BA: Good+ is written as a plus before the G, and a count of 0 is left out
   function toolkitCounts(info) {
     var tc = traitCounts(info);

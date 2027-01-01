@@ -3101,8 +3101,8 @@
         });
         var c = HRLib.traitCounts({ confTraits: traits });
         if (!c) return;
-        var counts = [['VG', 'VG'], ['GP', 'G+'], ['G', 'G'], ['A', 'A'], ['BA', 'BA']]
-          .filter(function (p) { return c[p[0]]; }).map(function (p) { return c[p[0]] + p[1]; }).join(' ');
+        var grades = [['VG', 'VG'], ['GP', 'G+'], ['G', 'G'], ['A', 'A'], ['BA', 'BA']].filter(function (p) { return c[p[0]]; });
+        var counts = grades.map(function (p) { return c[p[0]] + p[1]; }).join(' ');
         if (!counts) return;
         var gp = Number(info.geneticPotential) > 0 ? info.geneticPotential + 'GP' : '';
         var span = head.querySelector('[data-hrl-conf]');
@@ -3114,7 +3114,15 @@
         var key = counts + '|' + gp;
         if (span.getAttribute('data-key') === key) return;
         span.setAttribute('data-key', key);
-        span.textContent = ' - ' + counts;
+        span.textContent = ' -';
+        // each total in the ledger's colour for that grade
+        grades.forEach(function (p) {
+          var part = document.createElement('span');
+          part.textContent = c[p[0]] + p[1];
+          part.style.color = HRLib.gradeColour(p[1]);
+          span.appendChild(document.createTextNode(' '));
+          span.appendChild(part);
+        });
         if (gp) {
           var right = document.createElement('span');
           right.textContent = gp;

@@ -282,18 +282,26 @@ The **Purchase criteria** panel (on the Settings tab, under My notes) is where y
 
 ## Ranch page cards: keep or sell, and the best stallion
 
-On your **ranch (estate) page** on Horse Reality, each horse card of yours that is saved in the ledger gets a badge **at the bottom of the card** showing where the horse sits between keeping and selling, compared with the rest of your herd:
+On your **ranch (estate) page** on Horse Reality, each horse card of yours that is saved in the ledger gets a section **at the bottom of the card** showing where the horse sits between keeping and selling, compared with the rest of your herd:
 
 **Breeding suggestions are collapsed.** On a free mare's card the *→ Yours* and *→ Other* stallion suggestions sit behind a **▸ Breeding suggestions** button; click it to open or close that card's suggestions. **Expand all suggestions** and **Close all suggestions** buttons are above and below the horses on the page.
 
+**Enhanced cards.** Tick **Enhanced cards** beside the *HR Ledger sort* box (or in **Settings**, then reload the ranch page) for a different look. It is off until you tick it, and unticking it brings the normal cards back.
+
+- The name has up to two lines, with breed and age under it and a **gender icon** labelled Mare, Filly, Stallion, Colt or Gelding (taken from Horse Reality's own icon).
+- Three tiles: **GP** (genetic potential), **Conf** (top conformation score) and the **discipline** with the horse's best saved competition score, with its current training level (for example *Reining · L10*). With no score yet it shows the discipline trained furthest. A dash means nothing is saved.
+- Your tagline and the horse's COI, then a bar for each of the three condition numbers.
+- Click the **pedigree warning** to see the full list.
+- Buttons along the bottom: pedigree details, open in the ledger, and breeding suggestions (only those that apply to the horse).
+
 **Sorting the ranch page.** A small **HR Ledger sort** box appears above the horses on your ranch page. Choose *Conformation score*, *Conformation stats* (the trait ratings, better first or weaker first), *Breed Total* or *Genetic potential* (each high to low or low to high), *Conformation range*, *Ranged first* or *Keep / sell rank* and the cards reorder using what the ledger has recorded; horses with no value for it go last, and *Site order* puts them back. Your choice is remembered in this browser.
 
-- **Level tag and five pips:** **Top keeper** (dark green, 5 pips), **Keep** (green), **Middle of the herd** (olive), **Consider selling** (amber) or **Sell** (red, 1 pip), with the horse's **rank** in its group (for example 12/60). A selling level also shows the asking price the ledger would use; a mare also shows **in foal** or **covered**; a listed horse shows **For sale**.
+- **Level and five segments:** **Top keeper** (dark green, all 5 filled), **Keep** (green), **Middle of the herd** (olive), **Consider selling** (amber) or **Sell** (red, 1 filled), with the horse's **rank** in its group (for example 12/60). A selling level also shows the asking price the ledger would use; a mare also shows **in foal** or **covered**; a listed horse shows **For sale**.
 - **Who it is ranked against:** the same breed and sex (mares & fillies, or colts & stallions), or all breeds of that sex when fewer than 6 of the breed. A group of fewer than 4 shows "Too few to rank".
-- **How it is ranked:** a blend of Breed Total, conformation and genetic potential (and your **breeder focus**, which counts more), pulled down by missed goals and unwanted genes, lifted by meeting every goal. A miss of under 1% on a number goal outside your focus is not counted. Notes, a proven producer record, a gene you keep, a stallion's failed coverings and a mare never bred adjust it. A keep note, a proven producer or a keep gene makes a horse a **Top keeper** (shown with a ★, and the pips still follow its real rank); a sell note makes it **Sell**; a horse that meets every goal is never lower than Middle.
+- **How it is ranked:** a blend of Breed Total, conformation and genetic potential (and your **breeder focus**, which counts more), pulled down by missed goals and unwanted genes, lifted by meeting every goal. A miss of under 1% on a number goal outside your focus is not counted. Notes, a proven producer record, a gene you keep, a stallion's failed coverings and a mare never bred adjust it. A keep note, a proven producer or a keep gene makes a horse a **Top keeper** (shown with a ★, and the segments still follow its real rank); a sell note makes it **Sell**; a horse that meets every goal is never lower than Middle.
 - For an adult mare free to breed, an arrow and **the stallion the ledger would pick**, with the foal's estimated Breed Total. Stallions are ranked on the foal's **expected conformation score, genetic potential and conformation stats** (not on Breed Total, which depends on how the foal does in conformation shows); the same ranking is used in the Foal Calculator's partner suggestions and the **Pairing ideas** list on the Analytics tab. A breeder focus counts the matching measure more. The card shows **Yours** (your best stallion) and **Other** (the best-crossing stallion of another player that is saved in the ledger, with his fee, or "no fee saved" when you have not seen one). Hover for your top 5 and the other players' top 5 and why. The **Breeding suggestions** page shows the same two lists. A stallion of another player with no stud fee saved is still offered but marked, because he may not be at stud.
 
-Hover the badge for the rank and every reason. Cards for horses not yet saved in the ledger (open their page once) show nothing. A checkbox in **My notes** turns it off.
+Hover the section for the rank and every reason. The cards are kept the same height, with the three condition numbers level. Cards for horses not yet saved in the ledger (open their page once) show nothing. A checkbox in **My notes** turns it off.
 
 ## Tags, partners and other tools
 
@@ -317,7 +325,7 @@ In the horse's own page header, **Top confo**, **Low confo** and, once the range
 
 ![The tags in a horse's page header: Top confo, Low confo and Ranged](images/12-ranged-profile.png)
 
-On your ranch page, a blue **◆ Ranged** pill under the keep/sell badge (an illustration of the card; your own horses' pictures show as usual):
+On your ranch page, a blue **◆ Ranged** tag under the keep/sell segments (an illustration of the card; your own horses' pictures show as usual):
 
 ![The Ranged pill on a ranch page card](images/13-ranged-ranch-card.png)
 
@@ -502,7 +510,7 @@ Everything you set up is on one tab, **⚙ Settings**, at the end of the tab bar
 
 The side panel does not show Settings; its **Full view** button opens the ledger in a tab.
 
-**Stars on pictures.** In Settings, *Stars on pictures* has three limits, each chosen from a list (or Off). A **gold star** appears in the top-left corner of a horse's picture when its conformation stats (the trait ratings, like the 2G 8A 2BA on its card) have nothing lower than the rating you choose: *Average* (no Below average trait), *Good*, *Good+* or *Very good*. A **teal star marked GP** appears when its genetic potential is at or above the *Genetic potential at least* limit, and a **violet star marked BT** when its Breed Total reaches *Breed Total at least*. Stars show on the cards and profile in the ledger and on the cards of your ranch page; hover one for the numbers.
+**Stars on pictures.** In Settings, *Stars on pictures* has three limits, each chosen from a list (or Off). A **gold star** appears in the top-left corner of a horse's picture when its conformation stats (the trait ratings, like the 2G 8A 2BA on its card) have nothing lower than the rating you choose: *Average* (no Below average trait), *Good*, *Good+* or *Very good*. A **teal star marked GP** appears when its genetic potential is at or above the *Genetic potential at least* limit, and a **violet star marked BT** when its Breed Total reaches *Breed Total at least*. Stars show on the cards and profile in the ledger and on the cards of your ranch page; hover one for the numbers. On your ranch page cards they show as small square badges: a gold star, **GP** and **BT**.
 
 ## Conformation stats and genetic potential on a profile
 
@@ -820,7 +828,7 @@ Once the list has at least one horse on it, every stallion and every mare is che
 - **Red, with each listed horse's name and how many times it appears**, for example *Caesar ×2*, when he carries any of them (*+2 more* when there are more than two; hover for the full list and how many ancestors are not traced back yet).
 - **Green, *Clean pedigree***, when none of the listed horses is in his pedigree. It reads *Clean pedigree (so far)* while some ancestors have not been looked at yet, because one of your listed horses could still be behind them.
 
-The pill shows in three places: on **each stallion's page and card in the ledger** (a tag, plus a **Horses to limit** panel on the stallion's page that lists each listed horse, how many times it appears, and which generation and line it came down), on **his own page on Horse Reality** (on its own line under the *Stud or semen* and *Open in Ledger* pills; click it to open him in the ledger), and on **his card on a Horse Reality ranch page** (at the bottom of the card, above the ledger's keep/sell block; it follows the *Show Keep / Sell … on my ranch page* checkbox). Mares get exactly the same: the tag on each mare's card (My Mares, Fillies and Colts too) and on her page in the ledger, a **Horses to limit** panel on her page that says *her pedigree*, and the pill on her own Horse Reality page and on her ranch-page card. Nothing shows while the list is empty.
+The pill shows in three places: on **each stallion's page and card in the ledger** (a tag, plus a **Horses to limit** panel on the stallion's page that lists each listed horse, how many times it appears, and which generation and line it came down), on **his own page on Horse Reality** (on its own line under the *Stud or semen* and *Open in Ledger* pills; click it to open him in the ledger), and on **his card on a Horse Reality ranch page** (a warning line at the top of the ledger's section at the bottom of the card; hover it for the full list; it follows the *Show Keep / Sell … on my ranch page* checkbox). Mares get exactly the same: the tag on each mare's card (My Mares, Fillies and Colts too) and on her page in the ledger, a **Horses to limit** panel on her page that says *her pedigree*, and the pill on her own Horse Reality page and on her ranch-page card. Nothing shows while the list is empty.
 
 ### Warning when your herd has too much of one horse
 

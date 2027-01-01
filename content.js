@@ -1960,6 +1960,7 @@
       sub.style.display = open ? 'flex' : 'none';
       tg.textContent = (open ? '\u25BE ' : '\u25B8 ') + 'Breeding suggestions';
     });
+    evenRanchCards();
   }
   function setAllRanchSugg(open) {
     document.querySelectorAll('li.horse-item[data-horse]').forEach(function (li) { ranchSuggOpen[li.getAttribute('data-horse')] = open; });
@@ -2021,7 +2022,7 @@
       var sel = document.createElement('select'); sel.id = 'hr-ranch-sort-sel'; sel.style.cssText = 'padding:3px 6px;font:inherit;';
       RANCH_SORTS.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
       sel.addEventListener('change', function () { try { localStorage.setItem('hrLedgerRanchSort', sel.value); } catch (e) { /* no storage */ } renderRanchAdvice(); });
-      bar.appendChild(lab); bar.appendChild(sel);
+      bar.appendChild(lab); bar.appendChild(sel); bar.appendChild(enhancedSwitch());
       grid.parentNode.insertBefore(bar, grid);
     }
     if (!document.getElementById('hr-ranch-sugg-top')) bar.appendChild(ranchSuggBar('hr-ranch-sugg-top', true));
@@ -2070,11 +2071,307 @@
     if (cnt) cnt.textContent = lstFacetOn() ? 'Showing ' + shownN + ' of ' + items.length + (unknownN ? ' \u00b7 ' + unknownN + ' not in the ledger yet have a dashed outline: they cannot be filtered' : '') : '';
   }
   lstFacetListeners.push(function () { renderRanchAdvice(); });
+  // ---- the look of everything the ledger adds to a ranch card ----
+  // All of it is one section at the bottom of the card (.hr-kit) plus the badges in the corner (.hr-kit-badges). Every rule
+  // starts with one of those two classes, so nothing of Horse Reality's own is touched.
+  var RANCH_CSS = [
+    '.hr-kit{display:flex;flex-direction:column;gap:4px;width:100%;box-sizing:border-box;margin:0;padding:6px 10px 8px;position:relative;z-index:2;clear:both;flex:0 0 auto;border-top:1px solid rgba(70,89,44,.16);font:500 12px/1.35 system-ui,sans-serif;color:#2E3B1F;text-align:left;}',
+    '.hr-kit:empty{display:none;}',
+    '.hr-kit *{box-sizing:border-box;letter-spacing:normal;text-transform:none;text-shadow:none;}',
+    '.hr-kit [data-hr-limit],.hr-kit [data-hr-advice]{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0;}',
+    '.hr-kit .hr-kit-row{display:flex;align-items:center;gap:6px;min-width:0;margin:0;}',
+    '.hr-kit .hr-kit-icon{flex:0 0 12px;text-align:center;font-size:12px;line-height:1;color:var(--hr-kit-accent);}',
+    '.hr-kit .hr-kit-text{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;}',
+    '.hr-kit .hr-kit-status{font-weight:600;}',
+    '.hr-kit .hr-kit-warn,.hr-kit .hr-kit-amber{padding:3px 7px;border-radius:5px;}',
+    '.hr-kit .hr-kit-warn{background:#FBEDEB;color:#8E2A20;--hr-kit-accent:#C0281E;cursor:help;}',
+    '.hr-kit .hr-kit-warn .hr-kit-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}',
+    '.hr-kit .hr-kit-amber{background:#FCF3DF;color:#6F4A06;--hr-kit-accent:#B9770E;}',
+    '.hr-kit .hr-kit-clean{padding:0 7px;color:#2F6B40;--hr-kit-accent:#2F7D4A;cursor:help;}',
+    '.hr-kit .hr-kit-rank{display:flex;align-items:center;gap:8px;}',
+    '.hr-kit .hr-kit-segs{display:flex;flex:1 1 auto;gap:3px;}',
+    '.hr-kit .hr-kit-seg{flex:1 1 0;height:4px;border-radius:1px;background:#CFD3C8;}',
+    '.hr-kit .hr-kit-seg.on{background:var(--hr-kit-accent);}',
+    '.hr-kit .hr-kit-count{flex:0 0 auto;min-width:38px;text-align:right;font-weight:600;font-size:11px;font-variant-numeric:tabular-nums;}',
+    '.hr-kit .hr-kit-tags{display:flex;flex-wrap:wrap;gap:4px;}',
+    '.hr-kit .hr-kit-tag{display:inline-block;height:18px;padding:0 6px;border-radius:4px;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;}',
+    '.hr-kit button.hr-kit-toggle{display:block;width:100%;height:auto;min-height:0;margin:0;padding:2px 7px;border:1px solid #D9CFEA;border-radius:5px;background:#F6F3FB;color:#5B3E8A;font:600 11px/1.5 system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:none;}',
+    '.hr-kit button.hr-kit-toggle:hover{background:#EEE8F8;}',
+    '.hr-kit button.hr-kit-toggle:focus-visible{outline:2px solid #5B3E8A;outline-offset:1px;}',
+    '.hr-kit [data-hr-sugg]{flex-direction:column;gap:3px;}',
+    '.hr-kit .hr-kit-sugg{padding:2px 7px;border-left:3px solid var(--hr-kit-accent);background:rgba(0,0,0,.035);overflow-wrap:anywhere;}',
+    '.hr-kit-badges{position:absolute;top:8px;left:8px;display:flex;gap:4px;z-index:20;pointer-events:auto;}',
+    '.hr-kit-badges .hr-kit-badge{display:flex;align-items:center;justify-content:center;width:22px;height:22px;box-sizing:border-box;border:1.5px solid rgba(255,255,255,.9);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.35);font:800 10px/1 system-ui,sans-serif;color:#fff;text-shadow:none;cursor:help;}'
+  ].join('\n');
+  function ranchKit(li) {
+    if (!document.getElementById('hr-kit-css')) {
+      var st = document.createElement('style'); st.id = 'hr-kit-css'; st.textContent = RANCH_CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var kit = li.querySelector('.hr-kit');
+    if (!kit) {
+      kit = document.createElement('div'); kit.className = 'hr-kit';
+      (li.querySelector('.content-wrapper') || li.querySelector('.content') || li).appendChild(kit);
+    }
+    return kit;
+  }
+  // Every card is made as tall as the tallest one, with energy, health and care level across them. The ledger's section is
+  // made the same height on every card, and whatever a card is still short of goes in as space above those three numbers.
+  var evenTimer = null, evenListening = false;
+  function evenRanchCards() {
+    clearTimeout(evenTimer);
+    evenTimer = setTimeout(function () {
+      var items = [].slice.call(document.querySelectorAll('li.horse-item[data-horse]'));
+      // back to natural heights before measuring
+      items.forEach(function (li) {
+        var k = li.querySelector('.hr-kit'), info = li.querySelector('.information');
+        if (k) { k.style.minHeight = ''; k.style.display = ''; }
+        if (info) info.style.paddingTop = '';
+      });
+      if (!document.querySelector('.hr-kit:not(:empty)')) return; // the ledger is showing nothing on these cards
+      var cards = items.filter(function (li) { return li.getClientRects().length; }).map(function (li) { // not the filtered-out ones
+        var kit = ranchKit(li);
+        kit.style.display = 'flex'; // also on a card with nothing from the ledger
+        return { li: li, kit: kit, info: li.querySelector('.information') };
+      });
+      var section = Math.max.apply(null, cards.map(function (c) { return c.kit.getBoundingClientRect().height; }));
+      cards.forEach(function (c) { c.kit.style.minHeight = section + 'px'; });
+      // measured to the foot of the section, not the row's height: the grid may already have stretched the row
+      cards.forEach(function (c) { c.tall = c.kit.getBoundingClientRect().bottom - c.li.getBoundingClientRect().top; });
+      var max = Math.max.apply(null, cards.map(function (c) { return c.tall; }));
+      cards.forEach(function (c) {
+        var short = max - c.tall;
+        if (short < 0.5) return;
+        if (c.info) c.info.style.paddingTop = ((parseFloat(getComputedStyle(c.info).paddingTop) || 0) + short) + 'px';
+        else c.kit.style.minHeight = (section + short) + 'px';
+      });
+    }, 50);
+    if (!evenListening) {
+      evenListening = true;
+      window.addEventListener('resize', function () { if (document.querySelector('.hr-kit')) evenRanchCards(); });
+      // a picture that arrives late changes its card's height
+      document.addEventListener('load', function (e) { if (e.target && e.target.closest && e.target.closest('li.horse-item')) evenRanchCards(); }, true);
+    }
+  }
+  function kitEl(into, tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    into.appendChild(el);
+    return el;
+  }
+  // a line with a small icon and its text; 'accent' colours the icon
+  function kitRow(into, cls, icon, text, accent) {
+    var row = kitEl(into, 'div', 'hr-kit-row ' + cls);
+    if (accent) row.style.setProperty('--hr-kit-accent', accent);
+    kitEl(row, 'span', 'hr-kit-icon', icon).setAttribute('aria-hidden', 'true');
+    kitEl(row, 'span', 'hr-kit-text', text);
+    return row;
+  }
+  // ---- Enhanced Card Mode (optional, off unless you turn it on) ----
+  // A different look for the ranch cards. Horse Reality's own elements stay where they are: they are only restyled, every rule
+  // under li.hr-enh, and everything added carries data-hr-enh. Turning it off removes the class and those elements.
+  var CARD_ICONS = {
+    female: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#D34F91" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="16" r="10"/><path d="M24 26V42M17 34H31"/></svg>',
+    male: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#367CC4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="29" r="11"/><path d="M27 21L40 8M30 8H40V18"/></svg>',
+    gelding: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#32845B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="29" r="11"/><path d="M27 21L40 8M30 8H40V18M11 21L27 37"/></svg>',
+    energy: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#C49A28" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 2-10 12h7l-1 8 10-12h-7z"/></svg>',
+    activity: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#80A139" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>',
+    heart: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#D36298" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21S2 15 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 7-10 13-10 13z"/></svg>',
+    warning: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#A14436" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20zM12 9v5M12 17v.1"/></svg>',
+    star: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#31563E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3 6.5 7 .9-5.1 5 1.3 7.1-6.2-3.4-6.2 3.4 1.3-7.1-5.1-5 7-.9z"/></svg>',
+    recommendation: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#896421" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.1"/></svg>',
+    pedigree: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#E3E9DE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/></svg>',
+    analytics: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#E3E9DE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 16l5-6 4 3 5-7"/></svg>',
+    breeding: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#E3E9DE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21S2 15 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 7-10 13-10 13z"/></svg>'
+  };
+  var ENH = 'li.horse-item.hr-enh';
+  var ENH_CSS = [
+    ENH + ' .content{background:#F6F5EF;border:1px solid #D4D9CE;border-radius:10px;overflow:hidden;color:#263F33;}',
+    ENH + ' .content-wrapper{padding:10px 10px 0;}',
+    ENH + ' .text{display:flex;flex-direction:column;align-items:stretch;position:relative;text-align:left;}',
+    ENH + ' .name-and-tagline{display:contents;}',
+    ENH + ' .name-and-tagline > a{order:1;display:block;min-height:34px;padding-right:42px;}',
+    ENH + ' h2{margin:0;font-size:17px;font-weight:700;line-height:20px;color:#263F33;text-align:left;height:40px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;}',
+    ENH + ' .content-wrapper,' + ENH + ' .text,' + ENH + ' .name-and-tagline > a{min-width:0;}',
+    ENH + ' .breed-and-age .breed{display:block;}',
+    ENH + ' .hr-enh-has-sex img.sex{display:none;}',
+    ENH + ' .breed-and-age{order:2;display:block;padding-right:42px;font-size:12px;color:#68776B;text-align:left;}',
+    ENH + ' .hr-enh-tiles{order:3;display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:4px;margin:6px 0 4px;}',
+    ENH + ' .hr-enh-tile{min-width:0;background:#E5EADE;border:1px solid #D4D9CE;border-radius:6px;padding:2px 3px;text-align:center;}',
+    ENH + ' .hr-enh-tile b{display:block;font-size:13px;line-height:1.25;font-variant-numeric:tabular-nums;}',
+    ENH + ' .hr-enh-tile small{display:block;font-size:9px;line-height:1.3;color:#4F5D52;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    ENH + ' .name-and-tagline > .tagline{order:4;display:block;font-size:11px;text-align:center;color:#263F33;overflow-wrap:anywhere;}',
+    ENH + ' .hr-enh-coi{order:5;font-size:11px;text-align:center;color:#68776B;}',
+    ENH + ' .hr-enh-sex{position:absolute;top:0;right:0;width:40px;display:flex;flex-direction:column;align-items:center;font-size:10px;line-height:1.1;color:#68776B;}',
+    ENH + ' .hr-enh-sex svg{width:28px;height:28px;}',
+    ENH + ' ul.horse-stats{display:flex;flex-direction:column;gap:3px;width:100%;margin:8px 0 0;padding:0;}',
+    ENH + ' li.horse-stat{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:0;}',
+    ENH + ' li.horse-stat hr-icon{display:none;}',
+    ENH + ' li.horse-stat .hr-enh-ico{order:1;display:flex;}',
+    ENH + ' li.horse-stat .hr-enh-ico svg{width:14px;height:14px;}',
+    ENH + ' li.horse-stat::after{content:"";order:2;flex:1 1 auto;height:5px;border-radius:3px;background:linear-gradient(90deg,#31563E var(--hr-v,0%),#D4D9CE var(--hr-v,0%));}',
+    ENH + ' li.horse-stat > span:not(.hr-enh-ico){order:3;min-width:26px;margin:0;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;}',
+    ENH + ' .hr-kit{color:#263F33;border-top-color:#D4D9CE;}',
+    ENH + ' .content-wrapper > .hr-kit{margin:0 -10px;width:calc(100% + 20px);align-self:center;}',
+    ENH + ' .hr-kit .hr-kit-warn{background:#F3E5DF;color:#A14436;}',
+    ENH + ' .hr-kit .hr-kit-amber{background:#F1E6CC;color:#896421;}',
+    ENH + ' .hr-kit .hr-kit-icon svg{display:block;width:12px;height:12px;}',
+    ENH + ' .hr-kit button.hr-kit-toggle{display:none;}',
+    ENH + ' .hr-kit [data-hr-limit] [role=button]{cursor:pointer;}',
+    ENH + ' .hr-kit .hr-enh-detail{padding:4px 7px;border:1px solid #D4D9CE;border-radius:5px;background:#fff;font-size:11px;white-space:pre-line;overflow-wrap:anywhere;}',
+    ENH + ' .hr-kit .hr-enh-detail[hidden]{display:none;}',
+    ENH + ' .hr-kit .hr-enh-foot{display:flex;justify-content:space-around;margin:auto -10px -8px;padding:4px 0;background:#263F33;}',
+    ENH + ' .hr-kit .hr-enh-foot button{display:flex;align-items:center;justify-content:center;width:36px;height:28px;margin:0;padding:0;border:0;border-radius:6px;background:transparent;box-shadow:none;cursor:pointer;}',
+    ENH + ' .hr-kit .hr-enh-foot button:hover,' + ENH + ' .hr-kit .hr-enh-foot button[aria-expanded=true]{background:#31563E;}',
+    ENH + ' .hr-kit .hr-enh-foot button:focus-visible{outline:2px solid #E3E9DE;outline-offset:-2px;}',
+    ENH + ' .hr-kit .hr-enh-foot svg{width:18px;height:18px;}'
+  ].join('\n');
+  function cardIcon(name) {
+    var svg = document.importNode(new DOMParser().parseFromString(CARD_ICONS[name], 'image/svg+xml').documentElement, true);
+    svg.setAttribute('aria-hidden', 'true');
+    return svg;
+  }
+  function enhEl(into, tag, cls, text) {
+    var el = kitEl(into, tag, cls, text);
+    el.setAttribute('data-hr-enh', '1');
+    return el;
+  }
+  function plainCard(li) {
+    li.querySelectorAll('[data-hr-enh]').forEach(function (e) { e.remove(); });
+    li.querySelectorAll('li.horse-stat').forEach(function (e) { e.style.removeProperty('--hr-v'); });
+    li.querySelectorAll('.hr-enh-has-sex').forEach(function (e) { e.classList.remove('hr-enh-has-sex'); });
+    li.classList.remove('hr-enh');
+    li.querySelectorAll('h2').forEach(function (h) { h.removeAttribute('title'); });
+  }
+  function enhanceCard(li, state) {
+    plainCard(li);
+    var text = li.querySelector('.content-wrapper .text');
+    if (!text) return; // not a card this knows: it stays as it is
+    var life = li.getAttribute('data-horse'), info = (state.horseInfo || {})[life], meta = (state.horseMeta || {})[life] || {};
+    li.classList.add('hr-enh');
+    var heading = text.querySelector('h2');
+    if (heading) heading.title = (heading.textContent || '').trim(); // the full name, should two lines not hold it
+    // sex: only what the site's own icon says (a gelding is never guessed)
+    var img = text.querySelector('img.sex'), sex = img ? String(img.getAttribute('alt') || '').toLowerCase() : '';
+    var age = li.querySelector('.breed-and-age .age.desktop') || li.querySelector('.breed-and-age .age');
+    var months = age ? HRLib.parseAgeText((age.textContent || '').replace(/\s+/g, ' ').trim()) : null, young = months != null && months < 36;
+    var kind = sex === 'mare' ? ['female', young ? 'Filly' : 'Mare'] : sex === 'stallion' ? ['male', young ? 'Colt' : 'Stallion'] : sex === 'gelding' ? ['gelding', 'Gelding'] : null;
+    if (kind) {
+      text.classList.add('hr-enh-has-sex');
+      var g = enhEl(text, 'div', 'hr-enh-sex');
+      g.appendChild(cardIcon(kind[0]));
+      kitEl(g, 'span', '', kind[1]);
+    }
+    // from the ledger's record, and from the grade line on the card itself (geldings and horses not saved yet have it too)
+    var line = text.querySelector('.tagline:not([data-hrtoolkit-stable-private-tag])');
+    var tag = line ? HRLib.parseToolkitTagline(line.textContent) : null;
+    var gp = (info && Number(info.geneticPotential)) || (tag && tag.gp) || 0;
+    var conf = Math.max(info ? HRLib.bestConformation(meta).best : 0, tag ? tag.conf : 0);
+    var tiles = enhEl(text, 'div', 'hr-enh-tiles');
+    var disc = cardDiscipline(state, life, info);
+    [['GP', gp > 0 ? String(gp) : '\u2013', 'Genetic potential'], ['Conf', conf > 0 ? String(Math.round(conf * 1000) / 1000) : '\u2013', 'Conformation'], [disc.label, disc.score, disc.title]].forEach(function (t) {
+      var tile = kitEl(tiles, 'div', 'hr-enh-tile');
+      tile.title = t[2];
+      kitEl(tile, 'small', '', t[0]); kitEl(tile, 'b', '', t[1]); // what it is just above the number
+    });
+    if (info && info.coi != null && info.coiRaw) enhEl(text, 'div', 'hr-enh-coi', 'COI ' + info.coiRaw);
+    li.querySelectorAll('li.horse-stat').forEach(function (s) {
+      var icon = s.querySelector('hr-icon'), which = icon ? String(icon.getAttribute('icon')) : '';
+      var name = /bolt/.test(which) ? 'energy' : /wave/.test(which) ? 'activity' : /heart/.test(which) ? 'heart' : '';
+      var value = parseFloat(s.textContent);
+      if (!name || !isFinite(value)) return;
+      s.style.setProperty('--hr-v', Math.max(0, Math.min(100, value)) + '%');
+      enhEl(s, 'span', 'hr-enh-ico').appendChild(cardIcon(name));
+    });
+    var kit = ranchKit(li);
+    kit.querySelectorAll('.hr-kit-row').forEach(function (row) {
+      var ic = row.querySelector('.hr-kit-icon');
+      var name = row.classList.contains('hr-kit-warn') ? 'warning' : row.classList.contains('hr-kit-amber') ? 'recommendation' : ic && ic.textContent === '\u2605' ? 'star' : '';
+      if (ic && name) { ic.textContent = ''; ic.appendChild(cardIcon(name)); }
+    });
+    // the pedigree line opens to the whole list
+    var ped = kit.querySelector('[data-hr-limit] .hr-kit-row'), openPed = null;
+    if (ped) {
+      var detail = enhEl(ped.parentNode, 'div', 'hr-enh-detail', ped.title.replace(/^HR Ledger \u2014 /, ''));
+      detail.hidden = true;
+      openPed = function () {
+        detail.hidden = !detail.hidden;
+        ped.setAttribute('aria-expanded', String(!detail.hidden));
+        evenRanchCards();
+      };
+      ped.setAttribute('role', 'button'); ped.tabIndex = 0; ped.setAttribute('aria-expanded', 'false');
+      ped.onclick = function (e) { e.preventDefault(); openPed(); };
+      ped.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPed(); } };
+    }
+    // the footer: only buttons that do something on this horse
+    var sugg = kit.querySelector('[data-hr-sugg-toggle]'), acts = [];
+    if (openPed) acts.push(['pedigree', 'Pedigree details', openPed]);
+    if (info) acts.push(['analytics', 'Open in HR Ledger', function () { openInLedger(life); }]);
+    if (sugg) acts.push(['breeding', 'Breeding suggestions', function () { sugg.click(); }]);
+    if (!acts.length) return;
+    var foot = enhEl(kit, 'div', 'hr-enh-foot');
+    acts.forEach(function (a) {
+      var b = kitEl(foot, 'button');
+      b.type = 'button'; b.title = a[1]; b.setAttribute('aria-label', a[1]);
+      if (a[0] === 'breeding') b.setAttribute('aria-expanded', String(!!ranchSuggOpen[life]));
+      b.appendChild(cardIcon(a[0]));
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation(); a[2]();
+        if (a[0] !== 'analytics') b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+      });
+    });
+  }
+  // the discipline tile: the one with the horse's best score, and its training level there. With no score saved yet, the
+  // discipline it is trained furthest in.
+  var SHORT_DISCIPLINE = { 'Show Jumping': 'Jumping', 'Flat Racing': 'Racing', 'Western Reining': 'Reining', 'Basic Training': 'Basic' };
+  function cardDiscipline(state, life, info) {
+    var levels = {}, trained = '';
+    String((info && info.training) || '').split(',').forEach(function (part) {
+      var m = /^\s*(.*?)\s*-\s*Level\s*(\d+)/i.exec(part), name = m && HRLib.disciplineNameOf(m[1]);
+      if (!name) return;
+      levels[name] = Number(m[2]);
+      if (!trained || levels[name] > levels[trained]) trained = name;
+    });
+    var comp = HRLib.compSummary(state, life), best = comp && comp.by[0];
+    var name = best ? best.discipline : trained, high = best ? best.high : comp ? comp.high : 0, level = name ? levels[name] : 0;
+    return {
+      label: name ? (SHORT_DISCIPLINE[name] || name) + (level ? ' \u00b7 L' + level : '') : comp ? 'Best score' : 'Discipline',
+      score: high > 0 ? String(Math.round(high * 1000) / 1000) : '\u2013',
+      title: (name ? name + (level ? ', level ' + level : '') : 'Discipline') + (high > 0 ? ': high score ' + high : ': no score saved yet')
+    };
+  }
+  function renderRanchEnhanced(state) {
+    var on = !!(state.settings && state.settings.enhancedCards);
+    if (on && !document.getElementById('hr-enh-css')) {
+      var st = document.createElement('style'); st.id = 'hr-enh-css'; st.textContent = ENH_CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    document.querySelectorAll('li.horse-item[data-horse]').forEach(function (li) { if (on) enhanceCard(li, state); else plainCard(li); });
+    var box = document.getElementById('hr-ranch-enh');
+    if (box) box.checked = on;
+    evenRanchCards();
+  }
+  // the switch in the sort bar above the cards (it is also in the ledger's Settings)
+  function enhancedSwitch() {
+    var label = document.createElement('label');
+    label.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer;';
+    var box = document.createElement('input'); box.type = 'checkbox'; box.id = 'hr-ranch-enh';
+    box.addEventListener('change', function () {
+      HRStorage.getState(function (state) {
+        state.settings = state.settings || {};
+        state.settings.enhancedCards = box.checked;
+        HRStorage.setState(state, function () { renderRanchAdvice(); renderRanchLimitPills(); });
+      });
+    });
+    label.appendChild(box); label.appendChild(document.createTextNode('Enhanced cards'));
+    return label;
+  }
   function renderRanchAdvice() {
     var items = document.querySelectorAll('li.horse-item[data-horse]');
     if (!items.length) return;
     HRStorage.peekState(function (state) {
-      if (state.settings && state.settings.ranchAdvice === false) { items.forEach(function (li) { li.querySelectorAll('[data-hr-advice]').forEach(function (e) { e.remove(); }); }); return; }
+      if (state.settings && state.settings.ranchAdvice === false) { items.forEach(function (li) { li.querySelectorAll('[data-hr-advice]').forEach(function (e) { e.remove(); }); }); renderRanchEnhanced(state); return; }
       var me = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
       var lives = [];
       items.forEach(function (li) {
@@ -2091,50 +2388,50 @@
         li.querySelectorAll('[data-hr-advice]').forEach(function (e) { e.remove(); });
         var a = advice[li.getAttribute('data-horse')];
         if (!a) return;
-        // a block at the bottom of the card, so it never covers the horse or the name
-        var host = li.querySelector('.content-wrapper') || li.querySelector('.content') || li;
+        // this horse's part of the ledger section at the bottom of the card, so it never covers the horse or the name
         var box = document.createElement('div');
         box.setAttribute('data-hr-advice', '1');
-        box.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px;padding:6px 6px 8px;margin:0;position:relative;z-index:2;clear:both;flex:0 0 auto;font:700 12px/1.4 system-ui,sans-serif;';
         box.title = 'HR Ledger\n' + a.reasons.join('\n');
-        function pill(text, bg, into, fg) {
-          var d = document.createElement('span');
-          d.textContent = text;
-          d.style.cssText = 'display:inline-block;padding:1px 9px;border-radius:10px;color:' + (fg || '#fff') + ';background:' + bg + ';white-space:normal;text-align:center;max-width:100%;';
-          (into || box).appendChild(d);
-          return d;
-        }
-        pill((a.protectedHorse ? '\u2605 ' : '') + a.label + (a.price ? ' \u00b7 ~' + a.price.toLocaleString('en-US') : '') + (a.infoal ? ' \u00b7 ' + a.infoal : ''), COL[a.action] || COL.nodata);
-        if (a.ranged) pill('\u25C6 Ranged', '#3A78C2');
+        var accent = COL[a.action] || COL.nodata;
+        var label = a.label + (a.price ? ' \u00b7 ~' + a.price.toLocaleString('en-US') : '') + (a.infoal ? ' \u00b7 ' + a.infoal : '');
+        var starred = a.protectedHorse || a.action === 'top' || a.action === 'keep';
+        if (a.action === 'consider' || a.action === 'sell') kitRow(box, 'hr-kit-amber hr-kit-status', starred ? '\u2605' : '\u25CF', label, accent);
+        else kitRow(box, 'hr-kit-status', starred ? '\u2605' : '\u25CF', label, accent);
         var rb = [];
         try { rb = HRLib.replacementBadges(state, li.getAttribute('data-horse')); } catch (e) { /* the mark is optional */ }
-        rb.forEach(function (b) { pill(b.text, b.kind === 'sell' ? '#B9770E' : '#1E8449'); });
-        var tcg = HRLib.traitCounts(state.horseInfo && state.horseInfo[li.getAttribute('data-horse')]);
-        if (tcg && tcg.GP > 0) pill('G+ \u00d7' + tcg.GP, HRLib.gradeColour('G+'), null, '#1b1b1b');
-        if (tcg && tcg.VG > 0) pill('VG \u00d7' + tcg.VG, HRLib.gradeColour('VG'), null, '#1b1b1b');
-        // five pips: how far up the herd the horse really sits by rank (all filled = top of the herd, one = bottom)
+        rb.forEach(function (b) {
+          var keep = b.kind !== 'sell';
+          var row = kitRow(box, keep ? 'hr-kit-status' : 'hr-kit-amber', keep ? '\u2605' : '\u21C4', b.text.replace(/^\u2605 /, ''), keep ? COL.keep : '');
+          if (b.title) row.title = b.title;
+        });
+        // five segments: how far up the herd the horse really sits by rank (all filled = top of the herd, one = bottom)
         if (a.pips) {
-          var bar = document.createElement('span');
-          bar.style.cssText = 'display:inline-flex;align-items:center;gap:2px;';
-          for (var i = 1; i <= 5; i++) {
-            var pip = document.createElement('span');
-            pip.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + (i <= a.pips ? (COL[['', 'sell', 'consider', 'middle', 'keep', 'top'][a.pips]] || COL.nodata) : '#CFD3C8') + ';';
-            bar.appendChild(pip);
-          }
-          if (a.rank && a.of) { var rk = document.createElement('span'); rk.textContent = a.rank + '/' + a.of; rk.style.cssText = 'margin-left:4px;color:#2E3B1F;'; bar.appendChild(rk); }
-          box.appendChild(bar);
+          var bar = kitEl(box, 'div', 'hr-kit-rank');
+          bar.style.setProperty('--hr-kit-accent', COL[['', 'sell', 'consider', 'middle', 'keep', 'top'][a.pips]] || COL.nodata);
+          var segs = kitEl(bar, 'span', 'hr-kit-segs');
+          for (var i = 1; i <= 5; i++) kitEl(segs, 'span', 'hr-kit-seg' + (i <= a.pips ? ' on' : ''));
+          if (a.rank && a.of) kitEl(bar, 'span', 'hr-kit-count', a.rank + '/' + a.of);
         }
+        var tags = [];
+        if (a.ranged) tags.push(['\u25C6 Ranged', '#E4EEF9', '#1F5C99']);
+        var tcg = HRLib.traitCounts(state.horseInfo && state.horseInfo[li.getAttribute('data-horse')]);
+        if (tcg && tcg.GP > 0) tags.push(['G+ \u00d7' + tcg.GP, HRLib.gradeColour('G+'), '#1b1b1b']);
+        if (tcg && tcg.VG > 0) tags.push(['VG \u00d7' + tcg.VG, HRLib.gradeColour('VG'), '#1b1b1b']);
+        if (tags.length) {
+          var tagRow = kitEl(box, 'div', 'hr-kit-tags');
+          tags.forEach(function (t) { var el = kitEl(tagRow, 'span', 'hr-kit-tag', t[0]); el.style.background = t[1]; el.style.color = t[2]; });
+        }
+        function suggestion(into, text, colour) { kitEl(into, 'div', 'hr-kit-sugg', text).style.setProperty('--hr-kit-accent', colour); }
         function stud(b) { return b.name + (b.estBT != null ? ' \u00b7 BT ' + b.estBT : '') + (b.limit === 'clean' ? ' \u00b7 clean' : b.limit === 'hit' ? ' \u00b7 \u26A0 limit' : ''); }
         // the best stallion for a free mare is only worked out when her suggestions are opened: it takes long enough to freeze
         // the page, and for a whole herd of mares it did so dozens of times after every visit
         if (a.freeMare) {
           // a toggle, and the suggestions inside a box that is closed until you open it
           var tg = document.createElement('button');
-          tg.type = 'button'; tg.setAttribute('data-hr-sugg-toggle', '1');
-          tg.style.cssText = 'flex:0 0 100%;max-width:100%;padding:2px 10px;font:700 12px system-ui,sans-serif;cursor:pointer;border:1px solid #5B3E8A;border-radius:10px;background:#fff;color:#5B3E8A;';
+          tg.type = 'button'; tg.className = 'hr-kit-toggle'; tg.setAttribute('data-hr-sugg-toggle', '1');
           var subBox = document.createElement('div');
           subBox.setAttribute('data-hr-sugg', '1');
-          subBox.style.cssText = 'display:none;flex:0 0 100%;flex-wrap:wrap;justify-content:center;gap:4px 6px;';
+          subBox.style.display = 'none';
           tg.addEventListener('click', function (e) { e.preventDefault(); var l = li.getAttribute('data-horse'); ranchSuggOpen[l] = !ranchSuggOpen[l]; syncRanchSugg(); whenIdle(workRanchSugg); });
           box.appendChild(tg); box.appendChild(subBox);
         }
@@ -2142,38 +2439,36 @@
           var pa = HRLib.partnerAdvice(state, life);
           var subBox2 = box.querySelector('[data-hr-sugg]');
           subBox2.textContent = '';
-          if (pa.bestOwn) pill('\u2192 Yours: ' + stud(pa.bestOwn), '#2E3B1F', subBox2);
-          if (pa.best && !pa.best.yours) pill('\u2192 Other: ' + stud(pa.best) + (pa.best.partner ? ' (partner)' : '') + (pa.best.unlisted ? ' (no fee saved)' : (pa.best.cost ? ' \u00b7 ' + pa.best.cost : '')), '#5B3E8A', subBox2);
-          if (pa.cleanOwn) pill('\u2192 Yours, clean: ' + stud(pa.cleanOwn), '#1E8449', subBox2);
-          if (pa.cleanOther) pill('\u2192 Other, clean: ' + stud(pa.cleanOther), '#1E8449', subBox2);
-          if (!pa.bestOwn && !(pa.best && !pa.best.yours)) pill('No stallion suggestion yet', '#6E7260', subBox2);
+          if (pa.bestOwn) suggestion(subBox2, '\u2192 Yours: ' + stud(pa.bestOwn), '#2E3B1F');
+          if (pa.best && !pa.best.yours) suggestion(subBox2, '\u2192 Other: ' + stud(pa.best) + (pa.best.partner ? ' (partner)' : '') + (pa.best.unlisted ? ' (no fee saved)' : (pa.best.cost ? ' \u00b7 ' + pa.best.cost : '')), '#5B3E8A');
+          if (pa.cleanOwn) suggestion(subBox2, '\u2192 Yours, clean: ' + stud(pa.cleanOwn), '#1E8449');
+          if (pa.cleanOther) suggestion(subBox2, '\u2192 Other, clean: ' + stud(pa.cleanOther), '#1E8449');
+          if (!pa.bestOwn && !(pa.best && !pa.best.yours)) suggestion(subBox2, 'No stallion suggestion yet', '#6E7260');
           syncRanchSugg();
           if (pa.reasons.length) box.title = box.title + '\n\n' + pa.reasons.join('\n');
         };
         // the very bottom of the card, so it sits in the same place on every card
-        host.appendChild(box);
-        // stars in the top-left corner of the horse's picture (limits are set in the ledger's Settings)
+        ranchKit(li).appendChild(box);
+        // badges in the top-left corner of the horse's picture (limits are set in the ledger's Settings)
         var stars = HRLib.starsOf(state, li.getAttribute('data-horse'));
         if (stars.length) {
-          var pbox = li; // the card itself, so the stars sit in the corner of the picture whatever layers the horse is drawn in
-          if (pbox) {
-            if (getComputedStyle(pbox).position === 'static') pbox.style.position = 'relative';
-            var sb = document.createElement('span');
-            sb.setAttribute('data-hr-advice', '1');
-            sb.style.cssText = 'position:absolute;top:8px;left:10px;display:flex;gap:1px;z-index:20;pointer-events:auto;';
-            stars.forEach(function (x) {
-              var s = document.createElement('span');
-              s.title = 'HR Ledger: ' + x.title;
-              s.style.cssText = 'position:relative;display:inline-block;width:30px;height:30px;font:30px/30px system-ui,sans-serif;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.55);color:' + { conf: '#F2B705', gp: '#1A9E9E', bt: '#8E4FD0' }[x.key] + ';';
-              s.textContent = '\u2605';
-              if (x.label) { var b = document.createElement('b'); b.textContent = x.label; b.style.cssText = 'position:absolute;left:0;right:0;top:0;font:800 9px/31px system-ui,sans-serif;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8);'; s.appendChild(b); }
-              sb.appendChild(s);
-            });
-            pbox.appendChild(sb);
-          }
+          // on the card itself, so they sit in the corner of the picture whatever layers the horse is drawn in
+          if (getComputedStyle(li).position === 'static') li.style.position = 'relative';
+          var sb = document.createElement('span');
+          sb.className = 'hr-kit-badges';
+          sb.setAttribute('data-hr-advice', '1');
+          stars.forEach(function (x) {
+            var badge = kitEl(sb, 'span', 'hr-kit-badge', x.label || '\u2605');
+            badge.title = 'HR Ledger: ' + x.title;
+            badge.style.background = { conf: '#C99400', gp: '#14807F', bt: '#7A3DBA' }[x.key];
+            if (!x.label) badge.style.fontSize = '13px';
+          });
+          li.appendChild(sb);
         }
       });
+      syncRanchSugg(); // label the closed toggles
       // the ones already open (the page was redrawn)
+      renderRanchEnhanced(state);
       whenIdle(workRanchSugg);
     });
   }
@@ -4332,28 +4627,28 @@
       if (parseHorseIdFromUrl() === life) placeLimitPill(spec, life);
     });
   }
-  // on a ranch page: a row at the bottom of each stallion's card, above the ledger's own advice block
+  // on a ranch page: the first line of the ledger section on the card; the full list of horses is in the hover text
   function renderRanchLimitPills() {
     var items = document.querySelectorAll('li.horse-item[data-horse]');
     if (!items.length) return;
     HRStorage.peekState(function (state) {
       items.forEach(function (li) { li.querySelectorAll('[data-hr-limit]').forEach(function (e) { e.remove(); }); });
-      if (state.settings && state.settings.ranchAdvice === false) return;
+      if (state.settings && state.settings.ranchAdvice === false) { renderRanchEnhanced(state); return; }
       items.forEach(function (li) {
         var life = li.getAttribute('data-horse'), spec;
         try { spec = limitPillSpec(state, life); } catch (e) { spec = null; }
         if (!spec) return;
-        var host = li.querySelector('.content-wrapper') || li.querySelector('.content') || li;
         var box = document.createElement('div');
         box.setAttribute('data-hr-limit', '1');
-        box.style.cssText = 'display:flex;justify-content:center;padding:4px 6px 0;margin:0;position:relative;z-index:2;clear:both;flex:0 0 auto;';
-        box.appendChild(limitPillEl(spec, life, false));
-        var adv = host.querySelector('[data-hr-advice]');
-        if (adv && adv.parentNode === host) host.insertBefore(box, adv); else host.appendChild(box);
+        var warn = spec.text.charAt(0) === '\u26A0';
+        var row = kitRow(box, warn ? 'hr-kit-warn' : 'hr-kit-clean', warn ? '\u26A0' : '\u2713', spec.text.slice(2));
+        row.title = spec.title;
+        var kit = ranchKit(li);
+        kit.insertBefore(box, kit.firstChild);
       });
+      renderRanchEnhanced(state);
     });
   }
-
   // ---- the Pedigree box on a horse's page: repeated horses and horses already traced back to Foundation ----
   // The site already draws a blue edge on the cells of a horse that appears more than once (a "repeated" cell, coloured by
   // its --highlight-colour). The first repeated horse keeps that blue; each further repeated horse gets a colour of its own, so

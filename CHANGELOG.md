@@ -3,6 +3,11 @@
 <!-- Add a "## version" section with every version bump. RealmKeeper posts it to Discord.
      Lines starting "Private:" are not posted, but this file is public on GitHub. -->
 
+## 1.43.0
+- New **Enhanced cards** look for the ranch page (off until you tick it): gender icons, genetic potential, conformation and best discipline score tiles, bars for the three condition numbers and buttons along the bottom.
+- The ranch cards are tidier in both looks: one section at the bottom of each card, smaller star badges, cards the same height and the condition numbers level.
+- The Breeding suggestions button no longer starts out blank.
+
 ## 1.42.7
 - The Help tab has a link to join the HR Stable Works Discord.
 

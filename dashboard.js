@@ -4707,7 +4707,8 @@
     }
     return group('Horse pages and the ranch page', 'What the ledger adds to the horse pages and your ranch page.',
         tg('update-fit-banner', st.fitBanner !== false, 'Show a \u201cfits / doesn\u2019t fit my criteria\u201d summary on Horse Reality horse pages') +
-        tg('update-ranch-advice', st.ranchAdvice !== false, 'Show Keep / Sell and the best stallion for each mare on the cards of my ranch page')) +
+        tg('update-ranch-advice', st.ranchAdvice !== false, 'Show Keep / Sell and the best stallion for each mare on the cards of my ranch page') +
+        tg('update-enhanced-cards', !!st.enhancedCards, 'Enhanced cards: a different look for the cards of my ranch page (reload the ranch page after changing this)')) +
       group('Market', 'What the ledger adds to the Market pages.',
         tg('update-market-highlight', st.marketHighlight !== false, 'Colour market rows green or red for horses I have looked at (would lift my herd or not)') +
         tg('update-market-end', st.marketEndTimes !== false, 'Show when each market listing ends, in my own time zone') +
@@ -6378,6 +6379,7 @@
       else if (action === 'update-refresh-pictures') { state.settings.refreshPictures = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-save-studs') { state.settings.saveMarketStuds = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-ranch-advice') { state.settings.ranchAdvice = !!t.checked; notesOpen = true; persist(); }
+      else if (action === 'update-enhanced-cards') { state.settings.enhancedCards = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-learn') { state.settings.learn = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-market-highlight') { state.settings.marketHighlight = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'shortcut-field') {

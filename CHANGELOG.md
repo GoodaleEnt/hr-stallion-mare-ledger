@@ -1,0 +1,32 @@
+# Version history
+
+<!-- Add a "## version" section with every version bump. RealmKeeper posts it to Discord.
+     Lines starting "Private:" are not posted, but this file is public on GitHub. -->
+
+## 1.42.6
+- Your tagline preset is kept as "Stats tagline".
+- The manuals now describe the totals in the horse page's header.
+
+## 1.42.5
+- Removed the HRToolkit-style tagline starter preset.
+
+## 1.42.4
+- The conformation totals are coloured by grade.
+
+## 1.42.3
+- The horse page's Conformation header now shows the conformation totals and GP.
+
+## 1.42.2
+- The Discord name link opens the Discord profile.
+
+## 1.42.1
+- Small fixes to the Help tab.
+
+## 1.42.0
+- Colour goals: set goals for coat colours and colour genes.
+
+## 1.41.0
+- Breeding Partners can show how partner horses fit your goals.
+
+## 1.40.0
+- New **Help** tab: write to the developer, read the answers and get alerts for new messages.

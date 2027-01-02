@@ -4208,6 +4208,15 @@
   }
   var calcTab = 'summary', calcFilterOpen = { mare: false, stallion: false };
   // The answer first: who with whom, inbreeding, and what he helps with or could pull down.
+  // said wherever the calculator gives an inbreeding figure
+  function coiNoteHtml(mareLife, studLife, gaps) {
+    var pair = [mareLife, studLife], traced = !gaps.length && pair.every(function (l) { return !!L.pedTraced(state, l); });
+    var all = traced && pair.every(function (l) { return L.fullPedigree(state, l).depth <= L.COI_GENERATIONS; });
+    var text = all ? 'Both pedigrees go back to Foundation horses, so the whole pedigree was considered. The percentage is still the ledger\u2019s estimate.'
+      : traced ? 'Both pedigrees go back to Foundation horses, but some lines are longer than ' + L.COI_GENERATIONS + ' generations, and those older horses aren\u2019t counted, so this is an estimate.'
+      : 'Inbreeding here is an estimate. Without the full pedigree the ledger can\u2019t say for sure' + (gaps.length ? ', and some ancestors of this pair aren\u2019t saved yet' : '') + '.';
+    return '<p class="notes-line" style="margin:6px 0 10px;">' + text + ' Horse Reality\u2019s COI on the foal is the real figure.</p>';
+  }
   function calcSummaryHtml(mareLife, studLife, common, coi, gaps) {
     var mare = state.horseInfo[mareLife], stud = state.horseInfo[studLife], h = L.stallionHelp(state, mareLife, studLife);
     var names = function (rows) { return rows.map(function (r) { return L.esc(r.trait); }).join(', ') || 'none'; };
@@ -4221,6 +4230,7 @@
     var diff = mare.geneticPotential != null && stud.geneticPotential != null ? Number(stud.geneticPotential) - Number(mare.geneticPotential) : null;
     return '<div class="card calc-summary"><div class="cs-pair">' + side('Mare', mareLife, mare) + '<span class="cs-x">\u00d7</span>' + side('Stallion', studLife, stud) + '</div>' +
       '<div class="cs-verdict ' + (bad ? 'bad' : unsure ? 'warn' : 'ok') + '">' + (bad ? '\u26a0 ' + common.length + ' shared ancestor' + (common.length === 1 ? '' : 's') + ' \u00b7 about ' + coi.toFixed(2) + '% inbreeding' : unsure ? 'No shared ancestors found, but the pedigree is incomplete' : '\u2713 No shared ancestors \u00b7 0% inbreeding') + '</div>' +
+      coiNoteHtml(mareLife, studLife, gaps) +
       (h.traitsKnown ? line('ok', 'Helps', names(h.helps)) + line('bad', 'Risks', names(h.hurts)) + (h.bothWeak.length ? line('warn', 'Both weak', names(h.bothWeak)) : '') : '') +
       (diff == null ? '' : line('', 'Potential', diff === 0 ? 'the same as hers' : 'his is ' + Math.abs(diff) + (diff > 0 ? ' higher' : ' lower') + ' than hers')) +
       '</div>';
@@ -4250,13 +4260,13 @@
 
     if (!calcMare || !calcStallion || !state.horseInfo[calcMare] || !state.horseInfo[calcStallion]) {
       html += '<div class="empty"><h3>Pick a mare and a stallion</h3>' +
-        '<p>Choose from horses whose pages you\'ve visited on Horse Reality — the calculator checks their cached pedigrees for shared ancestors up to ' + CALC_GENERATIONS + ' generations behind each parent.</p></div>';
+        '<p>Choose from horses whose pages you\'ve visited on Horse Reality — the calculator checks their cached pedigrees for shared ancestors up to ' + L.COI_GENERATIONS + ' generations behind each parent.</p></div>';
       return html + under + calcLimitHtml(null, null);
     }
 
     var mareInfo = state.horseInfo[calcMare], studInfo = state.horseInfo[calcStallion];
-    var a = L.ancestorMap(state, calcStallion, CALC_GENERATIONS);
-    var b = L.ancestorMap(state, calcMare, CALC_GENERATIONS);
+    var a = L.ancestorMap(state, calcStallion, L.COI_GENERATIONS);
+    var b = L.ancestorMap(state, calcMare, L.COI_GENERATIONS);
     var common = L.commonAncestors(a, b);
     var coi = L.estimateCoi(common);
     var gaps = a.gaps.concat(b.gaps);
@@ -4275,17 +4285,18 @@
     html += '<div class="stats-bar">' +
       '<div class="stat-tile"><div class="num mono">' + (avgGp != null ? avgGp : '—') + '</div><div class="label">Avg parent GP</div></div>' +
       '<div class="stat-tile"><div class="num mono">' + common.length + '</div><div class="label">Shared ancestors</div></div>' +
-      '<div class="stat-tile"><div class="num mono">' + (common.length ? coi.toFixed(2) + '%' : '0%') + '</div><div class="label">Est. inbreeding</div></div>' +
+      '<div class="stat-tile"><div class="num mono">' + (common.length ? coi.toFixed(2) + '%' : gaps.length ? 'Incomplete' : '0%') + '</div><div class="label">Est. inbreeding</div></div>' +
       '<div class="stat-tile"><div class="num mono multi">Stallion ' + a.depth + ' · Mare ' + b.depth + '</div><div class="label">Generations known</div></div>' +
       '</div>';
 
+    html += coiNoteHtml(calcMare, calcStallion, gaps);
     html += calcLimitHtml(calcMare, calcStallion);
     html += foalPedigreeHtml(calcStallion, calcMare, common);
 
     if (common.length) {
       html += '<div class="empty" style="border-color:var(--danger);text-align:left;margin:16px 0;">' +
         '<h3 style="color:var(--danger);">Inbreeding found</h3>' +
-        '<p style="margin-top:0;">Shared ancestors within ' + CALC_GENERATIONS + ' generations behind each parent. The percentage is an estimate that ignores the ancestors\' own inbreeding, so Horse Reality\'s figure may be higher.</p>';
+        '<p style="margin-top:0;">Shared ancestors within ' + L.COI_GENERATIONS + ' generations behind each parent. The percentage is an estimate that ignores the ancestors\' own inbreeding, so Horse Reality\'s figure may be higher.</p>';
       common.forEach(function (c) {
         var self = c.life === calcStallion || c.life === calcMare;
         html += '<p class="notes-line"><strong>' + ancestorLabel(c.life) + '</strong>' + (self ? ' (is one of the parents)' : '') +
@@ -4294,7 +4305,7 @@
       html += '</div>';
     } else if (!gaps.length) {
       html += '<div class="empty" style="border-color:var(--success);margin:16px 0;"><h3 style="color:var(--success);">No shared ancestors</h3>' +
-        '<p style="margin:0;">None found within ' + CALC_GENERATIONS + ' generations behind each parent.</p></div>';
+        '<p style="margin:0;">None found within ' + L.COI_GENERATIONS + ' generations behind each parent.</p></div>';
     }
 
     if (gaps.length) {
@@ -4302,7 +4313,7 @@
       html += '<div class="empty" style="border-color:#d97706;text-align:left;margin:16px 0;">' +
         '<h3 style="color:#d97706;">Pedigree incomplete</h3>' +
         '<p style="margin-top:0;">' + uniq.length + ' ancestor' + (uniq.length === 1 ? '' : 's') + ' haven\'t been cached, so this check can\'t rule out inbreeding through them. Visit their pages on Horse Reality to fill the gap:</p>' +
-        '<p class="notes-line">' + uniq.map(function (g) { return ancestorLabel(g.life); }).join(' · ') + '</p></div>';
+        '<p class="notes-line">' + uniq.sort(function (x, y) { return x.gen - y.gen; }).slice(0, 12).map(function (g) { return ancestorLabel(g.life); }).join(' · ') + (uniq.length > 12 ? ' · and ' + (uniq.length - 12) + ' more' : '') + '</p></div>';
     }
 
     html += calcFullPedigreeHtml(calcMare, calcStallion);

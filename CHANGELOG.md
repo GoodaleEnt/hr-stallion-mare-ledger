@@ -3,6 +3,11 @@
 <!-- Add a "## version" section with every version bump. RealmKeeper posts it to Discord.
      Lines starting "Private:" are not posted, but this file is public on GitHub. -->
 
+## 1.43.1
+- The Foal Calculator looks for shared ancestors up to 8 generations back (it was 3), so inbreeding that used to be missed now shows.
+- It says whether the figure is an estimate, or that both pedigrees go back to Foundation horses and the whole pedigree was considered.
+- A pair with unknown ancestors and none shared now shows "Incomplete" instead of 0%.
+
 ## 1.43.0
 - New **Enhanced cards** look for the ranch page (off until you tick it): gender icons, genetic potential, conformation and best discipline score tiles, bars for the three condition numbers and buttons along the bottom.
 - The ranch cards are tidier in both looks: one section at the bottom of each card, smaller star badges, cards the same height and the condition numbers level.

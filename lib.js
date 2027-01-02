@@ -333,40 +333,59 @@
   // chaining through other cached horses. `gaps` lists ancestors whose
   // parents we couldn't look up at all (not cached) — distinct from a cached
   // horse that simply has no recorded parents (a founder), which isn't a gap.
+  // `paths` keeps, for each time an ancestor is found, the horses between it
+  // and the root, so that one line of descent is never counted twice.
+  var COI_GENERATIONS = 8; // how far behind each parent the inbreeding estimate looks
   function ancestorMap(state, rootLife, maxGen) {
     var horseInfo = (state && state.horseInfo) || {};
-    var found = {}, gaps = [], depth = 0;
-    function note(life, gen) {
+    var found = {}, paths = {}, gaps = [], depth = 0;
+    function note(life, gen, path) {
       (found[life] = found[life] || []).push(gen);
+      (paths[life] = paths[life] || []).push(path);
       if (gen > depth) depth = gen;
     }
-    function walk(life, node, gen) {
+    // level: how far down one page's tree this node is. The page draws three generations, so a horse at level 3 with
+    // no parents is cut off there, not a founder.
+    function walk(life, node, gen, path, level) {
+      if (gen >= maxGen) return;
       var cached = horseInfo[life];
-      node = node || (cached && cached.pedigreeTree) || null;
+      if ((!node || (!node.s && !node.d)) && cached && cached.pedigreeTree) { node = cached.pedigreeTree; level = 0; }
       var sNode = node && node.s ? node.s : null, dNode = node && node.d ? node.d : null;
       var sLife = sNode ? sNode.l : (cached && cached.sire && cached.sire.lifeNumber) || null;
       var dLife = dNode ? dNode.l : (cached && cached.dam && cached.dam.lifeNumber) || null;
-      if (gen >= maxGen) return;
-      if (!sLife && !dLife && !cached && !node) { if (gen > 0) gaps.push({ life: life, gen: gen }); return; }
-      if (sLife) { note(sLife, gen + 1); walk(sLife, sNode, gen + 1); }
-      if (dLife) { note(dLife, gen + 1); walk(dLife, dNode, gen + 1); }
+      if (!sLife && !dLife && !cached && (!node || level >= 3)) { if (gen > 0) gaps.push({ life: life, gen: gen }); return; }
+      var next = path.concat(String(life));
+      if (sLife) { note(sLife, gen + 1, next); walk(sLife, sNode, gen + 1, next, level + 1); }
+      if (dLife) { note(dLife, gen + 1, next); walk(dLife, dNode, gen + 1, next, level + 1); }
     }
-    note(rootLife, 0);
-    walk(rootLife, null, 0);
-    return { found: found, gaps: gaps, depth: depth };
+    note(rootLife, 0, []);
+    walk(rootLife, null, 0, [], 0);
+    return { found: found, paths: paths, gaps: gaps, depth: depth };
   }
+  // Two lines down from a shared ancestor count only if they meet nowhere else on the way.
+  function separateLines(p, q) { return !p.some(function (l) { return q.indexOf(l) > -1; }); }
   function commonAncestors(a, b) {
     return Object.keys(a.found).filter(function (life) { return b.found[life]; }).map(function (life) {
-      return { life: life, gensA: a.found[life], gensB: b.found[life] };
-    }).sort(function (x, y) { return Math.min.apply(null, x.gensA.concat(x.gensB)) - Math.min.apply(null, y.gensA.concat(y.gensB)); });
+      var pairs = [], usedA = {}, usedB = {};
+      a.paths[life].forEach(function (p, i) {
+        b.paths[life].forEach(function (q, j) {
+          if (!separateLines(p, q)) return;
+          pairs.push([a.found[life][i], b.found[life][j]]);
+          usedA[i] = true; usedB[j] = true;
+        });
+      });
+      return { life: life, pairs: pairs,
+        gensA: a.found[life].filter(function (g, i) { return usedA[i]; }), gensB: b.found[life].filter(function (g, j) { return usedB[j]; }) };
+    }).filter(function (c) { return c.pairs.length; })
+      .sort(function (x, y) { return Math.min.apply(null, x.gensA.concat(x.gensB)) - Math.min.apply(null, y.gensA.concat(y.gensB)); });
   }
-  // Wright's path formula, summed over every path pair through each common
-  // ancestor: (1/2)^(n1+n2+1). Ignores the ancestors' own inbreeding, so it
-  // is an estimate (lower bound), not Horse Reality's own COI figure.
+  // Wright's path formula, summed over every separate path pair through each
+  // common ancestor: (1/2)^(n1+n2+1). Ignores the ancestors' own inbreeding, so
+  // it is an estimate (lower bound), not Horse Reality's own COI figure.
   function estimateCoi(common) {
     var total = 0;
     common.forEach(function (c) {
-      c.gensA.forEach(function (n1) { c.gensB.forEach(function (n2) { total += Math.pow(0.5, n1 + n2 + 1); }); });
+      c.pairs.forEach(function (p) { total += Math.pow(0.5, p[0] + p[1] + 1); });
     });
     return total * 100;
   }
@@ -383,7 +402,7 @@
     var n = parseInt(state && state.settings && state.settings.hideRelatives, 10);
     return n >= 1 && n <= 3 ? n : 0;
   }
-  function hiddenAsRelative(state, common) { var n = hideRelativesLevel(state); return n > 0 && relDistance(common) <= 2 * n; }
+  function hiddenAsRelative(state, common) { var n = hideRelativesLevel(state); if (!n) return false; var near = function (g) { return g <= 3; }; var close = common.map(function (c) { return { gensA: c.gensA.filter(near), gensB: c.gensB.filter(near) }; }).filter(function (c) { return c.gensA.length && c.gensB.length; }); return relDistance(close) <= 2 * n; }
   function ancestorName(state, life) {
     var horseInfo = (state && state.horseInfo) || {};
     if (horseInfo[life] && horseInfo[life].name) return horseInfo[life].name;
@@ -2753,7 +2772,7 @@
     var mMeta = (state.horseMeta && state.horseMeta[mareLife]) || {};
     var mConf = bestConformation(mMeta).best;
     var LM = learnedModel(state), FXb = focusOf(state);
-    var mAnc = ancestorMap(state, mareLife, 3);
+    var mAnc = ancestorMap(state, mareLife, COI_GENERATIONS);
     var list = [];
     Object.keys(state.horseInfo || {}).forEach(function (life) {
       var sInfo = state.horseInfo[life];
@@ -2776,7 +2795,7 @@
       if (LM.on && LM.gp.n >= 3) gp += LM.gp.off;
       if (LM.on && conf && sConf > 0 && mConf > 0) { var pf = predictFoalConf(LM, mConf, sConf, mareLife, String(life), breedKeyOf(mInfo.breed)); conf = pf.conf; learnedNote = pf.note; }
       var estBT = conf ? breedTotal(gp, conf) : null;
-      var common = commonAncestors(mAnc, ancestorMap(state, life, 3));
+      var common = commonAncestors(mAnc, ancestorMap(state, life, COI_GENERATIONS));
       var coi = estimateCoi(common);
       if (coi > coiLimit) { out.tooRelated++; return; }
       if (hiddenAsRelative(state, common)) { out.hiddenRelated++; return; }
@@ -3519,7 +3538,7 @@
     var conf = confs.length ? confs.reduce(function (a, b) { return a + b; }, 0) / confs.length : null, note = '';
     if (LM && LM.on && LM.gp.n >= 3) gp += LM.gp.off;
     if (LM && LM.on && conf && sConf > 0 && mConf > 0) { var pf = predictFoalConf(LM, mConf, sConf, mareLife, String(sireLife), breedKeyOf(mInfo.breed)); conf = pf.conf; note = pf.note; }
-    var common = commonAncestors(ancestorMap(state, mareLife, 3), ancestorMap(state, sireLife, 3)), coi = estimateCoi(common);
+    var common = commonAncestors(ancestorMap(state, mareLife, COI_GENERATIONS), ancestorMap(state, sireLife, COI_GENERATIONS)), coi = estimateCoi(common);
     var shared = [], fixes = [];
     if (mInfo.confTraits && sInfo.confTraits) {
       Object.keys(mInfo.confTraits).forEach(function (t) {
@@ -4958,7 +4977,7 @@
     var myName = String((state.settings && state.settings.myUsername) || '').trim().toLowerCase();
     var meta = (state.horseMeta && state.horseMeta[life]) || {};
     var myConf = bestConformation(meta).best;
-    var myAnc = ancestorMap(state, life, 3);
+    var myAnc = ancestorMap(state, life, COI_GENERATIONS);
     var myMet = goalCheck(state, life).met;
     var LMp = learnedModel(state);
     var list = [];
@@ -4989,7 +5008,7 @@
       if (LMp.on && LMp.gp.n >= 3) gp += LMp.gp.off;
       if (LMp.on && conf && myConf > 0 && cConf > 0) conf = predictFoalConf(LMp, isMare ? myConf : cConf, isMare ? cConf : myConf, isMare ? life : cl, String(isMare ? cl : life), breedKeyOf(info.breed)).conf;
       var estBT = conf ? breedTotal(gp, conf) : null;
-      var common = commonAncestors(myAnc, ancestorMap(state, cl, 3));
+      var common = commonAncestors(myAnc, ancestorMap(state, cl, COI_GENERATIONS));
       var coi = estimateCoi(common);
       if (coi > (overallRules.avoidInbreeding ? 3.125 : 12.5)) return;
       if (hiddenAsRelative(state, common)) { out.hiddenRelated++; return; }
@@ -6151,7 +6170,7 @@
         var gp = est0 ? est0.gp : (Number(mInfo.geneticPotential) + Number(sInfo.geneticPotential)) / 2;
         var conf = est0 ? est0.conf : null;
         var estBT = conf ? breedTotal(gp, conf) : null;
-        var common = commonAncestors(ancestorMap(state, m.life, 3), ancestorMap(state, s.lifeNumber, 3));
+        var common = commonAncestors(ancestorMap(state, m.life, COI_GENERATIONS), ancestorMap(state, s.lifeNumber, COI_GENERATIONS));
         var coi = estimateCoi(common);
         var shared = [], fixes = [];
         if (mInfo.confTraits && sInfo.confTraits) {
@@ -6646,6 +6665,7 @@
     ancestorMap: ancestorMap,
     commonAncestors: commonAncestors,
     estimateCoi: estimateCoi,
+    COI_GENERATIONS: COI_GENERATIONS,
     ancestorName: ancestorName,
     HERD_STATUSES: HERD_STATUSES,
     HERD_ROLES: HERD_ROLES,

@@ -286,6 +286,8 @@ On your **ranch (estate) page** on Horse Reality, each horse card of yours that 
 
 **Breeding suggestions are collapsed.** On a free mare's card the *→ Yours* and *→ Other* stallion suggestions sit behind a **▸ Breeding suggestions** button; click it to open or close that card's suggestions. **Expand all suggestions** and **Close all suggestions** buttons are above and below the horses on the page.
 
+**Card style on the dashboard.** In **Settings**, under **Card style**, tick **Use the card style** to give the dashboard the look of the enhanced cards: stars in a bar above each picture, tags as a short list and boxed scores. It follows the Light / Dark / Auto button, and unticking it brings the usual look back.
+
 **Enhanced cards.** Tick **Enhanced cards** beside the *HR Ledger sort* box (or in **Settings**, then reload the ranch page) for a different look. It is off until you tick it, and unticking it brings the normal cards back.
 
 - The name has up to two lines, with breed and age under it and a **gender icon** labelled Mare, Filly, Stallion, Colt or Gelding (taken from Horse Reality's own icon).

@@ -588,6 +588,44 @@
   .confirm-box{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; max-width:360px; box-shadow:var(--shadow); }
   .confirm-box p{ margin:0 0 16px; font-size:14.5px; }
   .confirm-box .row{ display:flex; justify-content:flex-end; gap:10px; }
+  /* Card style (off until ticked in Settings): the look of the enhanced ranch cards */
+  :root[data-look="cards"]{ color-scheme:light; --bg:#ECEEE6; --surface:#F6F5EF; --surface-2:#E5EADE; --text:#263F33; --text-muted:#68776B;
+    --border:#D4D9CE; --border-strong:#C3CABB; --accent:#31563E; --accent-strong:#263F33; --accent-soft:#E5EADE; --accent-2:#896421;
+    --danger:#A14436; --danger-bg:#F3E5DF; --success:#2F6B40; --success-bg:#E5EADE; --warn:#896421; --warn-bg:#F1E6CC; --shadow:none; --near:#1F5C99; --near-bg:#E4EEF9; }
+  :root[data-look="cards"] .card{ border-radius:10px; overflow:hidden; }
+  :root[data-look="cards"] .tabs{ background:#263F33; border-color:#263F33; }
+  :root[data-look="cards"] .tab-btn{ color:#E3E9DE; }
+  :root[data-look="cards"] .tab-btn.active{ background:#31563E; color:#fff; }
+  :root[data-look="cards"] .stat-tile{ background:var(--surface-2); border-radius:6px; padding:6px 10px; text-align:center; }
+  :root[data-look="cards"] .card-num{ background:var(--surface-2); border:1px solid var(--border); border-radius:6px; padding:3px; }
+  :root[data-look="cards"] .card-num strong{ font-size:14px; }
+  :root[data-look="cards"] .card-foot{ background:#263F33; color:#E3E9DE; border:0; border-radius:6px; padding:6px 8px; }
+  :root[data-look="cards"] .card-foot *{ color:#E3E9DE; }
+  /* stars sit in a bar above the picture, not on it */
+  :root[data-look="cards"] .pic-wrap{ display:flex; flex-direction:column; }
+  :root[data-look="cards"] .pic-wrap .pic-stars, :root[data-look="cards"] .herd-pic .pic-stars{ order:-1; position:static; display:flex; gap:4px; align-items:center; height:30px; padding:0 6px; margin-bottom:4px; background:var(--surface-2); border-radius:6px; }
+  :root[data-look="cards"] .pic-wrap:not(:has(.pic-stars))::before, :root[data-look="cards"] .herd-pic:not(:has(.pic-stars))::before{ content:""; display:block; height:30px; margin-bottom:4px; }
+  :root[data-look="cards"] .herd-pic{ display:flex; flex-direction:column; height:auto; }
+  :root[data-look="cards"] .detail-head .pic-wrap{ height:auto; }
+  :root[data-look="cards"] .pic-stars .pic-star{ display:flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:6px; font-size:0; line-height:1; color:#fff; text-shadow:none; }
+  :root[data-look="cards"] .pic-stars .pic-star.conf{ background:#C99400; font-size:13px; }
+  :root[data-look="cards"] .pic-stars .pic-star.gp{ background:#14807F; }
+  :root[data-look="cards"] .pic-stars .pic-star.bt{ background:#7A3DBA; }
+  :root[data-look="cards"] .pic-stars .pic-star b{ position:static; font-size:10px; line-height:1; text-shadow:none; }
+  /* the tags under a horse read as a short list of lines instead of a pile of pills */
+  :root[data-look="cards"] .card-tags{ display:block; }
+  :root[data-look="cards"] .card-tags > *{ display:block; width:auto; background:none !important; border:0 !important; border-bottom:1px solid var(--border) !important; border-radius:0; padding:3px 0; font-size:12px; white-space:normal; }
+  :root[data-look="cards"] .card-tags > *:last-child{ border-bottom:0 !important; }
+  :root[data-look="cards"] .card-tags > [style*="1b1b1b"]{ color:var(--text) !important; }
+  /* dark version: follows the Light / Dark / Auto button */
+  :root[data-look="cards"][data-theme="dark"]{ color-scheme:dark; --bg:#151A16; --surface:#1F2721; --surface-2:#28322A; --text:#E8EDE3; --text-muted:#A3B0A2; --border:#36433A; --border-strong:#47564B; --accent:#8FBF9C; --accent-strong:#B5D9BE; --accent-soft:#2B3B2F; --accent-2:#E0BC6A; --danger:#E4A093; --danger-bg:#3D2723; --success:#9CCBA4; --success-bg:#243527; --warn:#E0BC6A; --warn-bg:#3A301B; --near:#8DB9EE; --near-bg:#1F2F45; }
+  :root[data-look="cards"][data-theme="dark"] .tabs{ background:#0F1511; border-color:var(--border); }
+  :root[data-look="cards"][data-theme="dark"] .card-foot{ background:#0F1511; }
+  @media (prefers-color-scheme: dark){
+    :root[data-look="cards"]:not([data-theme="light"]){ color-scheme:dark; --bg:#151A16; --surface:#1F2721; --surface-2:#28322A; --text:#E8EDE3; --text-muted:#A3B0A2; --border:#36433A; --border-strong:#47564B; --accent:#8FBF9C; --accent-strong:#B5D9BE; --accent-soft:#2B3B2F; --accent-2:#E0BC6A; --danger:#E4A093; --danger-bg:#3D2723; --success:#9CCBA4; --success-bg:#243527; --warn:#E0BC6A; --warn-bg:#3A301B; --near:#8DB9EE; --near-bg:#1F2F45; }
+    :root[data-look="cards"]:not([data-theme="light"]) .tabs{ background:#0F1511; border-color:var(--border); }
+    :root[data-look="cards"]:not([data-theme="light"]) .card-foot{ background:#0F1511; }
+  }
 </style>
 </head>
 <body>

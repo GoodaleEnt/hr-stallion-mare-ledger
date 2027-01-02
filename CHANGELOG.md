@@ -3,6 +3,9 @@
 <!-- Add a "## version" section with every version bump. RealmKeeper posts it to Discord.
      Lines starting "Private:" are not posted, but this file is public on GitHub. -->
 
+## 1.45.0
+- New **Card style** for the dashboard, matching the enhanced ranch cards: stars in a bar above the picture, tags as a tidy list and boxed scores. It works in light and dark, and is off until you tick **Use the card style** in Settings.
+
 ## 1.44.0
 - You can mark a horse, or a breeding with it, as reserved for a player: use the new **Reserved** box on its page, or write "reserved for [player]" or "brood for [player]" in its notes.
 - The horse is labelled on its dashboard and ranch cards, and `#reserved` finds it in the list filter.

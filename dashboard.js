@@ -881,7 +881,9 @@
   document.addEventListener('pointerup', released, true);
   document.addEventListener('pointercancel', released, true);
   window.addEventListener('blur', released);
+  function applyLook() { if (state && state.settings && state.settings.cardStyle) document.documentElement.setAttribute('data-look', 'cards'); else document.documentElement.removeAttribute('data-look'); }
   function render() {
+    applyLook();
     if (pressing) { drawHeld = true; return; }
     if (window.HRMobileOverlay && !window.HRMobileOverlay.isOpen()) { drawPending = true; return; }
     drawPending = false;
@@ -4716,7 +4718,9 @@
     function group(title, intro, body) {
       return '<div class="card set-card"><h3>' + title + '</h3>' + (intro ? '<p class="notes-line" style="margin:0 0 8px;">' + intro + '</p>' : '') + body + '</div>';
     }
-    return group('Horse pages and the ranch page', 'What the ledger adds to the horse pages and your ranch page.',
+    return group('Card style', 'The look of the enhanced ranch cards, on the dashboard.',
+        tg('update-card-style', !!st.cardStyle, 'Use the card style')) +
+      group('Horse pages and the ranch page', 'What the ledger adds to the horse pages and your ranch page.',
         tg('update-fit-banner', st.fitBanner !== false, 'Show a \u201cfits / doesn\u2019t fit my criteria\u201d summary on Horse Reality horse pages') +
         tg('update-ranch-advice', st.ranchAdvice !== false, 'Show Keep / Sell and the best stallion for each mare on the cards of my ranch page') +
         tg('update-enhanced-cards', !!st.enhancedCards, 'Enhanced cards: a different look for the cards of my ranch page (reload the ranch page after changing this)')) +
@@ -6414,6 +6418,7 @@
       else if (action === 'update-refresh-pictures') { state.settings.refreshPictures = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-save-studs') { state.settings.saveMarketStuds = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-ranch-advice') { state.settings.ranchAdvice = !!t.checked; notesOpen = true; persist(); }
+      else if (action === 'update-card-style') { state.settings.cardStyle = !!t.checked; notesOpen = true; persist(); applyLook(); }
       else if (action === 'update-enhanced-cards') { state.settings.enhancedCards = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-learn') { state.settings.learn = !!t.checked; notesOpen = true; persist(); }
       else if (action === 'update-market-highlight') { state.settings.marketHighlight = !!t.checked; notesOpen = true; persist(); }

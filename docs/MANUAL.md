@@ -646,6 +646,15 @@ To give more weight to keeping certain genes in your herd, and to mark genes you
 - **Breeding suggestions, the Foal Calculator's suggested partners and the pairing ideas on Analytics:** a pairing that could give a foal a preferred gene ranks higher (Keep more than Prefer), and one that could give an unwanted gene ranks lower. The reason says the chance (for example "Foal has a 50% chance of Leopard complex").
 - **Foal Calculator:** a **Your preferred and unwanted genes** card shows the chance, for the pair you picked, that the foal has each one.
 
+## Reserving a horse or a breeding
+
+On a horse's page in the dashboard, the **Reserved** box holds two names: the player **this horse is reserved for**, and the player **a breeding is reserved for**. Your breeding partners are suggested as you type, and any user name can be entered. Clear a box and press **Save** to end a reservation.
+
+- The horse is labelled on its dashboard card and its ranch page card, and `#reserved` finds it in a list filter.
+- The box shows a name to use on Horse Reality, such as `123|Res Bob` or `123|BR Amy`, cut to 25 characters. The name presets **Number + reserved for** and **Number + breeding reserved for** do the same; if you have edited your preset list, add them yourself with the `{reserved}` and `{brood}` tokens.
+- A reserved horse is left out of Sell ideas.
+- Only you see a reservation, unless you put it in the horse's name.
+
 ## Notes the suggestions use
 
 There are two kinds of notes, and the ledger **reads them for plain phrases**. It does not guess: whatever it recognised is listed back to you, so you can see what it will do.
@@ -662,6 +671,8 @@ There are two kinds of notes, and the ledger **reads them for plain phrases**. I
 - `keep`, `don't sell`, `never sell` or `foundation`: never suggested for sale.
 - `sell` or `for sale soon`: suggested for sale, with "Your note says to sell" as a reason.
 - `don't breed`: left out of breeding suggestions (a mare with this note gets none).
+- `reserved for <player>`: labelled **Reserved for** that player on the horse's cards, and left out of Sell ideas.
+- `brood for <player>` (or `breeding reserved for <player>`): labelled **Breeding reserved** for that player. The **Reserved** box on the horse's page does the same, and what you type there comes before the notes.
 - `pair with <name>`: that partner is ranked higher, with your note as a reason.
 - `avoid <name>` or `don't breed to <name>`: never suggested together.
 

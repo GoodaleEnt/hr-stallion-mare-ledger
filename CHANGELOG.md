@@ -3,6 +3,12 @@
 <!-- Add a "## version" section with every version bump. RealmKeeper posts it to Discord.
      Lines starting "Private:" are not posted, but this file is public on GitHub. -->
 
+## 1.44.0
+- You can mark a horse, or a breeding with it, as reserved for a player: use the new **Reserved** box on its page, or write "reserved for [player]" or "brood for [player]" in its notes.
+- The horse is labelled on its dashboard and ranch cards, and `#reserved` finds it in the list filter.
+- New name presets add the player to the horse's name, with the `{reserved}` and `{brood}` tokens.
+- A reserved horse is left out of Sell ideas.
+
 ## 1.43.1
 - The Foal Calculator looks for shared ancestors up to 8 generations back (it was 3), so inbreeding that used to be missed now shows.
 - It says whether the figure is an estimate, or that both pedigrees go back to Foundation horses and the whole pedigree was considered.

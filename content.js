@@ -4633,6 +4633,18 @@
     if (!items.length) return;
     HRStorage.peekState(function (state) {
       items.forEach(function (li) { li.querySelectorAll('[data-hr-limit]').forEach(function (e) { e.remove(); }); });
+      // reservations show whether or not the Keep / Sell advice is switched on
+      items.forEach(function (li) {
+        li.querySelectorAll('[data-hr-reserve]').forEach(function (e) { e.remove(); });
+        var held = HRLib.reservationOf(state, li.getAttribute('data-horse'));
+        if (!held.horse && !held.breeding) return;
+        var box = document.createElement('div');
+        box.setAttribute('data-hr-reserve', '1');
+        if (held.horse) kitRow(box, 'hr-kit-amber', '\u2691', 'Reserved for ' + held.horse).title = 'This horse is reserved for ' + held.horse;
+        if (held.breeding) kitRow(box, 'hr-kit-amber', '\u2691', 'Breeding reserved: ' + held.breeding).title = 'A breeding is reserved for ' + held.breeding;
+        var kit = ranchKit(li);
+        kit.insertBefore(box, kit.firstChild);
+      });
       if (state.settings && state.settings.ranchAdvice === false) { renderRanchEnhanced(state); return; }
       items.forEach(function (li) {
         var life = li.getAttribute('data-horse'), spec;

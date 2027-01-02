@@ -3751,7 +3751,7 @@
     ['acc', 'Acceleration'], ['agi', 'Agility'], ['bal', 'Balance'], ['bas', 'Bascule'], ['pul', 'Pulling Power'], ['spd', 'Speed'], ['spr', 'Sprint'], ['sta', 'Stamina'], ['str', 'Strength'], ['sft', 'Surefootedness'],
     ['fer', 'Fertility letter'], ['col', 'Colic resistance letter'], ['hof', 'Hoof quality letter'], ['bpr', 'Back problems letter'], ['rsp', 'Respiratory disease letter'], ['lam', 'Resistance to lameness letter'],
     ['sex_u', 'sex as a capital letter: F, C, S, M or G'], ['sex_l', 'sex as a small letter: f, c, s, m or g'], ['sex_au', 'adult sex as a capital letter: S, M or G'], ['sex_al', 'adult sex as a small letter: s, m or g'],
-    ['coi', 'inbreeding (COI), or n/a for a breed without one'], ['bd', 'date of birth, dd-mm-yyyy'], ['ht_cm', 'height in centimetres, number only'], ['ht_hh', 'height in hands, number only (15.2 is 15 hands 2 inches)'], ['tested_colours', 'tested colour genes (the same as colour)']
+    ['coi', 'inbreeding (COI), or n/a for a breed without one'], ['reserved', 'the player the horse is reserved for'], ['brood', 'the player a breeding is reserved for'], ['bd', 'date of birth, dd-mm-yyyy'], ['ht_cm', 'height in centimetres, number only'], ['ht_hh', 'height in hands, number only (15.2 is 15 hands 2 inches)'], ['tested_colours', 'tested colour genes (the same as colour)']
   ];
   function defaultPresets() {
     return [
@@ -3759,6 +3759,8 @@
       { id: 'd-genes', kind: 'name', title: 'Number + genes that show (E¹ A¹ nd1¹)', template: '{id}|{genes}' },
       { id: 'd-colour', kind: 'name', title: 'Number + tested colours', template: '{id}|{colour}' },
       { id: 'd-icons', kind: 'name', title: 'Number + predicate icons + clean pedigree', template: '{id}|{preds}{clean}' },
+      { id: 'd-reserved', kind: 'name', title: 'Number + reserved for', template: '{id}|Res {reserved}' },
+      { id: 'd-brood', kind: 'name', title: 'Number + breeding reserved for', template: '{id}|BR {brood}' },
       { id: 'd-tagline', kind: 'tagline', title: 'Stats tagline', template: '{tagline}' },
       { id: 'd-private', kind: 'private', title: 'Score range + health', template: '{high}-{low}|{health}' },
       { id: 'd-public', kind: 'public', title: 'Breeding summary', template: 'GP {gp} \u00b7 BT {bt1} \u00b7 top conformation {conf} \u00b7 {counts}' },
@@ -3934,6 +3936,8 @@
     tokens.ht_cm = cm ? String(Math.round(cm * 10) / 10) : '';
     if (cm) { var inch = cm / 2.54, hh = Math.floor(inch / 4), rem = Math.round(inch - hh * 4); if (rem === 4) { hh++; rem = 0; } tokens.ht_hh = hh + '.' + rem; } else tokens.ht_hh = '';
     tokens.tested_colours = info.testedColours || '';
+    var held = reservationOf(state, life);
+    tokens.reserved = held.horse; tokens.brood = held.breeding;
     tokens.tagline = [counts, tokens.gp, tokens.bt, tokens.conf].filter(Boolean).join('|');
     var icons = presetIcons(state), preds = predicatesOf(info);
     PRED_DEFS.forEach(function (d) { tokens[d.id] = preds[d.id] ? icons[d.id] : ''; });
@@ -4250,6 +4254,8 @@
   }
   function tagQueryMatch(state, life, terms) {
     var tags = tagsOf(state, life);
+    var held = reservationOf(state, life);
+    if (held.horse || held.breeding) tags = tags.concat(['reserved']);
     // horses of your breeding partners also answer to #partner and #bp
     if (partnerOwnerOf(state, state.horseInfo && state.horseInfo[life])) tags = tags.concat(['partner', 'bp']);
     if (peacockOf(state, life)) tags = tags.concat(['peacock']);
@@ -4258,6 +4264,42 @@
     var tcg = traitCounts(state.horseInfo && state.horseInfo[life]);
     if (tcg && tcg.GP > 0) tags = tags.concat(['gplus']);
     return terms.every(function (q) { return tags.some(function (t) { return t.indexOf(q) > -1; }); });
+  }
+
+  // ---------- reservations ----------
+  // horseMeta[life].reserve = { horse, breeding, at }: the player a horse, or a breeding with it, is being held for.
+  // what was typed in the Reserved boxes
+  function reserveBoxes(state, life) {
+    var m = state && state.horseMeta && state.horseMeta[life], r = (m && m.reserve) || {};
+    return { horse: r.horse || '', breeding: r.breeding || '', at: r.at || 0 };
+  }
+  // the boxes first, otherwise "reserved for <player>" or "brood for <player>" in the horse's notes
+  function reservationOf(state, life) {
+    var r = reserveBoxes(state, life), m = state && state.horseMeta && state.horseMeta[life];
+    if (m && m.notes && !(r.horse && r.breeding)) {
+      var n = parseNotes(m.notes);
+      r.horse = r.horse || n.reservedFor;
+      r.breeding = r.breeding || n.broodFor;
+    }
+    return r;
+  }
+  var NOTE_BROOD = /\b(?:brood(?:ing)?(?:\s+(?:service|slot))?|(?:breeding|covering)(?:\s+(?:service|slot))?\s+(?:reserved|held))(?:\s+is)?(?:\s+(?:reserved|held))?\s+for\s+(?:player\s+)?(.+)/i;
+  var NOTE_HELD = /\b(?:reserved|held|on hold)\s+for\s+(?:player\s+)?(.+)/i;
+  function noteName(text) {
+    var n = String(text || '').split(/[,(|]|\s[-\u2013]\s|\s+(?:until|till|after|pending)\b/i)[0].replace(/\s+player\b.*$/i, '').replace(/[<>"!.?]+/g, '').trim().slice(0, 40);
+    return /^(?:breeding|sale|showing|shows|competition|now|later|myself|me)$/i.test(n) ? '' : n;
+  }
+  // Empty names remove the reservation. Returns true when something changed.
+  function setReservation(state, life, horse, breeding) {
+    if (!life) return false;
+    var clean = function (v) { return String(v || '').replace(/[<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); };
+    var h = clean(horse), b = clean(breeding), was = reserveBoxes(state, life);
+    if (was.horse === h && was.breeding === b) return false;
+    state.horseMeta = state.horseMeta || {};
+    var meta = Object.assign({}, state.horseMeta[life]);
+    if (h || b) meta.reserve = { horse: h, breeding: b, at: Date.now() }; else delete meta.reserve;
+    state.horseMeta[life] = meta;
+    return true;
   }
 
   // ---------- breeding partners ----------
@@ -4702,7 +4744,7 @@
     return String(s || '').split(/\s*(?:,|\band\b|\/|&)\s*/).map(function (x) { return x.replace(/[.!"']/g, '').trim(); }).filter(function (x) { return x.length >= 3; });
   }
   function parseNotes(text, overall) {
-    var out = { keep: false, sell: false, noBreed: false, pairWith: [], avoid: [], maxFee: null, avoidInbreeding: false, fertilityMatters: false, keepGroups: {}, understood: [] };
+    var out = { keep: false, sell: false, noBreed: false, pairWith: [], avoid: [], maxFee: null, avoidInbreeding: false, fertilityMatters: false, keepGroups: {}, reservedFor: '', broodFor: '', understood: [] };
     var raw = String(text || '');
     if (!raw.trim()) return out;
     function say(t) { if (out.understood.indexOf(t) === -1) out.understood.push(t); }
@@ -4730,6 +4772,11 @@
         if (/(avoid|no|low|minimi[sz]e|limit|keep down)\s+(?:any\s+)?(inbreeding|inbred|coi)|inbreeding.*\b(avoid|low|minimi[sz]e)/.test(l)) { out.avoidInbreeding = true; say('Be stricter about inbreeding (under 3.1%)'); }
         if (/fertil/.test(l) && /(prefer|matters?|important|high|good|favou?r|priority|care)/.test(l)) { out.fertilityMatters = true; say('Give a stallion\'s fertility extra weight'); }
         return;
+      }
+      if (!/\b(?:not|no longer)\s+(?:\w+\s+)?(?:reserved|held|brood)/.test(l)) {
+        var brood = NOTE_BROOD.exec(line), held = brood ? null : NOTE_HELD.exec(line), who = noteName((brood || held || [])[1]);
+        if (who && brood) { out.broodFor = who; say('Breeding reserved for ' + who); }
+        else if (who) { out.reservedFor = who; say('Reserved for ' + who); }
       }
       var negSell = /\b(do not|don'?t|never|not)\s+(?:to\s+)?sell/.test(l) || /\bnot for sale\b/.test(l);
       if (negSell || /\bkeep\b/.test(l) || /\bfoundation\b/.test(l) || /\bbreeding stock\b/.test(l)) { out.keep = true; say('Keep: not suggested for sale'); }
@@ -5925,6 +5972,7 @@
       if ((x.young && !form.young) || (!x.young && x.sex === 'mare' && !form.mares) || (!x.young && x.sex === 'stallion' && !form.stallions)) return;
       var noteRules = horseNoteRules(state, x.life), groupKey = x.young ? (x.sex === 'mare' ? 'filly' : 'colt') : x.sex;
       if (noteRules.keep || overallNoteRules(state).keepGroups[groupKey]) return; // your notes say to keep her / him
+      if (reservationOf(state, x.life).horse) return; // promised to another player
       var reasons = [], score = 0;
       if (noteRules.sell) { score += 3; reasons.push('Your note says to sell'); }
       // What her foals (or his) have done: keep the proven producers and their daughters, flag the poor ones
@@ -6464,6 +6512,9 @@
     partnerList: partnerList,
     partnerOwnerOf: partnerOwnerOf,
     addPartner: addPartner,
+    reservationOf: reservationOf,
+    reserveBoxes: reserveBoxes,
+    setReservation: setReservation,
     removePartner: removePartner,
     MAX_PARTNERS: MAX_PARTNERS,
     normalizeTag: normalizeTag,

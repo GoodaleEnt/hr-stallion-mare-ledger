@@ -1379,7 +1379,7 @@
     html += herdControlsPanelHtml(selectedPassportLife);
     html += geneDetailsHtml(selectedPassportLife);
     html += limitPanelHtml(selectedPassportLife);
-    html += keeperPanelHtml(selectedPassportLife) + saleHistoryPanelHtml(selectedPassportLife) + geneticsPanelHtml(selectedPassportLife) + statsPanelHtml(selectedPassportLife) + producerPanelHtml(selectedPassportLife) + healthPanelHtml(selectedPassportLife) + disciplinePanelHtml(selectedPassportLife) + showLogPanelHtml(selectedPassportLife);
+    html += keeperPanelHtml(selectedPassportLife) + reservePanelHtml(selectedPassportLife) + saleHistoryPanelHtml(selectedPassportLife) + geneticsPanelHtml(selectedPassportLife) + statsPanelHtml(selectedPassportLife) + producerPanelHtml(selectedPassportLife) + healthPanelHtml(selectedPassportLife) + disciplinePanelHtml(selectedPassportLife) + showLogPanelHtml(selectedPassportLife);
     html += studProfilePanelHtml(selectedPassportLife);
     html += removeHorsePanelHtml(selectedPassportLife, info.name);
     html += purchaseDetailsHtml(selectedPassportLife) + scoreDetailsHtml(selectedPassportLife) + compPanelHtml(selectedPassportLife) + earningsPanelHtml(selectedPassportLife) + tagsPanelHtml(selectedPassportLife);
@@ -1804,7 +1804,7 @@
       (v.pics ? '<div class="rc-pic">' + (o.pic ? picWrap('<img class="portrait" src="' + L.esc(o.pic) + '" alt="" loading="lazy">', o.life) : '') + '</div>' : '') +
       '<div class="rc-who"><h3>' + L.esc(o.name) + (v.pics && o.pic ? '' : ' ' + picStarsHtml(o.life)) + '</h3>' +
         '<div class="meta">' + L.esc(o.about) + (o.life ? (o.about ? ' \u00b7 ' : '') + '<span class="mono">#' + L.esc(o.life) + '</span> ' + hrLinkHtml(o.life) : '') + '</div>' +
-        '<div class="card-tags">' + goalGroupTagHtml(o.life) + o.tags + '</div></div>' +
+        '<div class="card-tags">' + goalGroupTagHtml(o.life) + reserveTagHtml(o.life) + o.tags + '</div></div>' +
       '<div class="rc-score">' + cardScoresHtml(o.life) + '</div>' +
       '<div class="rc-side">' + o.side + '</div></div>';
   }
@@ -2229,7 +2229,7 @@
     html += geneDetailsHtml(m.mareLifeNumber);
     html += limitPanelHtml(m.mareLifeNumber);
     html += mareStatusPanelHtml(m.mareLifeNumber);
-    html += keeperPanelHtml(m.mareLifeNumber) + saleHistoryPanelHtml(m.mareLifeNumber) + geneticsPanelHtml(m.mareLifeNumber) + statsPanelHtml(m.mareLifeNumber) + producerPanelHtml(m.mareLifeNumber) + healthPanelHtml(m.mareLifeNumber) + disciplinePanelHtml(m.mareLifeNumber) + showLogPanelHtml(m.mareLifeNumber);
+    html += keeperPanelHtml(m.mareLifeNumber) + reservePanelHtml(m.mareLifeNumber) + saleHistoryPanelHtml(m.mareLifeNumber) + geneticsPanelHtml(m.mareLifeNumber) + statsPanelHtml(m.mareLifeNumber) + producerPanelHtml(m.mareLifeNumber) + healthPanelHtml(m.mareLifeNumber) + disciplinePanelHtml(m.mareLifeNumber) + showLogPanelHtml(m.mareLifeNumber);
     html += purchaseDetailsHtml(m.mareLifeNumber) + scoreDetailsHtml(m.mareLifeNumber) + compPanelHtml(m.mareLifeNumber) + earningsPanelHtml(m.mareLifeNumber) + tagsPanelHtml(m.mareLifeNumber);
     html += saleDetailsHtml(m.mareLifeNumber);
     html += removeHorsePanelHtml(m.mareLifeNumber, m.mareName);
@@ -4888,6 +4888,27 @@
       '<p class="notes-line" style="margin:8px 0 0;">The same information is in the hover on the ranch page cards. It is worked out again from your ledger each time.</p></details>';
   }
   // For a horse that is listed for sale (or was): what you ask and how it changed; and when it was retired.
+  function reserveTagHtml(life) {
+    var r = L.reservationOf(state, life);
+    var tag = function (text) { return '<span class="pill" style="background:var(--warn-bg);color:var(--warn);">' + text + '</span>'; };
+    return (r.horse ? tag('Reserved for ' + L.esc(r.horse)) : '') + (r.breeding ? tag('Breeding reserved for ' + L.esc(r.breeding)) : '');
+  }
+  // Hold a horse, or a breeding with it, for a player. The names can go into the horse's name with the presets.
+  function reservePanelHtml(life) {
+    if (!life) return '';
+    var r = L.reservationOf(state, life), info = state.horseInfo[life] || {};
+    var field = function (name, label, value) { return '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;">' + label + '<input name="' + name + '" type="text" maxlength="40" list="hr-reserve-list" placeholder="Player\u2019s user name" autocomplete="off" value="' + L.esc(value) + '"></label>'; };
+    var tokens = (r.horse || r.breeding) ? L.presetTokens(state, life, info.name) : null;
+    var names = !tokens ? '' : [r.horse ? '{id}|Res {reserved}' : '', r.breeding ? '{id}|BR {brood}' : ''].filter(Boolean).map(function (t) {
+      var fit = L.presetFit(L.presetRender(t, tokens), 'name');
+      return '<div><span class="mono">' + L.esc(fit.text) + '</span>' + (fit.cut ? ' <span class="sub">(cut to Horse Reality\u2019s 25 characters)</span>' : '') + '</div>';
+    }).join('');
+    return '<div class="card profile-block" style="padding:12px 16px;margin-bottom:16px;"><strong>Reserved</strong> ' + reserveTagHtml(life) +
+      '<form data-action="reserve-save" data-life="' + L.esc(life) + '" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px;">' + field('horse', 'This horse is reserved for', L.reserveBoxes(state, life).horse) + field('breeding', 'A breeding is reserved for', L.reserveBoxes(state, life).breeding) +
+      '<button type="submit" class="btn btn-sm">Save</button></form><datalist id="hr-reserve-list">' + L.partnerList(state).map(function (p) { return '<option value="' + L.esc(p) + '">'; }).join('') + '</datalist>' +
+      (names ? '<div class="notes-line" style="margin:8px 0 0;">Name to use on Horse Reality (also in the name presets on the horse\u2019s page there):' + names + '</div>' : '') +
+      '<p class="notes-line" style="margin:6px 0 0;">Only you see this, unless you put it in the horse\u2019s name. Clear a box and save to end a reservation. Writing <em>reserved for name</em> or <em>brood for name</em> in the horse\u2019s notes works too; change the notes to end that one.</p></div>';
+  }
   function saleHistoryPanelHtml(life) {
     var meta = state.horseMeta[life];
     if (!meta) return '';
@@ -5639,7 +5660,7 @@
 
     html += geneDetailsHtml(s.lifeNumber);
     html += limitPanelHtml(s.lifeNumber);
-    html += keeperPanelHtml(s.lifeNumber) + saleHistoryPanelHtml(s.lifeNumber) + geneticsPanelHtml(s.lifeNumber) + statsPanelHtml(s.lifeNumber) + healthPanelHtml(s.lifeNumber) + disciplinePanelHtml(s.lifeNumber) + showLogPanelHtml(s.lifeNumber);
+    html += keeperPanelHtml(s.lifeNumber) + reservePanelHtml(s.lifeNumber) + saleHistoryPanelHtml(s.lifeNumber) + geneticsPanelHtml(s.lifeNumber) + statsPanelHtml(s.lifeNumber) + healthPanelHtml(s.lifeNumber) + disciplinePanelHtml(s.lifeNumber) + showLogPanelHtml(s.lifeNumber);
     html += purchaseDetailsHtml(s.lifeNumber) + scoreDetailsHtml(s.lifeNumber) + compPanelHtml(s.lifeNumber) + earningsPanelHtml(s.lifeNumber) + tagsPanelHtml(s.lifeNumber);
     html += saleDetailsHtml(s.lifeNumber);
     html += studFeesPanelHtml(s);
@@ -6131,6 +6152,9 @@
         if (pr === 'invalid') { alert('Type a Horse Reality user name.'); return; }
         notesOpen = true;
         if (pr === 'added') persist(); else render();
+      }
+      else if (action === 'reserve-save') {
+        if (L.setReservation(state, t.getAttribute('data-life'), fd.get('horse'), fd.get('breeding'))) persist(); else render();
       }
       else if (action === 'tag-add') {
         var tl = t.getAttribute('data-life'), tr = L.addTagTo(state, tl, fd.get('tag'));
